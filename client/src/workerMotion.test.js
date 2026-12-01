@@ -529,7 +529,7 @@ test('washer and welder cables remain connected above the floor through tool rel
  }
 })
 test('grating and fire victims finish face down with separate limb recovery',()=>{
- for(const kind of ['grating','solvent','stove']){
+ for(const kind of ['grating','stove']){
   const pose=caseMotionAt(kind,13.6),forward=new Vector3(0,0,1).applyEuler(new Euler(...pose.rotation))
   assert.ok(forward.y<-.99,`${kind} must finish prone`)
   assert.notDeepEqual(caseMotionAt(kind,11.7).rotation,caseMotionAt(kind,12.4).rotation)
@@ -556,4 +556,11 @@ test('hoist impact recoils before collapse and settles away from the dropped pla
  assert.ok(collapse.pitch<-.5&&collapse.pitch>landed.pitch,'hip collapse precedes settling')
  assert.ok(landed.position[2]-landed.load[2]>.9,'landing stays outside the load')
  assert.deepEqual(landed.position,caseMotionAt('hoist',14.4).position,'body must stop sliding after landing')
+})
+
+test('solvent fire retreats facing the machine before falling backwards',()=>{
+ for(let t=11.45;t<12.35;t+=.05){const s=caseMotionAt('solvent',t);assert.equal(s.yaw,Math.PI);assert.ok(Math.abs(s.pitch)<.001);assert.ok(s.backward);assert.ok(s.backStepWeight>=0)}
+ const walking=caseMotionAt('solvent',12.3),falling=caseMotionAt('solvent',12.9),landed=caseMotionAt('solvent',13.8)
+ assert.ok(walking.walkDistance>.7);assert.ok(falling.pitch<-.5);assert.equal(landed.backStepWeight,0)
+ assert.ok(new Vector3(0,0,1).applyEuler(new Euler(...landed.rotation)).y>.99,'finishes on back, without turning face down')
 })

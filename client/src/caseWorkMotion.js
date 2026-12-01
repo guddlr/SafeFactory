@@ -92,12 +92,19 @@ export function caseMotionAt(kind,t){
   const tremor=shock.includes(kind)&&t>=CASE_HIT&&t<12?Math.sin((t-CASE_HIT)*25)*.012:0
   s.position[2]+=.75*delayed;s.position[1]-=.18*delayed;s.rotation[0]=(Math.PI/2)*delayed;s.rotation[2]=tremor;s.lean*=1-delayed
  }
- if(['solvent','stove'].includes(kind)&&t>=CASE_HIT){
+ if(kind==='stove'&&t>=CASE_HIT){
   const retreat=smooth((t-CASE_HIT)/.75),kneel=smooth((t-11.65)/.65),land=smooth((t-12.15)/.85)
   s.position[2]= (kind==='stove'?.85:.68)+.62*retreat+.22*land
   s.position[1]=-.32*kneel*(1-land)
   s.yaw=Math.PI*(1-smooth((t-11.85)/.9));s.pitch=.30*kneel+(Math.PI/2-.30)*land
   s.rotation[0]=0;s.rotation[2]=0;s.lean=.20*kneel*(1-land)
+ }
+ if(kind==='solvent'&&t>=CASE_HIT){
+  const retreat=smooth((t-11.45)/.95),buckle=smooth((t-12.35)/.35),land=smooth((t-12.60)/.72)
+  s.position=[0,-.16*buckle*(1-land),.68+.78*retreat+.35*land]
+  s.walkDistance=.78*retreat;s.backStepWeight=smooth((t-11.45)/.18)*(1-smooth((t-12.35)/.30))
+  s.backward=true;s.yaw=Math.PI;s.pitch=-.18*buckle-1.37*land
+  s.rotation[0]=0;s.rotation[2]=0;s.lean=.10*(1-retreat)-.08*buckle*(1-land)
  }
  s.rotation[1]=s.yaw
  if(s.pitch!==undefined)s.rotation=new Euler(s.pitch,s.yaw,s.roll??0,'YXZ').reorder('XYZ').toArray().slice(0,3)
@@ -108,18 +115,19 @@ export function applyCaseWorker(bones,frame,root,kind,t){
  const s=caseMotionAt(kind,t)
  if(s.crouch){bones.Hips.position.y-=s.crouch;for(const side of ['Left','Right']){bones[`${side}UpLeg`]?.rotateX(-.65*(s.crouch/.18));bones[`${side}Leg`]?.rotateX(1.3*(s.crouch/.18))}}
  bones.Spine?.rotateX(s.lean)
- const articulatedFall=['grating','solvent','stove','hoist'].includes(kind)&&t>=CASE_HIT
+ const fallStart=kind==='solvent'?12.35:CASE_HIT,settleStart=kind==='grating'?12.05:kind==='solvent'?13.15:12.7
+ const articulatedFall=['grating','solvent','stove','hoist'].includes(kind)&&t>=fallStart
  if(articulatedFall){
-  const air=smooth((t-CASE_HIT)/.35),settle=smooth((t-(kind==='grating'?12.05:12.7))/.65)
+  const air=smooth((t-fallStart)/.35),settle=smooth((t-settleStart)/.65)
   bones.LeftUpLeg?.rotateX(-.58*air*(1-settle));bones.RightUpLeg?.rotateX(-.32*air*(1-settle))
   bones.LeftLeg?.rotateX(air*(1.12-.98*settle));bones.RightLeg?.rotateX(air*(.74-.65*settle))
   bones.Spine1?.rotateZ(.09*air*(1-settle));bones.Head?.rotateY(.5*settle)
-  if(kind==='hoist'){
+  if(['hoist','solvent'].includes(kind)){
    bones.LeftUpLeg?.rotateX(-.18*settle);bones.RightUpLeg?.rotateX(-.38*settle)
    bones.LeftLeg?.rotateX(.36*settle);bones.RightLeg?.rotateX(.58*settle)
    bones.Spine2?.rotateY(-.13*air*(1-settle))
   }
- }else if(t>CASE_HIT){const p=smooth((t-CASE_HIT)/.7);bones.LeftUpLeg?.rotateX(-.25*p);bones.RightUpLeg?.rotateX(-.3*p);bones.LeftLeg?.rotateX(.5*p);bones.RightLeg?.rotateX(.55*p)}
+ }else if(t>CASE_HIT&&kind!=='solvent'){const p=smooth((t-CASE_HIT)/.7);bones.LeftUpLeg?.rotateX(-.25*p);bones.RightUpLeg?.rotateX(-.3*p);bones.LeftLeg?.rotateX(.5*p);bones.RightLeg?.rotateX(.55*p)}
  root.updateWorldMatrix(true,true)
  if(s.held||['lathe','roller','filling'].includes(kind)&&t<CASE_HIT+.4){
   lookAtWorkTarget(bones,frame.localToWorld(new Vector3(...s.tool)))
@@ -137,9 +145,9 @@ export function applyCaseWorker(bones,frame,root,kind,t){
     root.position.copy(pos);root.quaternion.copy(rotation);root.updateWorldMatrix(true,true)
    }
    const chain=['Arm','ForeArm','Hand'].map(name=>bones[side+name]),prior=chain.map(b=>b.quaternion.clone())
-   const settle=articulatedFall?smooth((t-(kind==='grating'?12.05:12.7))/.65):0
-   const flail=articulatedFall?Math.sin(Math.min(1,Math.max(0,(t-release)/.8))*Math.PI):0
-   const protective=kind==='hoist'
+   const settle=articulatedFall?smooth((t-settleStart)/.65):0
+   const flail=articulatedFall?Math.sin(Math.min(1,Math.max(0,(t-(kind==='solvent'?fallStart:release))/.8))*Math.PI):0
+   const protective=['hoist','solvent'].includes(kind)
     ?new Vector3(sign*(.28+.14*flail+.10*settle),1.4-(side==='Left'?.40:.30)*settle,.30+.10*flail-.22*settle)
     :new Vector3(sign*(.24+.16*flail+.08*settle),1.4-.12*settle+(side==='Left'?.08*flail:-.10*flail),.30+.12*flail-.22*settle)
    reachHand(bones,side,root.localToWorld(protective),1,root.localToWorld(new Vector3(sign*.25,.8,.04)))

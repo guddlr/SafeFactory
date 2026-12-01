@@ -401,10 +401,16 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
       if(cinePose.program){
         restoreBonePose(fallNeutralPose.current)
         const state=caseMotionAt(cinePose.program,t)
-        if(state.walkDistance>0&&t<11.2){
+        if(state.walkDistance>0&&(t<11.2||state.backward)){
+          const before=state.backward?captureBonePose(bones):null
           mixer.stopAllAction();const walk=mixer.clipAction(clips.walk.clip)
           walk.enabled=true;walk.play();walk.paused=true
-          walk.time=(state.walkDistance/Math.max(.01,clips.walk.speed*scale))%clips.walk.clip.duration;mixer.update(0)
+          const phase=(state.walkDistance/Math.max(.01,clips.walk.speed*scale))%clips.walk.clip.duration
+          walk.time=state.backward?(clips.walk.clip.duration-phase)%clips.walk.clip.duration:phase;mixer.update(0)
+          if(before)for(const p of before){
+            const leg=/UpLeg|Leg|Foot|ToeBase/.test(p.bone.name),weight=leg?state.backStepWeight:0
+            p.bone.quaternion.slerp(p.quaternion,1-weight);p.bone.position.lerp(p.position,1-weight)
+          }
         }
         if(cinePose.workFrame.current&&cinePose.root.current)applyCaseWorker(bones,cinePose.workFrame.current,cinePose.root.current,cinePose.program,t)
         if(t>=11.9&&!['lathe','roller'].includes(cinePose.program))groundLadderVictim(bones,cinePose.root.current,cinePose.floor)

@@ -228,6 +228,6 @@ const wrap = { position: 'fixed', inset: 0, zIndex: 50 }
 const layer = { position: 'absolute', inset: 0, pointerEvents: 'none' }
 const loading = { position: 'absolute', inset: 0, background: '#000', color: '#aaa', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }
 const tag = { position: 'absolute', top: '5vh', left: '4vw', color: '#fff', fontSize: 15, letterSpacing: 1, textShadow: '0 1px 4px #000', opacity: 0.9 }
-const caption = { position: 'absolute', bottom: '6vh', left: 0, right: 0, textAlign: 'center', color: '#fff', fontSize: 'clamp(15px, 1.6vw, 22px)', fontWeight: 500, textShadow: '0 1px 3px #000, 0 0 10px rgba(0,0,0,.8)' }
+const caption = { position: 'absolute', bottom: '6vh', left: 0, right: 0, textAlign: 'center', color: '#fff', fontSize: 'clamp(30px, 3.2vw, 44px)', lineHeight: 1.4, padding: '0 4vw', boxSizing: 'border-box', wordBreak: 'keep-all', overflowWrap: 'anywhere', fontWeight: 500, textShadow: '0 1px 3px #000, 0 0 10px rgba(0,0,0,.8)' }
 const result = { position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#fff', textAlign: 'center', padding: 24 }
 const btn = { marginTop: 28, padding: '14px 28px', fontSize: 18, fontWeight: 800, borderRadius: 10, border: 'none', background: '#f5c518', color: '#111', cursor: 'pointer' }

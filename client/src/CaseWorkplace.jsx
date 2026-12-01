@@ -38,7 +38,7 @@ export default function CaseWorkplace({spec,nodes=spec.state??{},clock:externalC
   {spec.program==='solvent'&&<group position={[1.7,0,-.6]}><RealWorker spec={WELDER} frozen detailed={detailed}/></group>}
   <group ref={actor}><RealWorker spec={WORKER} nodes={WORKER.nodes} frozen cinePose={cinePose} detailed={detailed}/></group>
   <group ref={flow}>{Array.from({length:32},(_,i)=><mesh key={i}><sphereGeometry args={[spec.program==='co2bank'?.035:.012,5,5]}/><meshStandardMaterial color={spec.program==='silo'?'#c6b89d':'#c5e1e8'} transparent opacity={.25} depthWrite={false}/></mesh>)}</group>
-  {fire&&<CinematicFire position={spec.program==='silo'?[0,1.3,.5]:[0,.9,.1]} clock={()=>clock()-2.2} fx="fire"/>}
+  {fire&&<CinematicFire position={spec.program==='silo'?[0,1.3,.5]:[0,.9,.1]} clock={()=>clock()-(spec.program==='solvent'?.7:2.2)} fx="fire"/>}
   <pointLight ref={light} color={ELECTRIC_EFFECT.lightColor} intensity={0} distance={3}/>
   <group ref={spark}>{Array.from({length:12},(_,i)=><mesh key={i} rotation-z={i*Math.PI/6} position={[Math.sin(i)*.05,Math.cos(i)*.05,0]}><boxGeometry args={[.007,.1,.007]}/><meshBasicMaterial color={ELECTRIC_EFFECT.lightColor} toneMapped={false}/></mesh>)}</group>
   {!cinematic&&<SafetyHardware kind={spec.program} nodes={nodes}/>}
