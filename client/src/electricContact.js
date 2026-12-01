@@ -1,0 +1,62 @@
+import { Vector3 } from 'three'
+import { reachHand } from './carryMotion.js'
+import { curlFingers } from './handGrip.js'
+import { electricEffectAt } from './electricEffect.js'
+
+// Copper busbar front face in build_electric_panel.py, between the blue bars.
+export const LIVE_TERMINAL = [0,1.51,.055]
+export const ELECTRIC = { reach:9, contact:11.2, release:11.42, fall:12.2, settle:13.3 }
+const smooth = x => {x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+export function electricContactAt(t) {
+  const hit=smooth((t-ELECTRIC.contact)/.12), relax=smooth((t-ELECTRIC.release)/.7)
+  const withdraw=smooth((t-ELECTRIC.release)/.65), sink=smooth((t-12)/.6)
+  const fall=smooth((t-ELECTRIC.fall)/(ELECTRIC.settle-ELECTRIC.fall))
+  const phase=Math.max(0,Math.min(1,(t-ELECTRIC.contact)/(ELECTRIC.fall-ELECTRIC.contact)))
+  const shiver=phase>0 && phase<1 ? Math.sin(phase*Math.PI)*Math.sin((t-ELECTRIC.contact)*Math.PI*8) : 0
+  return {reach:smooth((t-ELECTRIC.reach)/(ELECTRIC.contact-ELECTRIC.reach)),withdraw,
+    recoil:hit*(1-relax),sink,fall,shiver,
+    x:.006*shiver || 0,y:-.10*sink*(1-fall) || 0,z:-.36*withdraw-.55*fall || 0,rx:-.06*hit*(1-relax)*withdraw-Math.PI/2*fall || 0,rz:.009*shiver || 0,
+    spark:electricEffectAt(t-ELECTRIC.contact)}
+}
+
+export function applyElectricContact(bones,frame,t,actorRoot) {
+  const state=electricContactAt(t)
+  bones.Spine?.rotateZ(.009*state.shiver)
+  bones.LeftShoulder?.rotateZ(.035*state.recoil)
+  bones.Spine?.rotateX(.12*state.reach*(1-state.withdraw)+.12*state.sink)
+  bones.LeftUpLeg?.rotateX(-.32*state.sink);bones.RightUpLeg?.rotateX(-.27*state.sink)
+  bones.LeftLeg?.rotateX(.55*state.sink);bones.RightLeg?.rotateX(.48*state.sink)
+  const hand=bones.RightHand,tip=bones.RightHandIndex4
+  if(!hand || !tip)return
+  curlFingers(bones,'Right','point')
+  // Begin with an open hand; form the pressing pose as the arm rises.
+  // Finish before contact so the existing fingertip/contact solve stays exact.
+  const press=smooth((t-ELECTRIC.reach-.15)/(ELECTRIC.contact-ELECTRIC.reach-.4))
+  for(const finger of ['Index','Middle','Ring','Pinky']) {
+    for(let i=1;i<=3;i++) {
+      const joint=bones[`RightHand${finger}${i}`]
+      if(joint)joint.rotation.x*=press
+    }
+  }
+  for(let i=1;i<=3;i++) {
+    const joint=bones[`RightHandThumb${i}`]
+    if(joint){joint.rotation.x*=press;joint.rotation.y*=press;joint.rotation.z*=.25+.75*press}
+  }
+  hand.updateWorldMatrix(true,true)
+  const start=tip.getWorldPosition(new Vector3())
+  const contact=frame.localToWorld(new Vector3(...LIVE_TERMINAL))
+  const withdrawn=actorRoot ? actorRoot.localToWorld(new Vector3(-.22,1.24,.18)) : frame.localToWorld(new Vector3(.22,1.24,.78))
+  const target=start.lerp(contact,state.reach).lerp(withdrawn,state.withdraw)
+  // Solve the fingertip itself, not the wrist, so the visible skin meets copper.
+  for(let i=0;i<96;i++) {
+    hand.quaternion.identity();hand.updateWorldMatrix(true,true)
+    const delta=target.clone().sub(tip.getWorldPosition(new Vector3()))
+    if(delta.lengthSq()<.00000004)break
+    reachHand(bones,'Right',hand.getWorldPosition(new Vector3()).add(delta),.8,actorRoot ? actorRoot.localToWorld(new Vector3(-.38,1.08,.19)) : frame.localToWorld(new Vector3(.38,1.08,.48)))
+  }
+  if(actorRoot && state.withdraw>0) {
+    const left=bones.LeftHand.getWorldPosition(new Vector3())
+    const protect=actorRoot.localToWorld(new Vector3(.23,1.16,.2))
+    reachHand(bones,'Left',left.lerp(protect,state.withdraw),1,actorRoot.localToWorld(new Vector3(.38,.98,.18)))
+  }
+}

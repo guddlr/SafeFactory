@@ -504,7 +504,7 @@
    },
    "name": "입출고 검수 담당",
    "anim": "inspect",
-   "task": "machine_monitor"
+   "task": "shipping_inspection"
   },
   {
    "model": "characters/worker.glb",
@@ -521,7 +521,7 @@
    },
    "name": "입출고 검수 담당",
    "anim": "inspect",
-   "task": "machine_monitor"
+   "task": "shipping_inspection"
   },
   {
    "model": "props/workbench.glb",

@@ -1,12 +1,22 @@
+import {co2CutAt,CO2} from './co2Cutting.js'
+import { applyGranulatorPose } from './granulatorMotion.js'
+import { PIPE_FALL,pipelineFallAt,applyPipelineWork } from './pipelineFall.js'
+import {STACK,applyStackVictimPose,stackBodyCapsules,clearStackWorker} from './stackCollapse.js'
+import { applyElectricContact } from './electricContact.js'
+import { chemicalSpillAt, gripChemicalContainer } from './chemicalSpill.js'
+import { inspectionProgram, createInspectionTools, updateInspection } from './inspectionMotion.js'
+import { applyLadderFallPose, groundLadderVictim, LADDER_FALL } from './ladderFall.js'
+import { forkliftCollisionAt, FORKLIFT_HIT } from './forkliftCollision.js'
+import { IMPACT } from './cutscene.js'
 import { captureBonePose, restoreBonePose, lookAtWorkTarget } from './workerPose.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { createSafetyGlasses } from './SafetyGlasses.js'
 import { createOperationTools, updateOperator, workcellCycle } from './workcellMotion.js'
 import { createWeldingTools, updateWeldingTools } from './weldingMotion.js'
-import { haulStations, transferBoxPosition, gripCarton, TRANSFER_SECONDS, TRANSFER_EVENT } from './carryMotion.js'
+import { haulStations, transferBoxPosition, gripCarton, reachHand, TRANSFER_SECONDS, TRANSFER_EVENT } from './carryMotion.js'
 import { updateWorkstationMouse } from './workstation.js'
 import { CeilingWorkLight, Stand, WeldJig, Workstation, WorkQuality, workBoxAsset } from './WorkProps.jsx'
 import {
@@ -168,6 +178,7 @@ function hash(spec) {
 
 function program(spec) {
   const a = spec.anim
+  if (spec.task === 'shipping_inspection') return inspectionProgram(spec)
   if (a === 'walk' && spec.path?.length > 1) return spec.path.map((p) => ({ do: 'walk', to: p, carry: !!spec.carry }))
   if (a === 'haul' && spec.route?.length > 1) {
     const r = spec.route
@@ -207,7 +218,8 @@ const SCALE = (r) => 0.96 + r * 0.08 // 작업자 키 ±4 %
 
 // 운반 받침대 위치 (월드 좌표): 공급대 = 출발점에서 집는 방향으로 '집는 순간 손 거리'만큼 앞,
 // 적재대 = 도착점에서 마지막 진행 방향으로 '놓는 순간 손 거리'만큼 앞. 높이는 그 순간 손 높이 - 박스 절반.
-export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHover, ring, label, detailed = true }) {
+export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHover, ring, label, detailed = true, cinePose }) {
+  const worldScene = useThree(s => s.scene)
   const { scene } = useGLTF(CHAR_URL)
   const animGltfs = useGLTF(CLIP_URLS)
   const clips = useMemo(() => prepareClips(animGltfs), [animGltfs])
@@ -265,7 +277,11 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
   const mixer = useMemo(() => new AnimationMixer(model), [model])
   const st = useRef({ step: 0, t: 0, action: null, clipId: null, carrying: !!spec.carry, fired: false, yaw: (spec.yaw * Math.PI) / 180 })
   const group = useRef()
+  const inspectionTools = useMemo(() => spec.task === 'shipping_inspection' ? createInspectionTools() : null, [spec.task])
+  const inspectionPose = useRef(null)
   const proceduralPose = useRef(null)
+  const cineBasePose = useRef(null)
+  const fallNeutralPose = useRef(null)
   const [workLight, setWorkLight] = useState(null)
   const box = useRef()
   const weldingTools = useMemo(() => (spec.task === 'welding_seam' || spec.anim === 'weld') ? createWeldingTools(bones.Head) : null, [spec.task, spec.anim, bones])
@@ -298,7 +314,13 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
   // 시작: 멈춘 자세 또는 행동 프로그램 첫 단계
   useEffect(() => {
     if (frozen) {
-      const [id, t] = FROZEN[spec.model] ?? ['idle', 0]
+      if (clips.idle) {
+        const idle = mixer.clipAction(clips.idle.clip)
+        idle.reset().play(); idle.time = 0; mixer.update(0)
+        fallNeutralPose.current = captureBonePose(bones)
+        idle.stop()
+      }
+      const [id, t] = (cinePose?.fx === 'impact' || cinePose?.hazardId === 'H-CHEM-01') ? ['walk',0] : FROZEN[spec.model] ?? ['idle', 0]
       const c = clips[id]
       if (c) {
         const a = mixer.clipAction(c.clip)
@@ -322,12 +344,23 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
         if (spec.task === 'ceiling_light' && parent && fingertip) {
           parent.updateWorldMatrix(true, true)
           const handWorld = fingertip.getWorldPosition(new Vector3())
+          // Frozen preview can already be at the landing frame. Remove the
+          // stunt root transform when anchoring the ceiling fixture.
+          const lightWorld = cinePose?.fx === 'tilt-fall' && cinePose.root.current
+            ? cinePose.root.current.parent.localToWorld(cinePose.root.current.worldToLocal(handWorld.clone()))
+            : handWorld.clone()
           // factory_01: 폭 24 m, 처마 6 m, 용마루 8.5 m.
-          const ceilingY = 8.5 - Math.abs(handWorld.x) * (2.5 / 12) - 0.18
+          const ceilingY = 8.5 - Math.abs(lightWorld.x) * (2.5 / 12) - 0.18
           const anchor = parent.worldToLocal(handWorld.clone())
-          setWorkLight({ pos: anchor.toArray(), suspension: ceilingY - handWorld.y })
+          setWorkLight({ pos: anchor.toArray(), worldPos: lightWorld.toArray(), suspension: ceilingY - lightWorld.y })
           lookAtWorkTarget(bones,handWorld.clone().add(new Vector3(0,.06,0)))
+          // 반대손도 확산판 가장자리를 받치도록 두 관절을 조정한다.
+          const leftGrip = parent.localToWorld(anchor.clone().add(new Vector3(0.22, 0.04, 0)))
+          parent.updateWorldMatrix(true, true)
+          reachHand(bones, 'Left', leftGrip)
+
         } else setWorkLight(null)
+        cineBasePose.current = captureBonePose(bones)
       }
     } else {
       st.current.t = -r * 3 // 시작 시점을 엇갈리게
@@ -341,6 +374,122 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
   }, [frozen, mixer, clips, spec.model, spec.task, r])
 
   useFrame(({ clock }, dt) => {
+    if (frozen && cinePose && cineBasePose.current) {
+      restoreBonePose(cineBasePose.current)
+      const t = cinePose.clock()
+      if(cinePose.hazardId==='H-FALL-01'){
+        const state=pipelineFallAt(t)
+        restoreBonePose(fallNeutralPose.current)
+        if(t>=PIPE_FALL.walkStart){
+          mixer.stopAllAction()
+          const walk=mixer.clipAction(clips.walk.clip)
+          walk.enabled=true;walk.play();walk.paused=true
+          walk.time=(state.distance/Math.max(.01,clips.walk.speed*scale))%clips.walk.clip.duration
+          mixer.update(0)
+        }
+        if(cinePose.workFrame.current)applyPipelineWork(bones,cinePose.workFrame.current,t)
+        return
+      }
+      if (cinePose.hazardId === 'H-FIRE-02' && weldingTools && group.current) {
+        restoreBonePose(fallNeutralPose.current)
+        const state=co2CutAt(t)
+        if(state.reacting){bones.RightForeArm?.rotateX(-.5);bones.LeftForeArm?.rotateX(-.6)}
+        updateWeldingTools(weldingTools,group.current,bones,t,true,{source:cinePose.workFrame.current,target:state.target,direction:[0,-.28,-.96],leftTarget:[1.12,1.10,1.62],connector:[-.1,.98,1.37],arcOn:state.on,reacting:state.reacting})
+        return
+      }
+      if (cinePose.fx === 'fire' && weldingTools && group.current) {
+        const p = Math.max(0,Math.min(1,(t-11.6)/.7)), blend=p*p*(3-2*p)
+        if (p > 0) {
+          for (const target of fallNeutralPose.current ?? []) {
+            target.bone.quaternion.slerp(target.quaternion,blend)
+          }
+          bones.Spine?.rotateX(-.12*blend)
+          bones.LeftArm?.rotateX(-.7*blend)
+          bones.LeftForeArm?.rotateX(-1.1*blend)
+          bones.RightForeArm?.rotateX(-.65*blend)
+          const step=t<13.2 ? Math.sin((t-11.6)*Math.PI*2.5)*.24*blend : 0
+          bones.LeftUpLeg?.rotateX(step);bones.RightUpLeg?.rotateX(-step)
+          if(cinePose.workFrame.current) lookAtWorkTarget(bones,cinePose.workFrame.current.localToWorld(new Vector3(-1.15,1.2,.35)))
+        }
+        updateWeldingTools(weldingTools,group.current,bones,t,true,{source:cinePose.workFrame.current,reacting:t>=11.6})
+        return
+      }
+      if (cinePose.hazardId === 'H-COLL-01') {
+        restoreBonePose(fallNeutralPose.current)
+        applyStackVictimPose(bones,cinePose.root.current,t)
+        if(t>=STACK.contact) groundLadderVictim(bones,cinePose.root.current,cinePose.floor)
+        cinePose.root.current.updateWorldMatrix(true,true)
+        clearStackWorker(cinePose.root.current,bones,cinePose.workFrame.current,t)
+        cinePose.body.current=stackBodyCapsules(bones)
+        return
+      }
+      if (cinePose.hazardId === 'H-ELEC-02') {
+        restoreBonePose(fallNeutralPose.current)
+        if(cinePose.workFrame.current) applyGranulatorPose(bones,cinePose.workFrame.current,cinePose.root.current,t)
+        if(t>=12) groundLadderVictim(bones,cinePose.root.current,cinePose.floor)
+        return
+      }
+      if (cinePose.hazardId === 'H-ELEC-01') {
+        restoreBonePose(fallNeutralPose.current)
+        if(cinePose.workFrame.current) applyElectricContact(bones,cinePose.workFrame.current,t,cinePose.root.current)
+        if(t>=12) groundLadderVictim(bones,cinePose.root.current,cinePose.floor)
+        return
+      }
+      if (cinePose.hazardId === 'H-CHEM-01') {
+        const state=chemicalSpillAt(t)
+        const walk=mixer.clipAction(clips.walk.clip)
+        walk.time=(state.distance / Math.max(.01,clips.walk.speed*scale)) % clips.walk.clip.duration;mixer.update(0)
+        if(t<7.6) restoreBonePose(fallNeutralPose.current)
+        if(t>=10.4) {
+          const sample=captureBonePose(bones)
+          applyLadderFallPose(bones,sample,fallNeutralPose.current,LADDER_FALL.loseBalance+(t-10.4)*1.15)
+          groundLadderVictim(bones,cinePose.root.current,cinePose.floor)
+        }
+        if(!state.released && cinePose.workFrame.current) gripChemicalContainer(bones,cinePose.workFrame.current,t)
+        if(t>=11.9) for(const side of ['Left','Right']) {
+          const target=bones[`${side}Hand`].getWorldPosition(new Vector3());target.y=cinePose.floor+.08
+          reachHand(bones,side,target,Math.min(1,(t-11.9)/.4))
+        }
+        return
+      }
+      if (cinePose.fx === 'impact') {
+        const state = forkliftCollisionAt(t)
+        const walk = mixer.clipAction(clips.walk.clip)
+        walk.time = state.walkTime; mixer.update(0)
+        if (t >= FORKLIFT_HIT) {
+          const sample = captureBonePose(bones)
+          applyLadderFallPose(bones, sample, fallNeutralPose.current, LADDER_FALL.loseBalance + (t-FORKLIFT_HIT)*1.6)
+          if (cinePose.root.current) groundLadderVictim(bones, cinePose.root.current, cinePose.floor)
+        }
+        return
+      }
+      if (cinePose.fx === 'tilt-fall') {
+        applyLadderFallPose(bones, cineBasePose.current, fallNeutralPose.current, t)
+        if (t >= LADDER_FALL.release && cinePose.root.current) groundLadderVictim(bones, cinePose.root.current, cinePose.floor)
+        if (t > LADDER_FALL.land && cinePose.root.current) {
+          const blend = Math.min(1,(t-LADDER_FALL.land)/.4)
+          for (const side of ['Left','Right']) {
+            const hand = bones[`${side}Hand`]
+            if (!hand) continue
+            const target = hand.getWorldPosition(new Vector3())
+            target.y = (cinePose.floor ?? 0) + .08
+            reachHand(bones,side,target,blend)
+          }
+        }
+        return
+      }
+      const p = Math.min(1, Math.max(0, (t - IMPACT + 0.15) / 0.9))
+      const e = p * p * (3 - 2 * p)
+      // 관절을 나누어 움직여 몸 전체가 막대처럼 회전하지 않게 한다.
+      if (bones.Spine) bones.Spine.rotateX(0.22 * e)
+      if (bones.Head) bones.Head.rotateX(-0.16 * e)
+      if (bones.LeftUpLeg) bones.LeftUpLeg.rotateX(-0.24 * e)
+      if (bones.RightUpLeg) bones.RightUpLeg.rotateX(-0.18 * e)
+      if (bones.LeftLeg) bones.LeftLeg.rotateX(0.35 * e)
+      if (bones.RightLeg) bones.RightLeg.rotateX(0.28 * e)
+      if (bones.LeftArm) bones.LeftArm.rotateZ(0.16 * e)
+      if (bones.RightArm) bones.RightArm.rotateZ(-0.16 * e)
+    }
     if (frozen && weldingTools && group.current) updateWeldingTools(weldingTools, group.current, bones, clock.elapsedTime, true)
     if (frozen || !steps || !group.current) return
     if (spec.operation && operationTools) {
@@ -353,6 +502,7 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
       updateOperator(operationTools,group.current,bones,spec.operation,clock.elapsedTime)
       return
     }
+    if (inspectionTools) restoreBonePose(inspectionPose.current)
     dt = Math.min(dt, 0.1)
     const s = st.current
     const g = group.current
@@ -402,6 +552,10 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
     }
     g.rotation.y = s.yaw
     mixer.update(dt)
+    if (inspectionTools) {
+      inspectionPose.current = captureBonePose(bones)
+      updateInspection(inspectionTools, g, bones, step, s.t, scale)
+    }
     if (workstation.current && behavior === 'work') updateWorkstationMouse(workstation.current, bones)
 
     // 박스: 공급대 위에서 대기 → 집는 순간 두 손 사이에 붙음 → 놓는 순간 적재대 위로 → 출발점에 돌아오면 다음 박스가 공급대에
@@ -448,11 +602,15 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
     )}
     <group ref={group} position={spec.pos} rotation-y={(spec.yaw * Math.PI) / 180}>
       <primitive object={model} />
-      {workLight && <CeilingWorkLight {...workLight} />}
+      {workLight && (cinePose?.fx === 'tilt-fall'
+        ? createPortal(<CeilingWorkLight pos={workLight.worldPos} suspension={workLight.suspension} />, worldScene)
+        : <CeilingWorkLight {...workLight} />)}
+      {inspectionTools && !frozen && <primitive object={inspectionTools} />}
       {/* 동작과 맞물리는 물건 (작업자 키에 맞춰 같은 배율) */}
       <group scale={scale}>
         {behavior === 'work' && m.typing && <Workstation hips={m.typing.hips} typing={m.typing} workstationRef={workstation} />}
-        {behavior === 'weld' && spec.task !== 'welding_seam' && m.panel && <WeldJig hand={m.panel.r} />}
+        {/* 전용 용접 장면의 설비는 현장에 고정되어 있으므로 작업자에 기본 작업대를 붙이지 않는다. */}
+        {behavior === 'weld' && !['welding_seam', 'co2_hole'].includes(spec.task) && m.panel && <WeldJig hand={m.panel.r} />}
       </group>
       {/* 클릭 판정용 투명 캡슐 */}
       {/* onSelect 가 없으면(문제 물체에 딸린 사람) 클릭이 부모(문제 물체)로 전달됨 */}

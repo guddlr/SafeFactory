@@ -1,4 +1,4 @@
-"""상황 10개 맵 생성 → shared/scenarios/s01.json ~ s10.json
+"""상황 맵 생성 → shared/scenarios/s01.json ~ s13.json (11~13: 2026-12-01 화재·전기·화학 틀 추가)
 
 각 상황 = 공장 내부 배치(맵) 1개 + 숨은 문제 1개. 배경은 실제 공장처럼 정상 설비·자재로 채운다.
 위험요소 정답·상태는 data/library/hazards.json, 근거 조문은 data/library/law_mapping.json,
@@ -28,7 +28,10 @@ NAMES = {
     "hazards/press.glb": "프레스", "hazards/conveyor.glb": "컨베이어", "hazards/forklift_aisle.glb": "지게차 통로",
     "hazards/platform_edge.glb": "작업발판", "hazards/floor_opening.glb": "바닥", "hazards/ladder.glb": "이동식 사다리",
     "hazards/welding_zone.glb": "용접 작업대", "hazards/chem_shelf.glb": "약품 선반", "hazards/electric_panel.glb": "분전함",
-    "hazards/stack.glb": "적재물", "props/workbench.glb": "작업대", "props/tool_cabinet.glb": "공구함",
+    "hazards/stack.glb": "적재물", "hazards/gas_cylinders.glb": "가스 용기 보관대",
+    "hazards/co2_drum.glb": "CO₂ 용접기·공드럼통 작업 자리",
+    "hazards/pipeline_opening.glb": "배관 사이 개구부",
+    "hazards/portable_tool.glb": "연마 작업 자리", "hazards/confined_tank.glb": "저장탱크", "props/workbench.glb": "작업대", "props/tool_cabinet.glb": "공구함",
     "props/pallet_rack.glb": "팔레트 랙", "props/parts_bins.glb": "부품 상자", "props/hand_cart.glb": "대차",
     "props/fire_ext.glb": "소화기", "props/trash_bins.glb": "분리수거함", "props/drums_pallet.glb": "드럼",
     "props/cnc.glb": "가공기", "props/die_rack.glb": "금형 랙", "props/partition.glb": "칸막이",
@@ -272,8 +275,8 @@ props += [prop("props/cnc.glb", 8.5, z, -90) for z in (-14.2, -10.2)]
 props += [standing(7.3, -14.2, 90), standing(7.3, -10.2, 90), standing(-5.1, -12, -90), standing(-5.1, 0, -90),
           walker([(6.5, -17), (6.5, -1)], carry=True), seated(9.5, 2.5, 180)]
 zones = [zone(-0.5, -8, 6.6, 0), zone(-7.6, -13.3, -5.4, 5.3)]
-S.append(scenario(5, "설비 보수 구역", "가공기 보수 구역", "가공기 보수 작업 구역입니다. 위험한 곳 1곳을 찾아 고치세요.",
-                  hazard("H-FALL-01", 2, -4.5, 0), props, zones, {"pos": [0, 2.3, 10], "target": [1, 0.6, -4]}, ["개구부", "추락"]))
+S.append(scenario(5, "배관 라인 변경 작업", "배관 연결부 정비 구역", "배관 연결부를 분리하고 라인을 변경하는 작업 구역입니다. 위험한 곳 1곳을 찾아 이동 중 추락을 예방하세요.",
+                  hazard("H-FALL-01", 7, -4, 0, neutral=['instruct_worker']), props, zones, {"pos": [3.7, 3.7, 1], "target": [6.5, 1.6, -3.7]}, ["배관 밟고", "배관 라인 변경"]))
 
 # ------------------------------------------------------------------ 6 조명 교체 작업
 props = [prop("props/workbench.glb", 3.5, z, 0) for z in (-12, -8, -4, 0)]
@@ -352,6 +355,18 @@ S.append(scenario(10, "자재 창고", "팔레트 적재 창고", "박스 자재
                   hazard("H-COLL-01", 2.0, -8, 0), props, zones, {"pos": [0, 2.5, 8], "target": [1, 1.2, -8]},
                   ["적재", "무너", "깔림"]))
 
+# ------------------------------------------------------------------ 11~13 (2026-12-01 추가 틀: 사고 유형별 틀이 1개뿐이던 화재·전기·화학)
+# 실제 배치는 factory_layouts.apply_layout 의 n==11~13 에서 정한다. 여기서는 위험요소·딸린 사람·해설만.
+S.append(scenario(11, "CO₂ 드럼 절단 작업장", "공드럼통 구멍 가공 작업", "신나를 담았던 공드럼통에 CO₂ 용접기로 구멍을 내는 현장입니다. 위험한 곳 1곳을 찾아 화재·폭발을 예방하세요.",
+                  hazard("H-FIRE-02", -10.6, -6, 90, neutral=['instruct_worker']), [], [], {"pos": [-6.2, 2.6, -3.4], "target": [-9.3, 1.0, -7.1]},
+                  ["공드럼통 용단", "드럼통"], ["폭발"]))
+S.append(scenario(12, "설비 정비 구역", "이동식 전동공구 작업", "그라인더 같은 이동식 전동공구로 정비하는 구역입니다. 위험한 곳 1곳을 찾아 고치세요.",
+                  hazard("H-ELEC-02", -6.5, -4, 0, [attach("stand", 0.0, 0, 0.72, 180)], PERSON_NEUTRAL), [], [],
+                  {"pos": [2, 2.8, 6], "target": [-6.5, 0.8, -4]}, ["누전", "외함", "전선", "전동"], ["감전"]))
+S.append(scenario(13, "탱크 정비 구역", "밀폐공간 저장탱크", "저장탱크 내부를 청소하려고 맨홀을 연 정비 구역입니다. 위험한 곳 1곳을 찾아 고치세요.",
+                  hazard("H-CHEM-02", -6.5, -8, 0, [attach("reach", 0.0, 0, 1.75, 180)], PERSON_NEUTRAL), [], [],
+                  {"pos": [2, 2.8, 2], "target": [-6.5, 1.0, -7]}, ["질식", "밀폐", "탱크"]))
+
 # ------------------------------------------------------------------ 겹침 검사
 # 모델별 바닥 차지 범위 (로컬 xmin, xmax, zmin, zmax, m). yaw 로 돌린 뒤 축정렬 사각형으로 비교한다.
 FOOT = {
@@ -360,10 +375,11 @@ FOOT = {
     "stack": (-0.6, 0.6, -0.6, 0.6), "parts_bins": (-0.45, 0.45, -0.3, 0.3), "hand_cart": (-0.65, 0.65, -0.4, 0.4),
     "fire_ext": (-0.25, 0.25, -0.15, 0.15), "trash_bins": (-0.55, 0.55, -0.25, 0.25), "drums_pallet": (-0.65, 0.65, -0.65, 0.65),
     "die_rack": (-0.8, 0.8, -0.35, 0.35), "partition": (-1, 1, -0.15, 0.15), "weld_screen": (-1, 1, -0.3, 0.3),
-    "sign_stand": (-0.2, 0.2, -0.2, 0.2), "forklift": (-0.6, 0.6, -1.3, 2.3), "floor_opening": (-0.5, 0.5, -0.5, 0.5),
+    "sign_stand": (-0.2, 0.2, -0.2, 0.2), "forklift": (-0.6, 0.6, -1.3, 2.3), "floor_opening": (-0.5, 0.5, -0.5, 0.5), "pipeline_opening":(-1.75,1.75,-1.4,2.8),
     "ladder": (-0.7, 0.7, -0.5, 0.5), "platform_edge": (-1.2, 3.7, -0.8, 0.8), "welding_zone": (-1.6, 1.5, -1.2, 0.9),
     "chem_shelf": (-0.75, 0.95, -0.6, -0.1), "electric_panel": (-0.35, 0.35, 0, 0.9), "lamp_box": (-0.3, 0.3, -0.3, 0.3),
     "forklift_aisle": (-1.6, 2.8, -4, 4),
+    "gas_cylinders": (-0.6, 0.6, -0.35, 0.55), "co2_drum": (-.85,1.65,.65,2.3), "portable_tool": (-1.32, 0.55, -0.5, 0.55), "confined_tank": (-2.05, 2.05, -1.0, 2.25),
     "hydrant": (-0.4, 0.4, 0, 1.0), "safety_board": (-1.0, 1.0, 0, 0.8), "bollard": (-0.13, 0.13, -0.13, 0.13),
     "guard_fence": (-1.0, 1.0, -0.1, 0.1), "pallet_jack": (-0.38, 0.38, -0.6, 0.8),
     "press_raw": (-0.56, 0.56, -0.56, 0.56), "press_done": (-0.42, 0.42, -0.32, 0.32), "cnc_raw": (-0.68, 0.68, -0.4, 0.4),
@@ -470,7 +486,8 @@ def _seg_near(r, a, b, m):
 HEIGHT = {"press": 2.7, "cnc": 2.3, "conveyor": 1.1, "welding_zone": 1.9, "workbench": 1.0, "stack": 1.4, "pallet_rack": 2.6,
           "die_rack": 1.6, "tool_cabinet": 1.1, "hydrant": 2.4, "safety_board": 2.3, "bollard": 1.1, "guard_fence": 1.1,
           "pallet_jack": 1.2, "press_raw": 0.5, "press_done": 0.6, "cnc_raw": 0.6, "cnc_done": 0.9, "weld_raw": 0.4,
-          "weld_done": 0.4, "assy_raw": 0.9, "assy_done": 0.9, "parts_bins": 1.3, "drums_pallet": 1.1, "_stand": 1.85, "_seated": 1.4}
+          "weld_done": 0.4, "assy_raw": 0.9, "assy_done": 0.9, "parts_bins": 1.3, "drums_pallet": 1.1, "_stand": 1.85, "_seated": 1.4,
+          "gas_cylinders": 1.6, "portable_tool": 0.9, "confined_tank": 2.4}
 
 
 def _height(p):

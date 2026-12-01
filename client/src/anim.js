@@ -40,7 +40,7 @@ function buildPath(points) {
 
 function machineKind(url, nodes) {
   if (url.endsWith('/press.glb')) return nodes?.power_on && !nodes?.maintenance ? 'press' : null
-  if (url.endsWith('/conveyor.glb')) return 'conveyor'
+  if (url.endsWith('/conveyor.glb')) return nodes?.stopped ? null : 'conveyor' // 에피소드: 정지(청소 중)면 벨트 멈춤
   if (url.endsWith('/cnc.glb')) return 'cnc'
   return null
 }

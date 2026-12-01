@@ -115,7 +115,7 @@ test('all scenario surfaces support real imported GLBs without changing source o
   assert.ok(changed > 10)
 })
 
-test('all 43 props and hazards preserve bounds, state parents and label textures after detailing', async (t) => {
+test('all 48 props and hazards preserve bounds, state parents and label textures after detailing', async (t) => {
   const coverage = []
   for (const dir of ['props', 'hazards']) for (const file of await readdir(new URL(`../public/models/${dir}/`, import.meta.url))) {
     if (!file.endsWith('.glb')) continue
@@ -156,7 +156,7 @@ test('all 43 props and hazards preserve bounds, state parents and label textures
       }
     }
     source.traverse((o) => {
-      if (o.isMesh || !/^(body|fill_\d+|slot_\d+|cargo_\d+|spindle|forklift|door|door_closed|stack_bad|stack_good|railing|cover|outrigger|guard|guard_removed|flammable|fire_blanket|label|msds_box)$/.test(o.name)) return
+      if (o.isMesh || !/^(body|fill_\d+|slot_\d+|cargo_\d+|spindle|forklift|door|door_closed|stack_bad|stack_good|railing|cover|outrigger|guard|guard_removed|flammable|fire_blanket|label|msds_box|chain|cap|cable_damaged|cable_ok|elcb|gas_monitor|blower|sign)$/.test(o.name)) return
       const node = model.getObjectByName(o.name)
       assert.ok(node, `${file}: retained parent ${o.name}`)
       assert.ok(node.position.equals(o.position)); assert.ok(node.quaternion.equals(o.quaternion))
@@ -168,7 +168,7 @@ test('all 43 props and hazards preserve bounds, state parents and label textures
     })
     coverage.push({ model: `${dir}/${file}`, triangles, meshes: meshCount, ...detailed.userData.detailStats })
   }
-  assert.equal(coverage.length, 43)
+  assert.equal(coverage.length, 48)
   const largest = coverage.reduce((a, b) => a.triangles > b.triangles ? a : b)
   t.diagnostic(`${coverage.length} assets checked; largest ${largest.model}: ${largest.triangles} triangles`)
 })

@@ -3,16 +3,66 @@
 // 통과: 총점 70점 이상 + 사망사고급 상황에서 0점 없음.
 // 나중에 채점·튜터 에이전트(B)가 같은 규칙을 서버에서 다시 계산한다. 규칙을 바꾸면 양쪽을 같이 바꿀 것.
 
+import { actionLabel } from './actionLabels.js'
 export const ACTIONS = [
   { id: 'install', label: '설치' },
   { id: 'remove', label: '제거' },
   { id: 'replace', label: '교체' },
   { id: 'power_off', label: '전원 차단' },
+  { id: 'clean_purge', label: '잔류물 세척·유증기 제거' },
+  { id: 'gas_check', label: '가스 측정·안전 확인' },
   { id: 'lock', label: '잠금' },
   { id: 'tag', label: '표지 부착' },
   { id: 'instruct_worker', label: '작업자에게 지시' },
   { id: 'not_hazard', label: '위험 아님' },
 ]
+
+// 물체 종류마다 실제로 할 수 있는 조치만 보여 준다 (작업대에 '전원 차단' 같은 건 안 뜸).
+// 위험 물체와 같은 모델의 정상 물체는 같은 목록을 쓰므로 버튼만 보고 문제 물체를 알 수 없다.
+// 위험 물체의 정답 조치·대안(alt)·감점 없는 조치(neutral)는 반드시 그 모델 목록에 있어야 함 (exam.test.js 가 검사).
+// '위험 아님'은 모든 물체에 붙는다.
+const MACHINE = ['power_off', 'lock', 'tag']
+export const OBJECT_ACTIONS = {
+  // 위험요소 모델 (정상 상태로 배경에도 쓰임)
+  press: ['install', ...MACHINE, 'instruct_worker'],
+  conveyor: ['install', 'remove', ...MACHINE, 'instruct_worker'],
+  forklift_aisle: ['install', 'tag', 'instruct_worker'],
+  platform_edge: ['install', 'tag', 'instruct_worker'],
+  floor_opening: ['install', 'tag'],
+  pipeline_opening: ['install', 'tag', 'instruct_worker'],
+  ladder: ['install', 'replace', 'instruct_worker'],
+  welding_zone: ['install', 'remove', 'power_off', 'tag', 'instruct_worker'],
+  chem_shelf: ['install', 'remove', 'tag'],
+  electric_panel: ['remove', ...MACHINE],
+  stack: ['remove', 'tag'],
+  gas_cylinders: ['install', 'remove', 'tag'],
+  co2_drum: ['power_off', 'clean_purge', 'gas_check', 'tag', 'instruct_worker'],
+  portable_tool: ['install', 'replace', 'power_off', 'instruct_worker'],
+  confined_tank: ['install', 'lock', 'tag', 'instruct_worker'],
+  // 배경 설비·자재
+  cnc: MACHINE,
+  forklift: ['instruct_worker'],
+  hand_cart: ['remove'], trash_bins: ['remove'], parts_bins: ['remove'], drums_pallet: ['remove', 'tag'], pallet_jack: ['remove'],
+  press_raw: ['remove'], press_done: ['remove'], cnc_raw: ['remove'], cnc_done: ['remove'],
+  weld_raw: ['remove'], weld_done: ['remove'], assy_raw: ['remove'], assy_done: ['remove'], lamp_box: ['remove'],
+  workbench: [], tool_cabinet: [], pallet_rack: [], die_rack: [], partition: [], weld_screen: [], guard_fence: [],
+  crane_runway: [], crane_bridge: [], bollard: [], fire_ext: [], hydrant: [], sign_stand: [], wall_sign: [], safety_board: [], exit_sign: [], exit_sign_l: [],
+}
+const CHARACTER = ['instruct_worker']
+
+/** 이 물체를 골랐을 때 보여 줄 조치 id 목록 (ACTIONS 순서, '위험 아님' 포함) */
+export function actionsFor(spec,nodes=spec.state??spec.nodes??{}) {
+  const stem = spec.model.split('/').pop().replace('.glb', '')
+  let ids = spec.model.startsWith('characters/') ? CHARACTER : OBJECT_ACTIONS[stem] ?? []
+  if (spec.attach?.some((a) => a.model?.startsWith('characters/'))) ids = [...ids, 'instruct_worker'] // 딸린 사람이 있으면 지시 가능
+  const set = new Set([...ids, 'not_hazard'])
+  return ACTIONS.filter((a) => set.has(a.id)).map(a=>({...a,label:actionLabel(spec,a.id,nodes)}))
+}
+
+/** '위험 아님' 말고 할 수 있는 조치가 있는 물체만 클릭할 수 있다 */
+export function isInteractive(spec) {
+  return actionsFor(spec).some((a) => a.id !== 'not_hazard')
+}
 
 export const POINTS_PER_SCENARIO = 10
 export const PASS_SCORE = 70

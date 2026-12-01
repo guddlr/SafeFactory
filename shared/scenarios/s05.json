@@ -1,25 +1,25 @@
 {
  "id": "s05",
  "order": 5,
- "title": "설비 보수 구역",
- "area": "가공기 보수 구역",
- "briefing": "가공기 보수 작업 구역입니다. 위험한 곳 1곳을 찾아 고치세요.",
+ "title": "배관 라인 변경 작업",
+ "area": "배관 연결부 정비 구역",
+ "briefing": "배관 연결부를 분리하고 라인을 변경하는 작업 구역입니다. 위험한 곳 1곳을 찾아 이동 중 추락을 예방하세요.",
  "camera": {
   "pos": [
-   2,
-   2.8,
-   6
+   3.7,
+   3.7,
+   1.0
   ],
   "target": [
-   7,
-   1.0,
-   -4
+   6.5,
+   1.6,
+   -3.7
   ]
  },
  "hazard": {
   "id": "H-FALL-01",
-  "model": "hazards/floor_opening.glb",
-  "name": "바닥",
+  "model": "hazards/pipeline_opening.glb",
+  "name": "배관 사이 개구부",
   "pos": [
    7,
    0,
@@ -44,7 +44,10 @@
   ],
   "sif": true,
   "attach": [],
-  "ordered": true
+  "ordered": true,
+  "neutral": [
+   "instruct_worker"
+  ]
  },
  "props": [
   {
@@ -778,45 +781,6 @@
    "name": "칸막이"
   },
   {
-   "model": "props/tool_cabinet.glb",
-   "pos": [
-    8.8,
-    0.0,
-    -1
-   ],
-   "yaw": 0,
-   "nodes": {},
-   "name": "공구함"
-  },
-  {
-   "model": "props/lamp_box.glb",
-   "pos": [
-    6,
-    0.0,
-    -1
-   ],
-   "yaw": 0,
-   "nodes": {},
-   "name": "조명 박스"
-  },
-  {
-   "model": "characters/worker.glb",
-   "pos": [
-    5.4,
-    0.0,
-    -3
-   ],
-   "yaw": 90,
-   "nodes": {
-    "hair": false,
-    "helmet": true,
-    "harness": false
-   },
-   "name": "설비 보전 담당",
-   "anim": "inspect",
-   "task": "machine_monitor"
-  },
-  {
    "model": "hazards/floor_opening.glb",
    "pos": [
     7,
@@ -1124,11 +1088,19 @@
    "d": 8.5,
    "color": "#e3bd36",
    "label": "MAINTENANCE"
+  },
+  {
+   "x": 7,
+   "z": -3.4,
+   "w": 4.4,
+   "d": 4.8,
+   "color": "#e3bd36",
+   "label": "PIPELINE MODIFICATION"
   }
  ],
  "explain": {
-  "unsafe": "바닥 개구부에 덮개 없음",
-  "fix": "덮개 설치 + 개구부 표지",
+  "unsafe": "배관 라인 변경 작업 중 배관을 밟고 이동하는 구간에 덮개 없는 개구부가 있음",
+  "fix": "배관 사이 개구부에 하중을 견디는 덮개를 설치·고정하고 추락 위험 표지를 부착한다. 이동은 확보된 안전통로로 한다.",
   "type": "추락",
   "sif": true,
   "law": [

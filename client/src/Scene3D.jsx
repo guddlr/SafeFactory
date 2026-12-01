@@ -8,6 +8,8 @@ import { createActionMotion } from './actionMotion.js'
 import { createModelInstance } from './modelAppearance.js'
 import { refineSurfaces } from './visualMaterials.js'
 import RealWorker, { isCharacter } from './RealWorker.jsx'
+import Co2Workplace from './Co2Workplace.jsx'
+import PipelineWorkplace from './PipelineWorkplace.jsx'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Billboard, Text, useGLTF } from '@react-three/drei'
 import { Box3, Vector3 } from 'three'
@@ -99,35 +101,54 @@ function AttachMesh({ spec, detailed }) {
  * 맵의 물체 하나 (설비·자재·위험 물체). 클릭하면 onSelect.
  *  ring: 선택 고리 색 (없으면 숨김), showLabel: 이름표 표시
  */
+const FLASH_COLOR = '#e03a3a'
+
+// 작업자 머리 위 상태 표시 (작업 중지 / 안전 확인)
+function Badge({ text, color, x = 0, y = 2.2, z = 0 }) {
+  return (
+    <Billboard position={[x, y, z]}>
+      <Text fontSize={0.26} color="#fff" outlineWidth={0.05} outlineColor={color}>{text}</Text>
+    </Billboard>
+  )
+}
+
 export function MapObject(props) {
+  if(props.spec.model==='hazards/pipeline_opening.glb')return <PipelineWorkplace {...props}/>
+  if(props.spec.model==='hazards/co2_drum.glb')return <Co2Workplace {...props}/>
   return isCharacter(props.spec.model) ? <WorkerObject {...props} /> : <ModelObject {...props} />
 }
 
 // 작업자: 실사형 캐릭터 + 행동 프로그램 (RealWorker.jsx)
-function WorkerObject({ spec, nodes, ring, showLabel, onSelect, onHover, detailed }) {
+function WorkerObject({ spec, nodes, ring, showLabel, onSelect, onHover, detailed, stopped, badge, flash, cinePose }) {
   return (
     <RealWorker
       spec={spec}
+      frozen={!!stopped}
+      cinePose={cinePose}
       detailed={detailed}
       nodes={nodes}
       onSelect={onSelect}
       onHover={onHover}
-      ring={ring && (
+      ring={(ring || flash) && (
         <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
           <ringGeometry args={[0.45, 0.57, 40]} />
-          <meshBasicMaterial color={ring} transparent opacity={0.85} />
+          <meshBasicMaterial color={flash ? FLASH_COLOR : ring} transparent opacity={0.85} />
         </mesh>
       )}
-      label={showLabel && (
-        <Billboard position={[0, 2.15, 0]}>
-          <Text fontSize={0.28} color="#1d2a24" outlineWidth={0.025} outlineColor="#fff">{spec.name}</Text>
-        </Billboard>
+      label={(showLabel || badge) && (
+        <>
+          {showLabel && <Billboard position={[0, 2.15, 0]}>
+            <Text fontSize={0.28} color="#1d2a24" outlineWidth={0.025} outlineColor="#fff">{spec.name}</Text>
+          </Billboard>}
+          {badge && <Badge {...badge} y={showLabel ? 2.5 : 2.2} />}
+        </>
       )}
     />
   )
 }
 
-function ModelObject({ spec, nodes, ring, showLabel, onSelect, onHover, animate, detailed }) {
+function ModelObject({ spec, nodes, ring, showLabel, onSelect, onHover, animate, detailed, attach, flash }) {
+  const people = attach ?? spec.attach
   const url = `/models/${spec.model}`
   const { model, box } = useModel(url, nodes, animate, detailed)
   useMemo(() => {
@@ -137,21 +158,32 @@ function ModelObject({ spec, nodes, ring, showLabel, onSelect, onHover, animate,
     if(spec.model.endsWith('/workbench.glb'))configureBenchTools(model,spec.toolVariant ?? Math.round(Math.abs(spec.pos[0]*13+spec.pos[2]*7)))
   }, [model,spec])
   const groupRef = useRef()
+  const shakeRef = useRef()
   useAnimated(groupRef, model, spec, nodes, url)
+  // 틀린 조치: 잠깐 좌우로 흔들림
+  useFrame(() => {
+    const g = shakeRef.current
+    if (!g) return
+    const t = flash ? (performance.now() - flash) / 1000 : 1
+    g.position.x = t < 0.5 ? Math.sin(t * 70) * 0.05 * (1 - t / 0.5) : 0
+  })
   return (
     <group ref={groupRef} position={spec.pos} rotation-y={spec.yaw * DEG}>
       <group
-        onClick={(e) => { e.stopPropagation(); onSelect() }}
-        onPointerOver={(e) => { e.stopPropagation(); onHover(true) }}
-        onPointerOut={() => onHover(false)}
+        ref={shakeRef}
+        // onSelect 가 없으면 할 수 있는 조치가 없는 물체 — 핸들러를 안 달아서 클릭·이름표가 없고, 클릭은 뒤 물체로 통과
+        onClick={onSelect ? (e) => { e.stopPropagation(); onSelect() } : undefined}
+        onPointerOver={onSelect ? (e) => { e.stopPropagation(); onHover(true) } : undefined}
+        onPointerOut={onSelect ? () => onHover(false) : undefined}
       >
         <primitive object={model} />
-        {spec.attach?.map((a, i) => <AttachModel key={i} spec={a} detailed={detailed} />)}
+        {people?.map((a, i) => <AttachModel key={`${i}-${a.model}-${a.pos.join()}`} spec={a} detailed={detailed} />)}
       </group>
-      {ring && (
+      {people?.map((a, i) => a.badge && <Badge key={`b${i}`} {...a.badge} x={a.pos[0]} z={a.pos[2]} y={a.pos[1] + 2.2} />)}
+      {(ring || flash) && (
         <mesh rotation-x={-Math.PI / 2} position={[box.cx, 0.02, box.cz]}>
           <ringGeometry args={[box.r - 0.12, box.r, 48]} />
-          <meshBasicMaterial color={ring} transparent opacity={0.85} />
+          <meshBasicMaterial color={flash ? FLASH_COLOR : ring} transparent opacity={0.85} />
         </mesh>
       )}
       {showLabel && (

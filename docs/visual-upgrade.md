@@ -202,3 +202,11 @@ node --input-type=module -e 'import { build } from "vite"; import config from ".
 참고: [CEPRO 용접 스크린 제품 및 사진](https://www.cepro.eu/welding-screens), [하나사인몰 안전보건 게시판 제품 사진 검색 결과](https://hanasignmall.com/goods/goods_view.php?goodsNo=1000012241), [Rubbermaid Commercial 쓰레받기 제품](https://www.rubbermaidcommercial.com/products/cleaning/dustpans/). 제품 페이지와 이미지 검색 결과에서 구조·외형을 참고했다. 원본 사진 파일의 직접 다운로드/일부 확대 열람은 환경 제한으로 실패했으며, 외부 제품 사진을 텍스처로 가져오지는 않았다. 모델과 표면은 프로젝트 안에서 생성한다.
 
 현재 버전: 자동 테스트 36개 통과, 10개 맵 배치/청소 경로 검사 통과, Vite 프로덕션 빌드 통과. 500kB 이상 번들 크기 경고는 남아 있다. 이번 변경 후 브라우저 화면 검증은 아직 완료하지 않았다.
+
+## S05 배관 변경 작업장 실물 참고 (2026-12-01)
+
+직접 다운로드하고 열어 본 사진:
+- https://www.bureaudetude-technique42.fr/bureau-etudes-tuyauterie.php — 플랜지, 가스켓, 볼트, 배관 지지대, 금속 격자 발판과 외곽 난간.
+- https://www.batiweb.com/produit-btp/caillebotis-pour-sol-industriel-348087 — 관통 배관 주변 개구부 프레임과 그레이팅 구조.
+
+사진을 텍스처로 복제하지 않고 PipelineWorksite의 3D 형상에 반영했다. 격자는 막힌 판이 아닌 관통 구조이며 배관에는 이중 플랜지, 육각 볼트, 가스켓, 용접 이음선, U형 클램프와 받침을 추가했다. 작업발판에는 기둥 베이스와 앵커, 외곽 난간/발끝막이판, 계단 디딤판이 있다. 조치 후 덮개에는 고정 볼트와 매입 손잡이가 보인다. 동일 모델을 사고 영상과 인터랙티브 맵이 공유한다. 상세 형상은 재질별로 병합하여 개별 볼트/격자마다 드로콜이 늘어나지 않도록 했다.

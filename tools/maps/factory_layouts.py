@@ -14,7 +14,7 @@ CASE_IDS = ['20260413152319XKB88K','202605281621537G75H2','20241231142129LE9WC4'
 def apply_layout(sc, api):
     n=sc['order']; props=[]; zones=[]; clear=[]
     def p(stem,x,z,yaw=0,**kw):
-        prefix='hazards' if stem in {'press','conveyor','stack','platform_edge','floor_opening','ladder','welding_zone','chem_shelf','electric_panel'} else 'props'
+        prefix='hazards' if stem in {'press','conveyor','stack','platform_edge','floor_opening','ladder','welding_zone','chem_shelf','electric_panel','gas_cylinders','portable_tool','confined_tank'} else 'props'
         item=api['prop'](f'{prefix}/{stem}.glb',x,z,yaw,**kw);props.append(item);return item
     def area(label,x0,z0,x1,z1,color='#e3bd36',kind=None,access=False):
         item=api['zone'](x0,z0,x1,z1,color);item['label']=label
@@ -129,7 +129,7 @@ def apply_layout(sc, api):
         for x in [6,8.4]:
             for z in [5,8,11]:p('stack',x,z)
         area('OUTBOUND STAGING',4.8,3.8,9.6,12.2)
-        for z in [-13,0]:person('입출고 검수 담당',-.8,z,-90)
+        for z in [-13,0]:person('입출고 검수 담당',-.8,z,-90).update(task='shipping_inspection')
         p('workbench',7,-13,0);person('출고 서류 담당',7,-12)
         for z in [5,8,11]:p('guard_fence',4.2,z,90)
     elif n==4:
@@ -145,10 +145,10 @@ def apply_layout(sc, api):
         hz(7,-4)
         for x in [5.7,8]:p('partition',x,-7.4)
         for z in [-5.8,-3.3]:p('partition',10.4,z,90)
-        p('tool_cabinet',8.8,-1);p('lamp_box',6,-1)
-        person('설비 보전 담당',5.4,-3,90)
+        p('tool_cabinet',9.8,-1);p('lamp_box',9.8,1)
+        person('배관 정비 보조',4.0,-3,90)
         p('floor_opening',7,7);cell('workbench',7,10,0)
-        area('MAINTENANCE',4.5,-8,10.9,.5)
+        area('PIPELINE MODIFICATION',4.8,-5.8,9.2,-1,'#e3bd36')
         for z in [-13,-8,-3,2,7]:rack(-10.4,z)
     elif n==6:
         hz(-5.8,-5)
@@ -191,6 +191,36 @@ def apply_layout(sc, api):
         for z in [-12,-7,-2,3,8]:rack(-10.4,z)
         cell('workbench',7,-10,0);cell('workbench',7,3,0)
         p('tool_cabinet',9.4,-14.2)
+    elif n==11:
+        # CO2 공드럼통 작업 자리와 우측 일반 용접 셀.
+        hz(-10.6,-6,90)
+        for z in [-1.5,3]:p('gas_cylinders',-10.6,z,90)
+        area('DRUM HOT WORK',-11.2,-8.7,-7.8,-4.7,'#e87722')
+        for i,z in enumerate([-12,8]):cell('workbench',-6.4,z,0,index=i+1)
+        for i,z in enumerate([-10,-2,6]):
+            cell('welding_zone',7,z,0,index=i+1)
+            for x in [5.9,8.1]:p('weld_screen',x,z-2.2)
+        person('화기작업 관리 담당',-7.6,-3.8,-90)
+        p('fire_ext',-8.6,-8.6)
+    elif n==12:
+        # 정비 구역: 왼쪽 이동식 연마 작업 자리 3곳(가운데가 문제), 오른쪽 가공기 라인
+        hz(-6.5,-4,0)
+        for z in [-11,4]:
+            q=p('portable_tool',-6.5,z,0)
+            q['attach']=[dict(api['attach']('stand',0,0,.72,180),name='연마 작업자')]
+        area('MAINTENANCE',-8.4,-12.4,-4.6,5.6)
+        for z in [-13,-7,1,9]:rack(-10.4,z)
+        for i,z in enumerate([-11,-4,3,9.7]):cell('cnc',7,z,-90,index=i+1)
+        p('tool_cabinet',-4.2,-8);person('설비 보전 담당',-3.6,0,-90)
+    elif n==13:
+        # 탱크 정비 구역: 왼쪽 누운 저장탱크 2기(앞쪽이 문제), 오른쪽 약품 드럼·조립 셀
+        hz(-6.5,-8,0)
+        p('confined_tank',-6.5,4,0)
+        area('CONFINED SPACE',-9,-9.4,-4,-5.2,'#2a7de1')
+        for z in [-13.6,-10]:p('drums_pallet',7.3,z)
+        p('chem_shelf',10.4,-6,-90)
+        for i,z in enumerate([2,9]):cell('workbench',7,z,0,index=i+1)
+        person('탱크 작업 감시 담당',-3.4,-3,-120)
     else:
         for z in [-13,-8,-3,2,7]:rack(-10.4,z)
         for x in [-7.5,-4.9]:
@@ -215,14 +245,14 @@ def apply_layout(sc, api):
     if n==6:sc['camera']['target'][1]=1.7
     sc['layout']={'version':2,'access':clear,'flow':'입고 → 공정별 자재 → 작업 셀 → 검사·포장 → 출하','validation':'authored cells, separate circulation and column clearance'}
     # Link the collected record by its stable ID. Do not invent missing causes.
-    cid=CASE_IDS[n-1]
+    cid=CASE_IDS[n-1] if n<=len(CASE_IDS) else None
     if n==10:cid='20260727105158BW86DW'
     case=next((c for c in api['CASES'] if c.get('boardno')==cid),None) if cid else None
     if case:
         sc['explain']['case']={'title':case['keyword'].strip(),'summary':' '.join((case.get('contents')or'').split())[:400],
                               'boardno':cid,'source':'data/raw/accident_cases/제조업.json',
                               'relevance':'같은 재해 유형을 설명하는 참고 사례입니다. 이 장면은 교육용으로 재구성했으며 실제 사업장의 배치·물품을 재현한 것은 아닙니다.'}
-    elif n==8:
+    elif n==8 and not cid:
         sc['explain']['case']=None
         sc['explain']['caseNote']='수집된 사례에서 용기 표시·MSDS 누락과 직접 일치하는 사례를 확인하지 못해 관련 없는 화상 사례는 제외했습니다.'
     from housekeeping_layout import housekeeping

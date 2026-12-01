@@ -1,11 +1,32 @@
+import './experience.css'
 import ConveyorLine from './ConveyorLine.jsx'
 import Housekeeping from './Housekeeping.jsx'
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
 import FreeControls from './FreeControls.jsx'
 import { CameraStart, Factory, MapObject, Zones } from './Scene3D.jsx'
-import { ACTIONS, POINTS_PER_SCENARIO, PASS_SCORE, applyFix, finalResult, isFixed, judge, scenarioScore } from './exam.js'
+import { ACTIONS, POINTS_PER_SCENARIO, PASS_SCORE, actionsFor, applyFix, isInteractive, finalResult, isFixed, judge, scenarioScore } from './exam.js'
+import { actionLabel } from './actionLabels.js'
 import { ACTION_DURATION_MS } from './actionMotion.js'
+import { applyCaseVariant, radius } from './caseVariant.js'
+import { FLASH_MS, attachAfter, propWrongMessage } from './reactions.js'
+import { CineHazard, CutsceneOverlay, CutsceneRig } from './Cutscene.jsx'
+import { CUT, toWorld } from './cutscene.js'
+import { playAccident } from './sfx.js'
+import CUTSCENES from '../../shared/cutscenes.json'
+
+// Suspense 가 풀리면(맵 모델 로딩 끝) 한 번 알림 → 사고 장면 시계 시작
+function Ready({ onReady }) {
+  useEffect(() => { onReady() }, [onReady])
+  return null
+}
+const exitFullscreen = () => { try { if (document.fullscreenElement) document.exitFullscreen() } catch { /* 무시 */ } }
+const enterFullscreen = () => { try { document.documentElement.requestFullscreen?.().catch(() => {}) } catch { /* 창 안에서 재생 */ } }
+// 개발용: ?cut=s07&cine=12 → 그 맵의 사례로 사고 장면을 12초에 멈춰 봄
+const DEV_CUT = import.meta.env.DEV ? new URLSearchParams(location.search).get('cut') : null
+const DEV_CINE = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('cine')) || null : null
+
 import WorkshopLighting from './WorkshopLighting.jsx'
 import { ACESFilmicToneMapping } from 'three'
 
@@ -14,7 +35,28 @@ import { ACESFilmicToneMapping } from 'three'
 const SCENARIOS = Object.values(import.meta.glob('../../shared/scenarios/*.json', { eager: true, import: 'default' }))
   .sort((a, b) => a.order - b.order)
 
-// 개발용: ?s=3 이면 3번째 상황부터 바로 시작
+// 사고 유형 6개와 유형별 실제 사고사례 (tools/maps/build_case_index.py 로 생성)
+// 유형 선택 → 사례 1건 무작위 → 사례에 연결된 맵 틀(상황)에서 예방 플레이. 설계: docs/game-design.md "다음 방향"
+import ACCIDENT_DATA from '../../shared/accident_types.json'
+const ACCIDENT_TYPES = ACCIDENT_DATA.types
+const SC_INDEX = Object.fromEntries(SCENARIOS.map((s, i) => [s.id, i]))
+
+// 선택 화면에서 맵 모델을 순차적으로 캐시에 준비한다. 캐릭터와 공장은 별도로 선로딩된다.
+const MAP_URLS = [...new Set(SCENARIOS.flatMap((sc) => {
+  const collect = (spec) => [spec.model, ...(spec.attach ?? []).flatMap(collect)]
+  return [sc.hazard, ...sc.props].flatMap(collect)
+}).filter((model) => model && !model.startsWith('characters/')).map((model) => `/models/${model}`))]
+
+
+function randomCase(type, lastId) {
+  const pool = type.cases.filter((c) => SC_INDEX[c.scenario] !== undefined)
+  const choices = pool.length > 1 ? pool.filter((c) => c.id !== lastId) : pool
+  return choices[Math.floor(Math.random() * choices.length)]
+}
+
+// 개발용: ?s=3 이면 (10개 상황 시험 모드로) 3번째 상황부터 바로 시작
+// 전체 이수 시험은 처음 10개 상황(100점 만점·70점 이수). 11번부터는 사고 유형 체험용 추가 틀
+const EXAM_COUNT = SCENARIOS.filter((s) => s.order <= 10).length
 const START_AT = Math.max(0, Math.min(SCENARIOS.length - 1, (Number(new URLSearchParams(location.search).get('s')) || 1) - 1))
 const DEV_SKIP_INTRO = new URLSearchParams(location.search).has('s')
 // 개발용: ?cam=x,y,z,tx,ty,tz 면 맵의 시작 카메라 대신 그 위치에서 그 지점을 봄
@@ -25,8 +67,8 @@ const CAM_OVERRIDE = (() => {
 
 const ACTION_LABEL = Object.fromEntries(ACTIONS.map((a) => [a.id, a.label]))
 const MSG = {
-  ok: (a) => `${ACTION_LABEL[a]} 완료`,
-  neutral: '작업자를 잠시 멈추게 했습니다. 하지만 위험의 원인은 그대로입니다.',
+  ok: (label) => `${label} 완료`,
+  neutral: '작업자가 작업을 멈추고 위험한 자리에서 물러섰습니다. 하지만 위험의 원인은 그대로입니다.',
   marked: "'위험 아님'으로 표시했습니다.",
   wrong: '이 조치로는 달라지는 것이 없습니다. (-1점)',
   order: '지금 할 수 있는 조치가 아닙니다. 순서를 생각해 보세요. (-1점)',
@@ -41,6 +83,9 @@ function newRound(sc) {
     log: [],
     message: '',
     marked: {},
+    stopped: {},       // 지시해서 멈춘 작업자 { p3: true }
+    instructed: false, // 문제 물체에 딸린 사람에게 지시함 → 물러섬
+    flash: null,       // 틀린 조치 반응 { key, at }
     selected: null, // 'hazard' | 'p0'...
     pending: null,
     completedAt: null,
@@ -49,6 +94,18 @@ function newRound(sc) {
 }
 
 // 개발 모드: document 에 'safebuild:dump' 이벤트 → <body data-r3f> 에 카메라·클릭 대상 정보
+// 야간 사고 사례: 노출을 낮춰 현장 전체를 어둡게 (사례 내용 반영, caseVariant.js)
+function NightMode({ on }) {
+  const { gl } = useThree()
+  useEffect(() => {
+    if (!on) return
+    const prev = gl.toneMappingExposure
+    gl.toneMappingExposure = 0.3
+    return () => { gl.toneMappingExposure = prev }
+  }, [gl, on])
+  return null
+}
+
 function DevExpose() {
   const state = useThree()
   useEffect(() => {
@@ -103,8 +160,12 @@ function DevExpose() {
   return null
 }
 
-function MapScene({ sc, round, setSelected, motionEnabled, detailed }) {
+function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine }) {
+  // cine: 사고 장면 중 { clock, fx, run } — 위험 설비를 기울일 수 있게 감싸고, run 이면 프레스를 가동 상태로
   const [hovered, setHovered] = useState(null)
+  // 딸린 사람: 지시하면 물러서 멈추고, 조치가 끝나면 안전 확인 (reactions.js)
+  const hazardMode = round.completedAt ? 'safe' : round.instructed ? 'stopped' : null
+  const hazardPeople = useMemo(() => attachAfter(sc.hazard.attach, hazardMode), [sc, hazardMode])
   const objects = useMemo(() => [
     { key: 'hazard', spec: sc.hazard },
     ...sc.props.map((p, i) => ({ key: `p${i}`, spec: p })),
@@ -113,9 +174,21 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed }) {
     <>
       <Factory detailed={detailed} />
       <Zones zones={sc.zones} />
-      {sc.hazard.conveyorLine && <ConveyorLine key={sc.id} scenario={sc}/>}
-      {sc.housekeeping && <Housekeeping key={sc.id} config={sc.housekeeping} detailed={detailed}/>}
+      {sc.hazard.conveyorLine && <ConveyorLine key={`conveyor-${sc.id}`} scenario={sc}/>}
+      {sc.housekeeping && <Housekeeping key={`housekeeping-${sc.id}`} config={sc.housekeeping} detailed={detailed}/>}
       {objects.map(({ key, spec }) => {
+        // Reserve the stunt corridor in the reconstructed cutscene: nearby
+        // racks and carts must not intersect the actor's landing or hide it.
+        if (key !== 'hazard' && (cine?.fx === 'tilt-fall' || cine?.fx === 'impact' || cine?.fx === 'gas' || cine?.fx === 'tilt' || cine?.fx === 'tilt-fire' || (cine && sc.hazard.id==='H-ELEC-02'))) {
+          const points = sc.hazard.id==='H-ELEC-02' ? [[-1,0,.5],[1.3,0,0],[0,0,1.3],[0,0,3]] : cine.fx === 'tilt-fire' ? [[-.2,0,1],[1.3,0,1],[1.3,0,2.8]] : cine.fx === 'tilt' ? [[0,0,1],[1.8,0,1.4],[3.2,0,1.4],[-1,0,3]] : cine.fx === 'gas' ? [[0,0,1.3],[0,0,2.6],[.5,0,4]] : cine.fx === 'tilt-fall' ? [[0,0,0],[-.55,0,-1.6],[-.55,0,-3.3]] : [[1.25,0,3],[1.25,0,0],[2,0,-3.2]]
+          if (points.some(p => {const w=toWorld(sc.hazard,p);return Math.hypot(spec.pos[0]-w[0],spec.pos[2]-w[2]) < radius(spec)+1.1})) return null
+        }
+        if (key === 'hazard' && cine) {
+          return (
+            <CineHazard key="hazard-cine" hazard={spec} fx={cine.fx} clock={cine.clock} detailed={detailed}
+              nodes={cine.run ? { ...round.nodes, maintenance: false, power_on: true } : round.nodes} />
+          )
+        }
         const nodes = key === 'hazard' ? round.nodes : spec.nodes
         const ring = key === 'hazard' && round.completedAt ? '#42b883' : round.selected === key ? '#f5c518' : round.marked[key] ? '#8fa3b8' : null
         return (
@@ -127,28 +200,57 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed }) {
             detailed={detailed}
             ring={ring}
             showLabel={hovered === key || round.selected === key}
-            onSelect={() => setSelected(key)}
+            onSelect={isInteractive(spec) ? () => setSelected(key) : undefined}
+            attach={key === 'hazard' ? hazardPeople : round.stopped[key] && spec.attach ? attachAfter(spec.attach, 'stopped') : undefined}
+            stopped={round.stopped[key]}
+            workStopped={key==='hazard'&&round.instructed}
+            badge={round.stopped[key] && spec.model.startsWith('characters/') ? { text: '작업 중지', color: '#d97706' } : undefined}
+            flash={round.flash?.key === key ? round.flash.at : null}
             onHover={(on) => setHovered((h) => (on ? key : h === key ? null : h))}
           />
         )
       })}
-      <CameraStart pos={(CAM_OVERRIDE ?? sc.camera).pos} target={(CAM_OVERRIDE ?? sc.camera).target} />
+      {!cine && <CameraStart pos={(CAM_OVERRIDE ?? sc.camera).pos} target={(CAM_OVERRIDE ?? sc.camera).target} />}
     </>
   )
 }
 
 export default function App() {
-  const [phase, setPhase] = useState(DEV_SKIP_INTRO ? 'play' : 'intro') // intro | play | solved | done
+  // select(사고 유형) → case(사례 소개) → play → solved  |  시험 모드: intro → play → solved → … → done
+  const [phase, setPhase] = useState(DEV_SKIP_INTRO ? 'play' : 'select')
+  const [mode, setMode] = useState(DEV_SKIP_INTRO ? 'exam' : 'case') // case: 사고 유형 체험 | exam: 10개 상황 이수 시험
+  const [accType, setAccType] = useState(null)
+  const [accCase, setAccCase] = useState(null)
+  // 사고 장면(20초 컷신): 맵이 다 불러와진 뒤부터 시계가 간다
+  const [vt, setVt] = useState(0)
+  const [mapReadyAt, setMapReadyAt] = useState(null)
+  const cineStart = useRef(null)
+  const cineSound = useRef(false)
+  const onMapReady = useCallback(() => setMapReadyAt(performance.now()), [])
+  const cineClock = useCallback(() => DEV_CINE ?? (cineStart.current == null ? 0 : (performance.now() - cineStart.current) / 1000), [])
   const [idx, setIdx] = useState(START_AT)
   const [round, setRound] = useState(() => newRound(SCENARIOS[START_AT]))
   const [results, setResults] = useState([])
   const [motionEnabled, setMotionEnabled] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [detailed, setDetailed] = useState(() => new URLSearchParams(location.search).get('graphics') !== 'basic')
+  useEffect(() => {
+    if (phase !== 'select') return
+    let i = 0
+    const id = setInterval(() => {
+      if (i >= MAP_URLS.length) { clearInterval(id); return }
+      useGLTF.preload(MAP_URLS[i++])
+    }, 180)
+    return () => clearInterval(id)
+  }, [phase])
   const actionTimer = useRef(null)
   const busy = useRef(false)
   const submitted = useRef(false)
   useEffect(() => () => clearTimeout(actionTimer.current), [])
-  const sc = SCENARIOS[idx]
+  // 사고 유형 체험이면 사례 id 로 맵 틀을 변형 (caseVariant.js)
+  const sc = useMemo(
+    () => (mode === 'case' && accCase ? applyCaseVariant(SCENARIOS[idx], accCase) : SCENARIOS[idx]),
+    [idx, mode, accCase],
+  )
   const lastResult = results[results.length - 1]
 
   const setSelected = (key) => phase === 'play' && !busy.current && setRound((r) => ({ ...r, selected: key }))
@@ -169,25 +271,38 @@ export default function App() {
     if (phase !== 'play' || busy.current || submitted.current || round.completedAt || !round.selected) return
     const key = round.selected
     const target = key === 'hazard' ? { kind: 'hazard' } : { kind: 'prop' }
+    const spec = key === 'hazard' ? sc.hazard : sc.props[+key.slice(1)]
+    const label=actionLabel(spec,actionId,key==='hazard'?round.nodes:spec.nodes)
     const { result, penalty, fix } = judge(target, actionId, sc.hazard, round.nodes)
     const next = {
       ...round,
       penalties: round.penalties + penalty,
-      log: [...round.log, { t: Date.now(), target: key, action: actionId, result, penalty }],
-      message: typeof MSG[result] === 'function' ? MSG[result](actionId) : MSG[result],
+      log: [...round.log, { t: Date.now(), target: key, action: actionId, label, result, penalty }],
+      message: typeof MSG[result] === 'function' ? MSG[result](label) : MSG[result],
       marked: result === 'marked' ? { ...round.marked, [key]: true } : round.marked,
+    }
+    // 현장 반응 (reactions.js): 틀린 조치는 빨간 고리 + 흔들림, 지시는 작업자가 멈춤
+    if (key !== 'hazard' && result === 'wrong') next.message = propWrongMessage(spec, actionId)
+    if (actionId === 'instruct_worker') {
+      if (key === 'hazard') next.instructed = true
+      else if (spec.model.startsWith('characters/') || spec.attach?.some((a) => a.model?.startsWith('characters/'))) next.stopped = { ...round.stopped, [key]: true }
+    }
+    if (['wrong', 'order', 'dismissed'].includes(result)) {
+      const at = performance.now()
+      next.flash = { key, at }
+      setTimeout(() => setRound((r) => (r.flash?.at === at ? { ...r, flash: null } : r)), FLASH_MS)
     }
     if (fix) {
       next.nodes = applyFix(round.nodes, fix)
       if (motionEnabled) {
         busy.current = true
         next.pending = actionId
-        next.message = `${ACTION_LABEL[actionId]} 조치를 적용하고 있습니다…`
+        next.message = `${label} 조치를 적용하고 있습니다…`
         actionTimer.current = setTimeout(() => {
           busy.current = false
           setRound((r) => ({
             ...r, pending: null,
-            message: MSG.ok(actionId),
+            message: MSG.ok(label),
             completedAt: isFixed(sc.hazard, r.nodes) ? Date.now() : null,
           }))
         }, ACTION_DURATION_MS)
@@ -199,7 +314,7 @@ export default function App() {
   const skip = () => { if (!round.completedAt) finish(false, round) }
 
   const goNext = () => {
-    if (idx + 1 >= SCENARIOS.length) { setPhase('done'); return }
+    if (idx + 1 >= EXAM_COUNT) { setPhase('done'); return }
     setIdx(idx + 1)
     submitted.current = false
     setRound(newRound(SCENARIOS[idx + 1]))
@@ -211,31 +326,148 @@ export default function App() {
     setResults([]); setIdx(0); setRound(newRound(SCENARIOS[0])); setPhase('play')
   }
 
+  // 사고 유형 체험: 유형을 고르면 그 유형의 실제 사례 1건을 무작위로 뽑아 연결된 맵을 연다
+  // newMap: 다른 맵을 막 고른 경우 → 그 맵의 로딩이 끝날 때까지 기다림 / 다시 보기 → 이미 준비됨
+  // 개발용 ?cut=s07: 그 맵에 연결된 첫 사례로 바로 사고 장면
+  useEffect(() => {
+    if (!DEV_CUT) return
+    const t = ACCIDENT_TYPES.find((x) => x.cases.some((c) => c.scenario === DEV_CUT))
+    const c = t?.cases.find((x) => x.scenario === DEV_CUT)
+    if (!c) return
+    setMode('case'); setAccType(t); setAccCase(c); setIdx(SC_INDEX[c.scenario]); setRound(newRound(SCENARIOS[SC_INDEX[c.scenario]])); startCutscene()
+  }, [])
+
+  const startCutscene = (newMap = true) => {
+    if (newMap) setMapReadyAt(null)
+    cineStart.current = null; cineSound.current = false; setVt(DEV_CINE ?? 0); setPhase('cutscene')
+  }
+  const endCutscene = () => { exitFullscreen(); setPhase('case') }
+  // 맵이 준비됐고 사고 장면 중이면 시계 시작 (이미 준비된 맵을 다시 볼 때는 바로)
+  useEffect(() => {
+    if (phase !== 'cutscene' || mapReadyAt == null) return
+    if (cineStart.current == null) cineStart.current = performance.now()
+    const id = setInterval(() => {
+      const t = cineClock()
+      setVt(t)
+      if (t >= CUT.sound && !cineSound.current && !DEV_CINE) { cineSound.current = true; playAccident(script?.fx, CUT.blackout - CUT.sound) }
+    }, 100)
+    return () => clearInterval(id)
+  }, [phase, mapReadyAt])
+
+  const pickCase = (type) => {
+    enterFullscreen()
+    const c = randomCase(type, accCase?.id)
+    if (!c) return
+    clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
+    const i = SC_INDEX[c.scenario]
+    setMode('case'); setAccType(type); setAccCase(c)
+    setIdx(i); setRound(newRound(SCENARIOS[i])); startCutscene()
+  }
+
+  const startExam = () => {
+    clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
+    setMode('exam'); setAccType(null); setAccCase(null)
+    setResults([]); setIdx(0); setRound(newRound(SCENARIOS[0])); setPhase('intro')
+  }
+
+  const toSelect = () => {
+    clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
+    setPhase('select')
+  }
+
+  const script = CUTSCENES[sc.hazard.id] // 이 맵의 사고 장면 대본
+  const isCase = mode === 'case' && accCase
+  const explainCase = isCase
+    ? { title: accCase.title, summary: accCase.summary, relevance: `이 사례를 '${sc.title}' 현장으로 재구성했습니다.` }
+    : sc.explain.case
+
   const totalSoFar = results.reduce((s, r) => s + r.score, 0)
   const selSpec = round.selected === 'hazard' ? sc.hazard : round.selected ? sc.props[+round.selected.slice(1)] : null
 
   return (
     <>
       <Canvas shadows dpr={[1, 1.5]} gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1 }} camera={{ position: sc.camera.pos, fov: 60 }} onPointerMissed={() => setSelected(null)}>
-        <color attach="background" args={['#dfe4e0']} />
+        <color attach="background" args={[sc.night ? '#20272b' : '#dfe4e0']} />
+        <NightMode on={!!sc.night} />
         {detailed ? <WorkshopLighting /> : <>
           <hemisphereLight args={['#eef1ec', '#3d7a5a', 0.7]} />
           <directionalLight position={[8, 14, 10]} intensity={0.5} castShadow shadow-mapSize={[2048, 2048]}
             shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={22} shadow-camera-bottom={-22} />
         </>}
         <Suspense fallback={null}>
-          <MapScene key={sc.id} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} />
+          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed}
+            cine={phase === 'cutscene' ? { clock: cineClock, fx: script?.fx, run: script?.fx === 'run' && vt >= CUT.moment } : null} />
+          <Ready key={`ready-${sc.id}-${sc.variant?.caseId ?? 'base'}`} onReady={onMapReady} />
         </Suspense>
         <DevExpose />
-        <FreeControls target={sc.camera.target} />
+        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} />}
       </Canvas>
+
+      {phase === 'cutscene' && script && (
+        <CutsceneOverlay script={script} fx={script.fx} vt={vt} ready={mapReadyAt != null}
+          typeLabel={accType?.label ?? ''} title={sc.title} accCase={accCase} onDone={endCutscene} />
+      )}
+
+      {phase === 'select' && (
+        <div className="experience-overlay">
+          <main className="experience-card select-card">
+            <div className="brand"><span className="brand-mark">S</span><span>SAFEBUILD <small>안전교육</small></span><span className="brand-step">사고 유형 선택 <b>01 / 03</b></span></div>
+            <div className="select-intro"><div><span className="eyebrow">LEARN FROM REAL CASES</span><h1>안전은, 알아보는 것에서<br />시작됩니다.</h1></div><p>경험할 사고 유형을 선택해 주세요.<br />실제 사례를 바탕으로 위험을 발견하고 예방합니다.</p></div>
+            <div className="section-heading"><span>사고 유형</span><small>유형을 선택하면 사례가 시작됩니다</small></div>
+            <div className="type-grid">
+              {ACCIDENT_TYPES.map((t, i) => (
+                <button key={t.id} className="type-card" onClick={() => pickCase(t)} disabled={!t.cases.length}>
+                  <span className="type-top"><span className="type-number">0{i + 1}</span><span className="type-arrow">↗</span></span>
+                  <strong>{t.label}</strong><span className="type-desc">{t.desc}</span><span className="type-count">실제 사례 {t.cases.length}건</span>
+                </button>
+              ))}
+            </div>
+            <button className="exam-link" onClick={startExam}><span><b>전체 이수 시험</b><small>{EXAM_COUNT}개 구역 · {EXAM_COUNT * POINTS_PER_SCENARIO}점 만점</small></span><span>시험 시작하기　→</span></button>
+          </main>
+        </div>
+      )}
+
+      {phase === 'case' && isCase && (
+        <div className="experience-overlay">
+          <div className="experience-card case-card">
+            <div className="case-kicker">
+              {accType.label} · 실제 사고사례{accCase.deaths > 0 ? ` · 사망 ${accCase.deaths}명` : ''}
+            </div>
+            <h1 className="case-title">{accCase.title}</h1>
+            <button className="replay" onClick={() => { enterFullscreen(); startCutscene(false) }}><span className="play-icon">▶</span><span><b>사고 장면 다시 보기</b><small>20초 · 재구성 영상</small></span><span className="replay-arrow">↗</span></button>
+            <Section title="사고 경위 (안전보건공단 국내재해사례)">
+              <span style={{ fontSize: 13, color: '#444' }}>{accCase.summary}</span>
+            </Section>
+            <div className="case-question">
+              <b>Q. 이런 사고를 막으려면 무엇을 해야 할까요?</b>
+              <div style={{ marginTop: 6, lineHeight: 1.6 }}>
+                사고가 일어나기 전의 <b>{sc.title}</b> 현장으로 들어갑니다. 위험한 곳을 찾아 올바른 조치를 해서 현장을 안전하게 만드세요.
+              </div>
+              {sc.variant?.reflected.length > 0 && (
+                <div style={{ marginTop: 8, fontSize: 12 }}>
+                  <b>이 사례에 맞춘 현장</b>
+                  <ul style={{ margin: '3px 0 0', paddingLeft: 18 }}>{sc.variant.reflected.map((r) => <li key={r.tag}>{r.text}</li>)}</ul>
+                </div>
+              )}
+              {sc.variant?.notes.length > 0 && (
+                <div style={{ marginTop: 6, fontSize: 12, opacity: 0.8 }}>기본 배치와 다른 점: {sc.variant.notes.join(', ')}</div>
+              )}
+            </div>
+            <div className="case-actions">
+              <button className="secondary-button" onClick={toSelect}>← 유형 다시 고르기</button>
+              <button className="secondary-button" onClick={() => pickCase(accType)}>다른 사례</button>
+              <button className="primary-button" onClick={() => { setRound(newRound(sc)); setPhase('play') }}>현장으로 들어가기 <span>→</span></button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {phase === 'intro' && (
         <div style={overlay}>
           <div style={{ ...card, width: 520 }}>
             <div style={{ fontSize: 26, fontWeight: 800 }}>SafeBuild 안전교육 이수 시험</div>
             <p style={{ lineHeight: 1.6 }}>
-              공장의 여러 구역 <b>{SCENARIOS.length}곳</b>을 차례로 점검합니다. 구역마다 <b>위험한 곳이 1곳</b> 숨어 있습니다.
+              공장의 여러 구역 <b>{EXAM_COUNT}곳</b>을 차례로 점검합니다. 구역마다 <b>위험한 곳이 1곳</b> 숨어 있습니다.
               찾아서 올바른 조치를 하면 다음 구역으로 넘어갑니다.
             </p>
             <ul style={{ lineHeight: 1.7, paddingLeft: 18, margin: 0 }}>
@@ -250,11 +482,18 @@ export default function App() {
       )}
 
       {phase === 'play' && (
-        <div style={panel}>
-          <div style={{ fontSize: 12, color: '#666' }}>상황 {idx + 1} / {SCENARIOS.length} · 누적 {totalSoFar}점</div>
-          <div style={{ fontSize: 18, fontWeight: 800, marginTop: 2 }}>{sc.title}</div>
-          <div style={{ fontSize: 13, color: '#444', marginTop: 4 }}>{sc.briefing}</div>
-          <div style={{ marginTop: 6, fontSize: 13 }}>
+        <div className="field-panel">
+          <div className="field-kicker">
+            {isCase ? `${accType.label} · 실제 사례 기반` : `상황 ${idx + 1} / ${EXAM_COUNT} · 누적 ${totalSoFar}점`}
+          </div>
+          <div className="field-title">{sc.title}</div>
+          {isCase ? (
+            <div style={{ fontSize: 13, color: '#444', marginTop: 4 }}>
+              <span style={{ color: '#c0392b' }}>사례: {accCase.title}</span>
+              <div style={{ marginTop: 3 }}>이런 사고가 일어나지 않도록 위험한 곳 1곳을 찾아 고치세요.</div>
+            </div>
+          ) : <div style={{ fontSize: 13, color: '#444', marginTop: 4 }}>{sc.briefing}</div>}
+          <div className="field-score">
             이 구역 점수 <b>{scenarioScore(round.penalties, true)}</b> / {POINTS_PER_SCENARIO}
             {round.penalties > 0 && <span style={{ color: '#c0392b' }}> (감점 -{round.penalties})</span>}
           </div>
@@ -268,7 +507,7 @@ export default function App() {
             <div style={{ marginTop: 10 }}>
               <b>{selSpec.name}</b>
               <div style={grid}>
-                {ACTIONS.map((a) => <button key={a.id} disabled={!!round.pending} style={{ ...btn, ...(round.pending ? disabledBtn : {}) }} onClick={() => act(a.id)}>{a.label}</button>)}
+                {actionsFor(selSpec,round.selected==='hazard'?round.nodes:selSpec.nodes).map((a) => <button key={a.id} disabled={!!round.pending} style={{ ...btn, ...(round.pending ? disabledBtn : {}) }} onClick={() => act(a.id)}>{a.label}</button>)}
               </div>
             </div>
           ) : (
@@ -283,18 +522,18 @@ export default function App() {
               <b>완료한 조치</b>
               <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 5 }}>
                 {round.log.filter((l) => l.result === 'ok').map((l, i, actions) => (
-                  <span key={i} style={actionBadge}>{round.pending && i === actions.length - 1 ? '…' : '✓'} {ACTION_LABEL[l.action]}</span>
+                  <span key={i} style={actionBadge}>{round.pending && i === actions.length - 1 ? '…' : '✓'} {l.label??ACTION_LABEL[l.action]}</span>
                 ))}
               </div>
             </div>
           )}
-          <div style={{ fontSize: 11, color: '#999', marginTop: 8 }}>
+          <div className="field-controls">
             WASD·방향키 이동 (Shift 빠르게, Q/E 아래·위) · 드래그 둘러보기 · 오른쪽 드래그 이동 · 휠 다가가기
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 10, fontSize: 12, color: '#555' }}>
+          <label className="field-option">
             <input type="checkbox" checked={motionEnabled} disabled={!!round.pending} onChange={(e) => setMotionEnabled(e.target.checked)} />조치 애니메이션
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 6, fontSize: 12, color: '#555' }}>
+          <label className="field-option">
             <input type="checkbox" checked={detailed} disabled={!!round.pending} onChange={(e) => setDetailed(e.target.checked)} />고품질 그래픽
           </label>
           {!round.completedAt && <button disabled={!!round.pending} style={{ ...btn, marginTop: 8, fontSize: 12, ...(round.pending ? disabledBtn : {}) }} onClick={skip}>이 구역 포기 (0점)</button>}
@@ -324,16 +563,23 @@ export default function App() {
                 ))}
               </Section>
             )}
-            {sc.explain.case && (
+            {explainCase && (
               <Section title="실제 사고사례 (안전보건공단 국내재해사례)">
-                <b>{sc.explain.case.title}</b>
-                <div style={{ fontSize: 12, color: '#555' }}>{sc.explain.case.summary}</div>
-                {sc.explain.case.relevance && <p style={{ fontSize: 12, color: '#666' }}>{sc.explain.case.relevance}</p>}
+                <b>{explainCase.title}</b>
+                <div style={{ fontSize: 12, color: '#555' }}>{explainCase.summary}</div>
+                {explainCase.relevance && <p style={{ fontSize: 12, color: '#666' }}>{explainCase.relevance}</p>}
               </Section>
             )}
-            <button style={{ ...btnPrimary, marginTop: 14, width: '100%' }} onClick={goNext}>
-              {idx + 1 >= SCENARIOS.length ? '최종 결과 보기' : `다음 구역 → ${SCENARIOS[idx + 1].title}`}
-            </button>
+            {isCase ? (
+              <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                <button style={{ ...btn, flex: 1 }} onClick={toSelect}>사고 유형 다시 고르기</button>
+                <button style={{ ...btnPrimary, flex: 1 }} onClick={() => pickCase(accType)}>{accType.label} 다른 사례 →</button>
+              </div>
+            ) : (
+              <button style={{ ...btnPrimary, marginTop: 14, width: '100%' }} onClick={goNext}>
+                {idx + 1 >= EXAM_COUNT ? '최종 결과 보기' : `다음 구역 → ${SCENARIOS[idx + 1].title}`}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -414,5 +660,9 @@ const successBox = { marginTop: 12, padding: 12, borderRadius: 8, background: '#
 const actionBadge = { padding: '4px 7px', borderRadius: 5, background: '#eaf6ef' }
 const progressTrack = { height: 4, background: '#dce6e0', borderRadius: 3, overflow: 'hidden', marginTop: 8 }
 const progressBar = { height: '100%', background: '#2e9365', width: 0 }
+const typeGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8 }
+const typeBtn = { textAlign: 'left', padding: '12px 12px', borderRadius: 10, border: '1px solid #cfd8d3', background: '#f6f9f7', cursor: 'pointer' }
+const sceneBox = { marginTop: 12, padding: '22px 14px', borderRadius: 8, background: '#1d2622', color: '#f2f5f3', textAlign: 'center' }
+const questionBox = { marginTop: 14, padding: 12, borderRadius: 8, background: '#fff6e0', color: '#5a4300', fontSize: 14 }
 const th = { borderBottom: '1px solid #ddd', padding: '4px 6px' }
 const td = { borderBottom: '1px solid #f0f0f0', padding: '4px 6px' }
