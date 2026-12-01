@@ -1,8 +1,12 @@
 import {co2CutAt,CO2} from './co2Cutting.js'
+import {applyCaughtWork} from './caughtMotion.js'
+import {applyCaseWorker,caseMotionAt} from './caseWorkMotion.js'
 import { applyGranulatorPose } from './granulatorMotion.js'
 import { PIPE_FALL,pipelineFallAt,applyPipelineWork } from './pipelineFall.js'
 import {STACK,applyStackVictimPose,stackBodyCapsules,clearStackWorker} from './stackCollapse.js'
 import { applyElectricContact } from './electricContact.js'
+import { anatomicalPalm } from './anatomicalArm.js'
+import { curlFingers } from './handGrip.js'
 import { chemicalSpillAt, gripChemicalContainer } from './chemicalSpill.js'
 import { inspectionProgram, createInspectionTools, updateInspection } from './inspectionMotion.js'
 import { applyLadderFallPose, groundLadderVictim, LADDER_FALL } from './ladderFall.js'
@@ -343,7 +347,16 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
         const fingertip = bones.RightHandIndex4 ?? bones.RightHandIndex3 ?? bones.RightHand
         if (spec.task === 'ceiling_light' && parent && fingertip) {
           parent.updateWorldMatrix(true, true)
-          const handWorld = fingertip.getWorldPosition(new Vector3())
+          // Author the fixture relative to the standing worker, not to a bent
+          // finger in the imported ladder clip. Both palms support its underside.
+          restoreBonePose(fallNeutralPose.current)
+          model.position.y=0
+          parent.updateWorldMatrix(true,true)
+          const feet=Math.min(...['LeftToeBase','RightToeBase'].map(n=>parent.worldToLocal(bones[n].getWorldPosition(new Vector3())).y))
+          model.position.y=(clips.metrics.soleY??.03)*model.scale.y-feet
+          parent.updateWorldMatrix(true,true)
+          const anchor = new Vector3(0,1.93*scale,.36*scale)
+          const handWorld = parent.localToWorld(anchor.clone())
           // Frozen preview can already be at the landing frame. Remove the
           // stunt root transform when anchoring the ceiling fixture.
           const lightWorld = cinePose?.fx === 'tilt-fall' && cinePose.root.current
@@ -351,13 +364,15 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
             : handWorld.clone()
           // factory_01: 폭 24 m, 처마 6 m, 용마루 8.5 m.
           const ceilingY = 8.5 - Math.abs(lightWorld.x) * (2.5 / 12) - 0.18
-          const anchor = parent.worldToLocal(handWorld.clone())
           setWorkLight({ pos: anchor.toArray(), worldPos: lightWorld.toArray(), suspension: ceilingY - lightWorld.y })
           lookAtWorkTarget(bones,handWorld.clone().add(new Vector3(0,.06,0)))
           // 반대손도 확산판 가장자리를 받치도록 두 관절을 조정한다.
-          const leftGrip = parent.localToWorld(anchor.clone().add(new Vector3(0.22, 0.04, 0)))
           parent.updateWorldMatrix(true, true)
-          reachHand(bones, 'Left', leftGrip)
+          for(const [side,x] of [['Right',-.19],['Left',.19]]){
+            const grip=parent.localToWorld(anchor.clone().add(new Vector3(x*scale,-.035,0)))
+            anatomicalPalm(bones,side,grip,parent)
+            curlFingers(bones,side,'open')
+          }
 
         } else setWorkLight(null)
         cineBasePose.current = captureBonePose(bones)
@@ -377,6 +392,24 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
     if (frozen && cinePose && cineBasePose.current) {
       restoreBonePose(cineBasePose.current)
       const t = cinePose.clock()
+      if(['H-CAUGHT-01','H-CAUGHT-02'].includes(cinePose.hazardId)){
+        restoreBonePose(fallNeutralPose.current)
+        if(cinePose.workFrame.current&&cinePose.root.current)
+          applyCaughtWork(bones,cinePose.workFrame.current,cinePose.root.current,cinePose.hazardId,t)
+        return
+      }
+      if(cinePose.program){
+        restoreBonePose(fallNeutralPose.current)
+        const state=caseMotionAt(cinePose.program,t)
+        if(state.walkDistance>0&&t<11.2){
+          mixer.stopAllAction();const walk=mixer.clipAction(clips.walk.clip)
+          walk.enabled=true;walk.play();walk.paused=true
+          walk.time=(state.walkDistance/Math.max(.01,clips.walk.speed*scale))%clips.walk.clip.duration;mixer.update(0)
+        }
+        if(cinePose.workFrame.current&&cinePose.root.current)applyCaseWorker(bones,cinePose.workFrame.current,cinePose.root.current,cinePose.program,t)
+        if(t>=11.9&&!['lathe','roller'].includes(cinePose.program))groundLadderVictim(bones,cinePose.root.current,cinePose.floor)
+        return
+      }
       if(cinePose.hazardId==='H-FALL-01'){
         const state=pipelineFallAt(t)
         restoreBonePose(fallNeutralPose.current)
@@ -465,6 +498,7 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
       }
       if (cinePose.fx === 'tilt-fall') {
         applyLadderFallPose(bones, cineBasePose.current, fallNeutralPose.current, t)
+        if(spec.task==='ceiling_light'&&t<LADDER_FALL.loseBalance)bones.RightForeArm?.rotateY(Math.sin(t*2.4)*.035)
         if (t >= LADDER_FALL.release && cinePose.root.current) groundLadderVictim(bones, cinePose.root.current, cinePose.floor)
         if (t > LADDER_FALL.land && cinePose.root.current) {
           const blend = Math.min(1,(t-LADDER_FALL.land)/.4)
@@ -490,6 +524,7 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
       if (bones.LeftArm) bones.LeftArm.rotateZ(0.16 * e)
       if (bones.RightArm) bones.RightArm.rotateZ(-0.16 * e)
     }
+    if(frozen&&!cinePose&&spec.task==='ceiling_light'&&cineBasePose.current){restoreBonePose(cineBasePose.current);bones.RightForeArm?.rotateY(Math.sin(clock.elapsedTime*2.4)*.035)}
     if (frozen && weldingTools && group.current) updateWeldingTools(weldingTools, group.current, bones, clock.elapsedTime, true)
     if (frozen || !steps || !group.current) return
     if (spec.operation && operationTools) {

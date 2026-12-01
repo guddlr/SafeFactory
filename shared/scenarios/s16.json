@@ -1,0 +1,174 @@
+{
+ "id": "s16",
+ "order": 16,
+ "title": "태양광 구조물 자재 운반",
+ "area": "태양광 구조물 자재 운반",
+ "briefing": "공장 지붕 위에서 태양광 설치용 구조물을 양손으로 운반한다. 사고를 막기 위한 조치를 순서대로 수행하세요.",
+ "camera": {
+  "pos": [
+   7,
+   6.7,
+   4
+  ],
+  "target": [
+   0,
+   3,
+   -4
+  ]
+ },
+ "hazard": {
+  "id": "H-CASE-16",
+  "model": "hazards/case_roof.glb",
+  "name": "태양광 구조물 자재 운반 설비",
+  "pos": [
+   0,
+   0,
+   -4
+  ],
+  "yaw": 0,
+  "state": {
+   "walkway": false,
+   "lifeline": false
+  },
+  "fix": [
+   {
+    "node": "walkway",
+    "to": true,
+    "action": "install"
+   },
+   {
+    "node": "lifeline",
+    "to": true,
+    "action": "lock"
+   }
+  ],
+  "sif": true,
+  "attach": [
+   {
+    "model": "characters/worker.glb",
+    "pos": [
+     0,
+     0,
+     1
+    ],
+    "yaw": 180,
+    "nodes": {
+     "helmet": true,
+     "hair": false
+    }
+   }
+  ],
+  "neutral": [
+   "instruct_worker"
+  ],
+  "ordered": true,
+  "actionLabels": {
+   "install": "지붕 위 하중 지지 작업통로 설치",
+   "lock": "독립 지지점에 추락 방지 안전대 연결",
+   "instruct_worker": "태양광 구조물 자재 운반 중지·안전구역 이탈 지시",
+   "tag": "태양광 구조물 자재 운반 작업구역 위험 표지 부착"
+  },
+  "program": "roof",
+  "actions": [
+   "install",
+   "lock",
+   "tag",
+   "instruct_worker"
+  ]
+ },
+ "props": [],
+ "zones": [],
+ "explain": {
+  "unsafe": "채광창을 밟는 순간 판이 깨지고 아래로 추락한다.",
+  "fix": "지붕 위 하중 지지 작업통로 설치 → 독립 지지점에 추락 방지 안전대 연결",
+  "type": "감전",
+  "sif": true,
+  "law": [],
+  "case": {
+   "id": "201910071912042CS24D",
+   "scenario": "s16",
+   "title": "태양광 설치작업중 지붕에서 추락",
+   "summary": "2019.09.24.(화) 13:30분경 전북 김제 소재 축사 지붕에서 태양광 설치를 위한 구조물 자재운반 중 채광창(썬라이트)을 밟고 콘크리트 바닥으로 떨어져(약7m) 사망",
+   "deaths": 1,
+   "tags": [],
+   "hour": 13,
+   "sourceUrl": "https://www.data.go.kr/data/15163146/fileData.do",
+   "apiEndpoint": "https://apis.data.go.kr/B552468/disaster_api02/getdisaster_api02",
+   "retrievedAt": "2026-12-01",
+   "boardno": "201910071912042CS24D",
+   "source": "안전보건공단 국내재해사례 API",
+   "relevance": "사례의 작업·사고 경위를 바탕으로 재구성했습니다. 치수·배치·작업 시간은 교육용이며 실제 현장 복제가 아닙니다."
+  }
+ },
+ "layout": {
+  "version": 2,
+  "access": [
+   {
+    "label": "WALKWAY",
+    "rect": [
+     1.4,
+     3.4,
+     -19.1,
+     14.9
+    ]
+   },
+   {
+    "label": "ACCESS",
+    "rect": [
+     -10.5,
+     3.4,
+     -18.5,
+     -16.9
+    ]
+   },
+   {
+    "label": "ACCESS",
+    "rect": [
+     -10.5,
+     10.5,
+     13.1,
+     14.9
+    ]
+   },
+   {
+    "label": "FIRE ACCESS",
+    "rect": [
+     -11.7,
+     -9.9,
+     16.3,
+     17.7
+    ]
+   },
+   {
+    "label": "FIRE ACCESS",
+    "rect": [
+     9.9,
+     11.7,
+     16.3,
+     17.7
+    ]
+   }
+  ],
+  "flow": "입고 → 공정별 자재 → 작업 셀 → 검사·포장 → 출하",
+  "validation": "authored cells, separate circulation and column clearance"
+ },
+ "curatedCase": true,
+ "night": false,
+ "workSequence": [
+  {
+   "from": 0,
+   "to": 9,
+   "action": "공장 지붕 위에서 태양광 설치용 구조물을 양손으로 운반한다."
+  },
+  {
+   "from": 9,
+   "to": 11.2,
+   "action": "위험 지점 접근·작업 지속"
+  },
+  {
+   "from": 11.2,
+   "to": 14.5,
+   "action": "채광창을 밟는 순간 판이 깨지고 아래로 추락한다."
+  }
+ ]
+}

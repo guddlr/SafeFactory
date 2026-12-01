@@ -290,9 +290,9 @@
   {
    "model": "props/crane_bridge.glb",
    "pos": [
-    0,
     0.0,
-    -12
+    0.0,
+    -14.0
    ],
    "yaw": 0,
    "nodes": {},
@@ -300,21 +300,32 @@
    "overhead": true,
    "path": [
     [
-     0,
-     -14
+     0.0,
+     -14.0
     ],
     [
-     0,
-     14
+     0.0,
+     14.0
     ]
    ],
    "speed": 0.35,
-   "fixedYaw": true
+   "fixedYaw": true,
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     0.0,
+     -14.0
+    ],
+    [
+     0.0,
+     14.0
+    ]
+   ]
   },
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    2.4,
+    2.5,
     0.0,
     -15.5
    ],
@@ -328,19 +339,30 @@
    "anim": "walk",
    "path": [
     [
-     2.4,
+     2.5,
      -15.5
     ],
     [
-     2.4,
-     11.8
+     2.5,
+     11.75
+    ]
+   ],
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     2.5,
+     -15.5
+    ],
+    [
+     2.5,
+     11.75
     ]
    ]
   },
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    -0.6,
+    -0.5,
     0.0,
     8.5
    ],
@@ -354,11 +376,11 @@
    "anim": "haul",
    "route": [
     [
-     -0.6,
+     -0.5,
      8.5
     ],
     [
-     -0.6,
+     -0.5,
      -10.5
     ]
    ],
@@ -366,7 +388,18 @@
     -1.6,
     8.5
    ],
-   "stationSide": -1
+   "stationSide": -1,
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     -0.5,
+     8.5
+    ],
+    [
+     -0.5,
+     -10.5
+    ]
+   ]
   },
   {
    "model": "hazards/press.glb",
@@ -1366,11 +1399,19 @@
    }
   ],
   "case": {
+   "id": "20260413152319XKB88K",
+   "scenario": "s01",
    "title": "프레스 비정형 작업 중 끼임",
    "summary": "‘2020. 07. 00.(수) 12:35경 평택시 소재 OOO에서 프레스 금형과 가공물 사이에 낀 스크랩을 제거하던 중, 스크랩이 빠지면서 프레스 작동하여 금형 사이에 머리가 끼임",
+   "deaths": 1,
+   "tags": [],
+   "hour": 12,
+   "sourceUrl": "https://www.data.go.kr/data/15163146/fileData.do",
+   "apiEndpoint": "https://apis.data.go.kr/B552468/disaster_api02/getdisaster_api02",
+   "retrievedAt": "2026-12-01",
    "boardno": "20260413152319XKB88K",
-   "source": "data/raw/accident_cases/제조업.json",
-   "relevance": "같은 재해 유형을 설명하는 참고 사례입니다. 이 장면은 교육용으로 재구성했으며 실제 사업장의 배치·물품을 재현한 것은 아닙니다."
+   "source": "안전보건공단 국내재해사례 API",
+   "relevance": "사례의 작업·사고 경위를 바탕으로 재구성했습니다. 치수·배치·작업 시간은 교육용이며 실제 현장 복제가 아닙니다."
   }
  },
  "layout": {
@@ -1734,5 +1775,19 @@
   ],
   "speed": 0.8,
   "stopSeconds": 12
- }
+ },
+ "curatedCase": true,
+ "night": false,
+ "workSequence": [
+  {
+   "to": 9,
+   "action": "프레스 금형 정비 중",
+   "from": 0
+  },
+  {
+   "to": 14.5,
+   "action": "전원을 끄지 않은 채 금형 사이로 손을 넣었다.",
+   "from": 9
+  }
+ ]
 }

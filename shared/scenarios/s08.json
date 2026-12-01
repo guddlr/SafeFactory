@@ -1,49 +1,88 @@
 {
  "id": "s08",
  "order": 8,
- "title": "약품 보관실",
- "area": "화학물질 보관실",
- "briefing": "세척제·도료를 보관하는 약품 보관실입니다. 위험한 곳 1곳을 찾아 고치세요.",
+ "title": "TMAH 용기 충전",
+ "area": "TMAH 용기 충전",
+ "briefing": "충전 노즐 아래 20kg 용기를 놓고 충전 설비를 조작한다. 사고를 막기 위한 조치를 순서대로 수행하세요.",
  "camera": {
   "pos": [
-   -2.4,
-   2.5,
-   -3.6
+   4.5,
+   3.4,
+   1.2
   ],
   "target": [
-   -9.5,
-   1.2,
-   -11
+   0,
+   1.3,
+   -4
   ]
  },
  "hazard": {
   "id": "H-CHEM-01",
-  "model": "hazards/chem_shelf.glb",
-  "name": "약품 선반",
+  "model": "hazards/case_filling.glb",
+  "name": "TMAH 용기 충전 설비",
   "pos": [
-   -9.9,
    0,
-   -11
+   0,
+   -4
   ],
-  "yaw": 90,
+  "yaw": 0,
   "state": {
-   "label": false,
-   "msds_box": false
+   "power_on": true,
+   "guard": false,
+   "repaired": false
   },
   "fix": [
    {
-    "node": "msds_box",
+    "node": "power_on",
+    "to": false,
+    "action": "power_off"
+   },
+   {
+    "node": "guard",
     "to": true,
     "action": "install"
    },
    {
-    "node": "label",
+    "node": "repaired",
     "to": true,
-    "action": "tag"
+    "action": "replace"
    }
   ],
   "sif": false,
-  "attach": []
+  "attach": [
+   {
+    "model": "characters/worker.glb",
+    "pos": [
+     0,
+     0,
+     1
+    ],
+    "yaw": 180,
+    "nodes": {
+     "helmet": true,
+     "hair": false
+    }
+   }
+  ],
+  "program": "filling",
+  "ordered": true,
+  "actions": [
+   "power_off",
+   "install",
+   "replace",
+   "tag",
+   "instruct_worker"
+  ],
+  "actionLabels": {
+   "power_off": "TMAH 충전 설비 정지",
+   "install": "충전부 비산 방지 차폐·밀폐 연결 설치",
+   "replace": "누출 연결부 교체·누설 시험 실시",
+   "instruct_worker": "TMAH 용기 충전 중지·안전구역 이탈 지시",
+   "tag": "TMAH 용기 충전 작업구역 위험 표지 부착"
+  },
+  "neutral": [
+   "instruct_worker"
+  ]
  },
  "props": [
   {
@@ -242,7 +281,7 @@
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    2.4,
+    2.5,
     0.0,
     -15.5
    ],
@@ -256,19 +295,38 @@
    "anim": "walk",
    "path": [
     [
-     2.4,
+     2.5,
      -15.5
     ],
     [
-     2.4,
-     11.8
+     3.0,
+     -0.25
+    ],
+    [
+     2.5,
+     11.75
+    ],
+    [
+     3.0,
+     -0.25
+    ]
+   ],
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     2.5,
+     -15.5
+    ],
+    [
+     2.5,
+     11.75
     ]
    ]
   },
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    -0.6,
+    -0.5,
     0.0,
     8.5
    ],
@@ -282,11 +340,19 @@
    "anim": "haul",
    "route": [
     [
-     -0.6,
+     -0.5,
      8.5
     ],
     [
-     -0.6,
+     -2.5,
+     -3.0
+    ],
+    [
+     -2.25,
+     -6.75
+    ],
+    [
+     -0.5,
      -10.5
     ]
    ],
@@ -294,7 +360,18 @@
     -1.6,
     8.5
    ],
-   "stationSide": -1
+   "stationSide": -1,
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     -0.5,
+     8.5
+    ],
+    [
+     -0.5,
+     -10.5
+    ]
+   ]
   },
   {
    "model": "hazards/chem_shelf.glb",
@@ -765,126 +842,36 @@
  ],
  "zones": [
   {
-   "x": 2.4,
-   "z": -2.1,
-   "w": 2.0,
-   "d": 34.0,
-   "color": "#f0f0dc",
-   "label": "WALKWAY",
-   "kind": "aisle"
-  },
-  {
-   "x": -3.55,
-   "z": -17.7,
-   "w": 13.9,
-   "d": 1.6,
-   "color": "#f0f0dc",
-   "label": "ACCESS",
-   "kind": "aisle"
-  },
-  {
-   "x": 0.0,
-   "z": 14.0,
-   "w": 21.0,
-   "d": 1.8,
-   "color": "#f0f0dc",
-   "label": "ACCESS",
-   "kind": "aisle"
-  },
-  {
-   "x": -10.8,
-   "z": 17.0,
-   "w": 1.8,
-   "d": 1.4,
-   "color": "#e66b52",
-   "label": "FIRE ACCESS"
-  },
-  {
-   "x": 10.8,
-   "z": 17.0,
-   "w": 1.8,
-   "d": 1.4,
-   "color": "#e66b52",
-   "label": "FIRE ACCESS"
-  },
-  {
-   "x": 8.2,
-   "z": 17.4,
-   "w": 2.6,
-   "d": 2.6,
-   "color": "#e3bd36",
-   "label": "PRODUCTION OFFICE"
-  },
-  {
-   "x": -4.2,
-   "z": 16.65,
-   "w": 2.6,
-   "d": 2.1,
-   "color": "#e3bd36",
-   "label": "TRUCK PARKING"
-  },
-  {
-   "x": -0.7,
-   "z": -1.0,
-   "w": 2.4,
-   "d": 22,
-   "color": "#d1c183",
-   "label": "MATERIAL TRANSFER",
-   "kind": "aisle"
-  },
-  {
-   "x": -7.65,
-   "z": -10.6,
-   "w": 6.5,
-   "d": 10.4,
-   "color": "#e3bd36",
-   "label": "CHEMICAL STORAGE"
-  },
-  {
-   "x": 6.62,
-   "z": -11.0,
-   "w": 2.95,
-   "d": 6.4,
-   "color": "#e3bd36",
-   "label": "MACHINING 01"
-  },
-  {
-   "x": 6.62,
-   "z": -4.0,
-   "w": 2.95,
-   "d": 6.4,
-   "color": "#e3bd36",
-   "label": "MACHINING 02"
-  },
-  {
-   "x": 7.0,
-   "z": 6.38,
-   "w": 4.8,
-   "d": 2.95,
-   "color": "#e3bd36",
-   "label": "ASSEMBLY 01"
+   "x": 0,
+   "z": -3.7,
+   "w": 6.6,
+   "d": 6.0,
+   "color": "#c9a641",
+   "kind": "work",
+   "label": "TMAH 용기 충전"
   }
  ],
  "explain": {
-  "unsafe": "용기에 경고표지·MSDS 없음",
-  "fix": "MSDS 비치 + 경고표지 부착",
+  "unsafe": "충전 중 약액이 용기 밖으로 비산해 작업자에게 닿는다.",
+  "fix": "TMAH 충전 설비 정지 → 충전부 비산 방지 차폐·밀폐 연결 설치 → 누출 연결부 교체·누설 시험 실시",
   "type": "화학물질",
   "sif": false,
-  "law": [
-   {
-    "law": "산업안전보건법",
-    "article": "제114조",
-    "title": "물질안전보건자료의 게시 및 교육",
-    "excerpt": "제114조(물질안전보건자료의 게시 및 교육) ① 물질안전보건자료대상물질을 취급하려는 사업주는 제110조제1항 또는 제3항에 따라 작성하였거나 제111조제1항부터 제3항까지의 규정에 따라 제공받은 물질안전보건자료를 고용노동부령으로 정하는 방법에 따라 물질안전보건자료대상물질을 취급하는 작업장 내에 이를 취급…"
-   },
-   {
-    "law": "산업안전보건법",
-    "article": "제115조",
-    "title": "물질안전보건자료대상물질 용기 등의 경고표시",
-    "excerpt": "제115조(물질안전보건자료대상물질 용기 등의 경고표시) ① 물질안전보건자료대상물질을 양도하거나 제공하는 자는 고용노동부령으로 정하는 방법에 따라 이를 담은 용기 및 포장에 경고표시를 하여야 한다. 다만, 용기 및 포장에 담는 방법 외의 방법으로 물질안전보건자료대상물질을 양도하거나 제공하는 경우에는 고용노…"
-   }
-  ],
-  "case": null,
+  "law": [],
+  "case": {
+   "id": "20251028134051NJTDXE",
+   "scenario": "s08",
+   "title": "용기 충전 작업 중 화학물질에 노출",
+   "summary": "2025. 06. 00.(목) 10:44경 울산광역시 소재 OOO사업장에서 재해자가 * TMAH 충전 설비를 이용하여 20kg 용기에 TMAH를 충전하는 작업 중 TMAH가 비산하여 신체에 노출됨*TMAH : 주로 반도체 세정 공정에 사용되는 강염기성 물질로 피부에 노출되는 경우 신경독성을 유발하는 급성독성물질임",
+   "deaths": 1,
+   "tags": [],
+   "hour": 10,
+   "sourceUrl": "https://www.data.go.kr/data/15163146/fileData.do",
+   "apiEndpoint": "https://apis.data.go.kr/B552468/disaster_api02/getdisaster_api02",
+   "retrievedAt": "2026-12-01",
+   "boardno": "20251028134051NJTDXE",
+   "source": "안전보건공단 국내재해사례 API",
+   "relevance": "사례의 작업·사고 경위를 바탕으로 재구성했습니다. 치수·배치·작업 시간은 교육용이며 실제 현장 복제가 아닙니다."
+  },
   "caseNote": "수집된 사례에서 용기 표시·MSDS 누락과 직접 일치하는 사례를 확인하지 못해 관련 없는 화상 사례는 제외했습니다."
  },
  "layout": {
@@ -939,125 +926,23 @@
   "flow": "입고 → 공정별 자재 → 작업 셀 → 검사·포장 → 출하",
   "validation": "authored cells, separate circulation and column clearance"
  },
- "housekeeping": {
-  "patches": [
-   {
-    "pos": [
-     5.2,
-     0.012,
-     -11.0
-    ],
-    "stand": [
-     4.5,
-     -11.0
-    ],
-    "yaw": 90,
-    "kind": "swarf"
-   },
-   {
-    "pos": [
-     5.2,
-     0.012,
-     -4.0
-    ],
-    "stand": [
-     4.5,
-     -4.0
-    ],
-    "yaw": 90,
-    "kind": "swarf"
-   },
-   {
-    "pos": [
-     7.0,
-     0.012,
-     7.8
-    ],
-    "stand": [
-     7.0,
-     8.5
-    ],
-    "yaw": 180,
-    "kind": "filings"
-   }
-  ],
-  "legs": [
-   [
-    [
-     7.0,
-     8.5
-    ],
-    [
-     5.75,
-     7.25
-    ],
-    [
-     4.5,
-     7.25
-    ],
-    [
-     4.5,
-     -11.0
-    ]
-   ],
-   [
-    [
-     4.5,
-     -11.0
-    ],
-    [
-     4.5,
-     -4.0
-    ]
-   ],
-   [
-    [
-     4.5,
-     -4.0
-    ],
-    [
-     4.5,
-     7.25
-    ],
-    [
-     4.75,
-     7.5
-    ],
-    [
-     5.0,
-     7.5
-    ],
-    [
-     5.25,
-     7.75
-    ],
-    [
-     5.5,
-     7.75
-    ],
-    [
-     5.75,
-     8.0
-    ],
-    [
-     6.0,
-     8.0
-    ],
-    [
-     6.25,
-     8.25
-    ],
-    [
-     6.75,
-     8.25
-    ],
-    [
-     7.0,
-     8.5
-    ]
-   ]
-  ],
-  "speed": 0.8,
-  "stopSeconds": 12
- }
+ "workSequence": [
+  {
+   "from": 0,
+   "to": 9,
+   "action": "충전 노즐 아래 20kg 용기를 놓고 충전 설비를 조작한다."
+  },
+  {
+   "from": 9,
+   "to": 11.2,
+   "action": "위험 지점 접근·작업 지속"
+  },
+  {
+   "from": 11.2,
+   "to": 14.5,
+   "action": "충전 중 약액이 용기 밖으로 비산해 작업자에게 닿는다."
+  }
+ ],
+ "curatedCase": true,
+ "night": false
 }

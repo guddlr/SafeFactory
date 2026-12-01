@@ -141,4 +141,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    from build_curated_scenarios import main as build_curated
+    build_curated()

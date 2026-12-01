@@ -830,6 +830,10 @@ def fill_empty(sc, n):
 
 
 if __name__ == "__main__":
+    # Reviewed maps supersede the legacy seed layouts below.
+    from build_curated_scenarios import main as build_curated
+    build_curated()
+    raise SystemExit(0)
     from factory_layouts import apply_layout, validate, write_plans
     OUT.mkdir(parents=True, exist_ok=True)
     errors=[]

@@ -9,6 +9,7 @@ export function createModelInstance(source, url, detailed = true) {
   const name = url.split('/').pop().replace('.glb', '')
   const base = (detailed || name === 'fire_ext') ? (name === 'press' ? detailedPress(source) : detailedIndustrial(source, name)) : source
   const model = base.clone(true)
+  if(name==='conveyor'){const lock=model.getObjectByName('isolated');if(lock)lock.visible=false}
   repairSafetyLabels(model, name)
   if (/^(press|cnc|weld|assy)_(raw|done)$/.test(name)) {
     const signs=[]

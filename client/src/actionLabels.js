@@ -19,6 +19,7 @@ const LABELS={
   forklift:{instruct_worker:'지게차 운행 중지 지시'},
 }
 export function actionLabel(spec,id,nodes=spec.state??spec.nodes??{}){
+  if(spec.actionLabels?.[id])return spec.actionLabels[id]
   const stem=spec.model.split('/').pop().replace('.glb',''),name=spec.name??'선택한 설비'
   if(id==='not_hazard')return '위험요소가 아니라고 판단'
   if(id==='install'&&stem==='confined_tank')return nodes.gas_monitor&&!nodes.blower?'환기 송풍기 설치':'산소·유해가스 측정기 설치'

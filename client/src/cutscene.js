@@ -27,12 +27,44 @@ const clamp = ([x, y, z]) => [Math.max(-BOUND.x, Math.min(BOUND.x, x)), Math.max
 /** 상황(sc) → 컷 목록 [{ from, to, pos:[a,b], look:[a,b], fov, shake }] (월드 좌표) */
 export function buildShots(sc, fx) {
   const h = sc.hazard
+  if(h.program){
+    const high=['roof','grating'].includes(h.program),y=high?3.2:1.2
+    const shot=(from,to,a,b,look)=>({from,to,pos:[clamp(toWorld(h,a)),clamp(toWorld(h,b))],look:[toWorld(h,look),toWorld(h,look)],fov:52})
+    if(h.program==='hoist')return [
+      shot(0,4,[4.6,3.3,5.2],[4.2,3,5],[0,1.6,0]),
+      shot(4,9,[2.6,2.4,3.5],[2.4,2.2,3.4],[.4,1.4,.4]),
+      shot(9,11.6,[2.4,2.2,3.4],[3.4,2.8,4.8],[.5,1.2,.65]),
+      shot(11.6,14.9,[3.4,2.8,4.8],[4,2.9,6.3],[.8,.65,1.9]),
+    ]
+    if(['lathe','roller'].includes(h.program))return [
+      shot(0,4,[3,2.5,3.6],[2.8,2.3,3.2],[0,1.1,0]),
+      shot(4,9,[1.6,2.1,2.3],[1.4,1.9,2],[0,1.2,0]),
+      shot(9,12.2,[1.4,2.3,1.2],[1.0,2.3,.65],[0,1.25,0]),
+      shot(12.2,14.9,[1.0,2.3,.65],[1.2,2.35,.75],[0,1.15,.1]),
+    ]
+    if(h.program==='roof')return [
+      shot(0,4,[8,6.8,9],[6.8,6.2,8],[0,2.6,-1]),
+      shot(4,9,[2.6,4.4,3.5],[2.4,4.2,3.4],[0,3.2,.2]),
+      shot(9,11.6,[2.4,4.2,3.4],[1.2,6,2],[0,2.8,0]),
+      shot(11.6,12.2,[1.2,6,2],[1,5.8,1.8],[0,1.8,0]),
+      shot(12.2,14.9,[3,1.2,6.5],[2.6,1.1,6.2],[.6,.55,.65]),
+    ]
+    return [shot(0,4,[4.6,y+2.1,5.2],[4.2,y+1.8,5],[0,y,0]),shot(4,9,[2.6,y+1,3.5],[2.4,y+.8,3.4],[0,y,.2]),shot(9,11.6,[2.4,y+.8,3.4],[3.4,y+1.4,4.8],[0,y,.25]),shot(11.6,14.9,[3.4,y+1.4,4.8],high?[4.4,1.8,4.5]:[3.6,y+1.5,5.3],[high?.6:0,high?.55:.7,.65])]
+  }
   const fy = FOCUS_Y[stem(h.model)] ?? 1.0
   const k = Math.max(1, radius(h) / 1.2) // 큰 설비일수록 멀리서
   const W = (x, y, z) => clamp(toWorld(h, [x * k, y, z * k]))
   const center = toWorld(h, [0, fy, 0])
   const cam = sc.camera.pos
   const toward = (f) => clamp([cam[0] + (center[0] - cam[0]) * f, cam[1] + 1.4 - f, cam[2] + (center[2] - cam[2]) * f])
+  if(h.id==='H-CAUGHT-02'){
+    const shot=(from,to,a,b)=>({from,to,pos:[clamp(toWorld(h,a)),clamp(toWorld(h,b))],look:[toWorld(h,[.05,1.08,.32]),toWorld(h,[.05,1.08,.32])],fov:45})
+    return [shot(0,4,[2.8,2.1,3.2],[2.5,2,3]),shot(4,9,[1.6,1.7,2.1],[1.4,1.6,1.9]),shot(9,12.8,[1.4,1.6,1.9],[1.1,1.45,.8]),shot(12.8,14.9,[1.1,1.45,.8],[1.15,1.5,.85])]
+  }
+  if(h.id==='H-CAUGHT-01'){
+    const shot=(from,to,a,b)=>({from,to,pos:[W(...a),W(...b)],look:[toWorld(h,[1.15,.9,.4]),toWorld(h,[1.15,.9,.4])],fov:48})
+    return [shot(0,4,[3,2.5,3.6],[2.8,2.3,3.4]),shot(4,9,[2.7,1.9,3.1],[2.5,1.8,2.9]),shot(9,12.8,[2.5,1.8,2.9],[2.4,1.7,2.8]),shot(12.8,14.9,[2.4,1.7,2.8],[2.7,2.0,3.2])]
+  }
   if(h.id==='H-FALL-01'){
     const shot=(from,to,a,b,look)=>({from,to,pos:[clamp(toWorld(h,a)),clamp(toWorld(h,b))],look:[toWorld(h,look),toWorld(h,look)],fov:52})
     return [shot(0,4,[-3.6,3.8,4.8],[-3.3,3.5,4.4],[-.7,1.7,.1]),
@@ -195,10 +227,8 @@ export function victimAt(fx, hazardId, t, y0 = 0) {
   if (t < IMPACT - 0.6) return o
   const j = (k) => Math.sin(t * 83) * k // 떨림
   switch (fx) {
-    case 'run': case 'shake': { // 끼임: 기계 쪽으로 확 끌려가 숙여지고, 떨리다 주저앉음
-      const p = ease(t, IMPACT, 0.35)
-      o.z = 0.28 * p; o.rx = 0.45 * p + (t > IMPACT && t < IMPACT + 1 ? j(0.04) : 0)
-      const s = ease(t, IMPACT + 1.0, 0.5); o.y = -0.25 * s; o.rx += 0.3 * s
+    case 'run': case 'shake': { // 손은 접촉점에 남고 몸통은 설비 밖에서 버틴다.
+      o.z = .015 * ease(t, IMPACT, .35)
       break
     }
     case 'impact': { // 부딪힘: 옆으로 튕겨 쓰러짐

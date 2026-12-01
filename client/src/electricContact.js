@@ -28,6 +28,11 @@ export function applyElectricContact(bones,frame,t,actorRoot) {
   bones.LeftLeg?.rotateX(.55*state.sink);bones.RightLeg?.rotateX(.48*state.sink)
   const hand=bones.RightHand,tip=bones.RightHandIndex4
   if(!hand || !tip)return
+  // The idle clip's elbow plane points backwards. Establish a relaxed,
+  // forward-bending arm before using its fingertip as the reach origin.
+  // Actor-local +Z is forward, regardless of the panel/actor world rotation.
+  const localPoint=p=>actorRoot ? actorRoot.localToWorld(new Vector3(...p)) : frame.localToWorld(new Vector3(-p[0],p[1],.60-p[2]))
+  reachHand(bones,'Right',localPoint([-.25,.88,.20]),1,localPoint([-.25,.80,.04]))
   curlFingers(bones,'Right','point')
   // Begin with an open hand; form the pressing pose as the arm rises.
   // Finish before contact so the existing fingertip/contact solve stays exact.
@@ -52,11 +57,20 @@ export function applyElectricContact(bones,frame,t,actorRoot) {
     hand.quaternion.identity();hand.updateWorldMatrix(true,true)
     const delta=target.clone().sub(tip.getWorldPosition(new Vector3()))
     if(delta.lengthSq()<.00000004)break
-    reachHand(bones,'Right',hand.getWorldPosition(new Vector3()).add(delta),.8,actorRoot ? actorRoot.localToWorld(new Vector3(-.38,1.08,.19)) : frame.localToWorld(new Vector3(.38,1.08,.48)))
+    reachHand(bones,'Right',hand.getWorldPosition(new Vector3()).add(delta),.8,localPoint([-.25,.80,.04]))
   }
   if(actorRoot && state.withdraw>0) {
-    const left=bones.LeftHand.getWorldPosition(new Vector3())
-    const protect=actorRoot.localToWorld(new Vector3(.23,1.16,.2))
-    reachHand(bones,'Left',left.lerp(protect,state.withdraw),1,actorRoot.localToWorld(new Vector3(.38,.98,.18)))
+    // After releasing the panel, solve wrists instead of a pointing fingertip.
+    // Elbows stay below and behind the hands, in front of the torso. Keeping
+    // the old reaching pole ahead of the wrist reversed the forearm on falling.
+    for(const [side,sign] of [['Right',-1],['Left',1]]) {
+      const joints=['Arm','ForeArm','Hand'].map(name=>bones[`${side}${name}`])
+      const before=joints.map(bone=>bone.quaternion.clone())
+      reachHand(bones,side,localPoint([sign*.24,1.40,.30]),1,localPoint([sign*.25,.80,.04]))
+      bones[`${side}Hand`].quaternion.identity()
+      joints.forEach((bone,i)=>bone.quaternion.slerpQuaternions(before[i],bone.quaternion.clone(),state.withdraw))
+      curlFingers(bones,side,'open')
+      actorRoot.updateWorldMatrix(true,true)
+    }
   }
 }

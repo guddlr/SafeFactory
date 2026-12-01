@@ -1,0 +1,326 @@
+[
+  {
+    "id": "s14",
+    "type": "machine",
+    "program": "lathe",
+    "caseId": "20251012141009RW5066",
+    "title": "선반 사포 연마",
+    "work": "회전 환봉을 양손의 사포로 연마한다.",
+    "accident": "사포와 작업복이 회전 척으로 말려 들어간다.",
+    "fx": "shake",
+    "fix": [
+      {
+        "action": "power_off",
+        "node": "power_on",
+        "to": false,
+        "label": "선반 주전원 차단"
+      },
+      {
+        "action": "lock",
+        "node": "locked",
+        "to": true,
+        "label": "선반 차단기 잠금·재기동 방지"
+      },
+      {
+        "action": "replace",
+        "node": "tool_safe",
+        "to": true,
+        "label": "손 사포 작업을 전용 연마공구로 변경"
+      }
+    ]
+  },
+  {
+    "id": "s15",
+    "type": "machine",
+    "program": "roller",
+    "caseId": "20260413161339UPOYOS",
+    "title": "롤러 표면 청소",
+    "work": "가동 중인 롤러 표면을 천으로 닦는다.",
+    "accident": "천과 오른팔이 회전 롤러 물림점으로 끌려간다.",
+    "fx": "shake",
+    "fix": [
+      {
+        "action": "power_off",
+        "node": "power_on",
+        "to": false,
+        "label": "롤러 운전 정지·주전원 차단"
+      },
+      {
+        "action": "lock",
+        "node": "locked",
+        "to": true,
+        "label": "롤러 차단기 잠금·재기동 방지"
+      },
+      {
+        "action": "install",
+        "node": "guard",
+        "to": true,
+        "label": "롤러 물림점 방호덮개 설치"
+      }
+    ]
+  },
+  {
+    "id": "s16",
+    "type": "fall",
+    "program": "roof",
+    "caseId": "201910071912042CS24D",
+    "title": "태양광 구조물 자재 운반",
+    "work": "공장 지붕 위에서 태양광 설치용 구조물을 양손으로 운반한다.",
+    "accident": "채광창을 밟는 순간 판이 깨지고 아래로 추락한다.",
+    "fx": "fall",
+    "fix": [
+      {
+        "action": "install",
+        "node": "walkway",
+        "to": true,
+        "label": "지붕 위 하중 지지 작업통로 설치"
+      },
+      {
+        "action": "lock",
+        "node": "lifeline",
+        "to": true,
+        "label": "독립 지지점에 추락 방지 안전대 연결"
+      }
+    ]
+  },
+  {
+    "id": "s17",
+    "type": "transport",
+    "program": "hoist",
+    "caseId": "20260428154744HJQQ22",
+    "title": "천장크레인 작업대 운반",
+    "work": "크레인 조작기로 작업대를 들어 옮긴다.",
+    "accident": "부적합한 PP 달기로프가 끊어지며 작업대가 낙하한다.",
+    "fx": "impact",
+    "fix": [
+      {
+        "action": "instruct_worker",
+        "node": "stopped",
+        "to": true,
+        "label": "크레인 운반 중지·인양물 아래 이탈 지시"
+      },
+      {
+        "action": "replace",
+        "node": "sling_safe",
+        "to": true,
+        "label": "PP로프를 하중에 적합한 인증 줄걸이로 교체"
+      },
+      {
+        "action": "install",
+        "node": "exclusion",
+        "to": true,
+        "label": "인양물 하부 출입통제 펜스 설치"
+      }
+    ]
+  },
+  {
+    "id": "s18",
+    "type": "transport",
+    "program": "coil",
+    "caseId": "20251120112824D5H2F6",
+    "title": "언코일러 코일 장착",
+    "work": "조작기를 사용해 코일카의 코일을 언코일러로 이송한다.",
+    "accident": "고정되지 않은 코일이 작업자 쪽으로 기울어 넘어진다.",
+    "fx": "tilt",
+    "fix": [
+      {
+        "action": "instruct_worker",
+        "node": "stopped",
+        "to": true,
+        "label": "코일카 이송 중지·전도 반경 이탈 지시"
+      },
+      {
+        "action": "install",
+        "node": "restraint",
+        "to": true,
+        "label": "코일카 전도 방지 지지대 설치"
+      },
+      {
+        "action": "tag",
+        "node": "exclusion",
+        "to": true,
+        "label": "코일 이송구역 출입통제선 표시"
+      }
+    ]
+  },
+  {
+    "id": "s19",
+    "type": "fire",
+    "program": "silo",
+    "caseId": "201110102332174OM8QH",
+    "title": "분말 사일로 청소",
+    "work": "품종 교체를 위해 맨홀을 열고 압축공기 호스로 분말을 턴다.",
+    "accident": "비산한 가연성 분진이 점화되어 화염이 맨홀 밖으로 분출한다.",
+    "fx": "fire",
+    "fix": [
+      {
+        "action": "power_off",
+        "node": "power_on",
+        "to": false,
+        "label": "사일로 설비 정지·점화원 차단"
+      },
+      {
+        "action": "replace",
+        "node": "vacuum",
+        "to": true,
+        "label": "압축공기 청소를 적합한 방폭 집진청소로 변경"
+      },
+      {
+        "action": "gas_check",
+        "node": "permit",
+        "to": true,
+        "label": "분진 위험성 평가·청소 작업허가 확인"
+      }
+    ]
+  },
+  {
+    "id": "s20",
+    "type": "fire",
+    "program": "stove",
+    "caseId": "20041013175723TRD6QH",
+    "title": "목재 연마실 난방",
+    "work": "목재를 사포로 연마하던 작업자가 신너 용기를 들어 난로에 붓는다.",
+    "accident": "뜨거운 난로에서 신너가 발화해 불길이 작업자 쪽으로 번진다.",
+    "fx": "fire",
+    "fix": [
+      {
+        "action": "instruct_worker",
+        "node": "stopped",
+        "to": true,
+        "label": "난로에 신너 투입 중지 지시"
+      },
+      {
+        "action": "remove",
+        "node": "fuel_removed",
+        "to": true,
+        "label": "난로 주변 신너 용기 격리 보관"
+      },
+      {
+        "action": "replace",
+        "node": "heater_safe",
+        "to": true,
+        "label": "인화성 액체를 사용하지 않는 적합한 난방설비로 교체"
+      }
+    ]
+  },
+  {
+    "id": "s21",
+    "type": "elec",
+    "program": "welder",
+    "caseId": "20111124141446O8LTIV",
+    "title": "CO₂ 용접기 이전 준비",
+    "work": "용접기를 옮기려고 1차측 접속단자 나사를 풀고 전선을 분리한다.",
+    "accident": "전원이 살아 있는 분리 전선에 왼손이 닿아 감전된다.",
+    "fx": "spark",
+    "fix": [
+      {
+        "action": "power_off",
+        "node": "power_on",
+        "to": false,
+        "label": "용접기 1차측 전원 차단"
+      },
+      {
+        "action": "lock",
+        "node": "locked",
+        "to": true,
+        "label": "용접기 전원 차단장치 잠금"
+      },
+      {
+        "action": "gas_check",
+        "node": "verified",
+        "to": true,
+        "label": "용접기 단자 무전압 검전 확인"
+      }
+    ]
+  },
+  {
+    "id": "s22",
+    "type": "elec",
+    "program": "washer",
+    "caseId": "20130221184233HXMTKX",
+    "title": "진공교반기 고압 세척",
+    "work": "고압세척건을 양손으로 잡고 조림이 끝난 교반기 벽면을 세척한다.",
+    "accident": "누전된 세척건을 잡은 작업자가 감전되어 굳었다가 쓰러진다.",
+    "fx": "spark",
+    "fix": [
+      {
+        "action": "power_off",
+        "node": "power_on",
+        "to": false,
+        "label": "고압세척기 전원 차단"
+      },
+      {
+        "action": "replace",
+        "node": "repaired",
+        "to": true,
+        "label": "누전된 세척기·케이블 수리 및 절연 확인"
+      },
+      {
+        "action": "install",
+        "node": "elcb",
+        "to": true,
+        "label": "접지·누전차단기 설치 및 동작 확인"
+      }
+    ]
+  },
+  {
+    "id": "s23",
+    "type": "chem",
+    "program": "condensate",
+    "caseId": "20261105092812FIW2S7",
+    "title": "활성탄탑 청소 준비",
+    "work": "청소 전 활성탄탑 하부 플랜지의 체결 볼트를 푼다.",
+    "accident": "탑 안에 남은 고온 응축수가 열린 플랜지에서 쏟아진다.",
+    "fx": "gas",
+    "fix": [
+      {
+        "action": "lock",
+        "node": "isolated",
+        "to": true,
+        "label": "활성탄탑 유입 밸브 차단·잠금"
+      },
+      {
+        "action": "clean_purge",
+        "node": "drained",
+        "to": true,
+        "label": "응축수 안전 배출·냉각·잔압 제거"
+      },
+      {
+        "action": "gas_check",
+        "node": "verified",
+        "to": true,
+        "label": "온도·압력 제로 확인 후 분해 허가"
+      }
+    ]
+  },
+  {
+    "id": "s24",
+    "type": "chem",
+    "program": "co2bank",
+    "caseId": "20210927143503SEC5XV",
+    "title": "CO₂ 소화설비 호스 교체",
+    "work": "CO₂ 용기 상단의 고압 호스를 공구로 분리한다.",
+    "accident": "실린더 밸브가 작동하며 CO₂가 누출되고 작업자가 질식한다.",
+    "fx": "dark",
+    "fix": [
+      {
+        "action": "lock",
+        "node": "isolated",
+        "to": true,
+        "label": "소화설비 기동 격리·용기 안전핀 체결"
+      },
+      {
+        "action": "install",
+        "node": "ventilation",
+        "to": true,
+        "label": "CO₂ 용기실 강제 환기 실시"
+      },
+      {
+        "action": "gas_check",
+        "node": "verified",
+        "to": true,
+        "label": "산소·CO₂ 농도 측정 및 감시인 배치"
+      }
+    ]
+  }
+]

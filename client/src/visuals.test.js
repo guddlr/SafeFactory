@@ -115,7 +115,7 @@ test('all scenario surfaces support real imported GLBs without changing source o
   assert.ok(changed > 10)
 })
 
-test('all 48 props and hazards preserve bounds, state parents and label textures after detailing', async (t) => {
+test('all 63 props and hazards preserve bounds, state parents and label textures after detailing', async (t) => {
   const coverage = []
   for (const dir of ['props', 'hazards']) for (const file of await readdir(new URL(`../public/models/${dir}/`, import.meta.url))) {
     if (!file.endsWith('.glb')) continue
@@ -168,7 +168,7 @@ test('all 48 props and hazards preserve bounds, state parents and label textures
     })
     coverage.push({ model: `${dir}/${file}`, triangles, meshes: meshCount, ...detailed.userData.detailStats })
   }
-  assert.equal(coverage.length, 48)
+  assert.equal(coverage.length, 63)
   const largest = coverage.reduce((a, b) => a.triangles > b.triangles ? a : b)
   t.diagnostic(`${coverage.length} assets checked; largest ${largest.model}: ${largest.triangles} triangles`)
 })

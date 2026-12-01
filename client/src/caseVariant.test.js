@@ -42,7 +42,7 @@ test('사례 내용 반영: 야간 → night, 혼자 → 작업자 감소, 정�
     const base = scenarios[c.scenario]
     const v = applyCaseVariant(base, c)
     assert.equal(v.night, c.tags.includes('night'), c.title)
-    if (c.tags.includes('alone')) assert.ok(workers(v.props) < workers(base.props), c.title)
+    if (c.tags.includes('alone')&&!base.curatedCase) assert.ok(workers(v.props) < workers(base.props), c.title)
     for (const p of v.props.filter((q) => q.caseProp)) {
       const d = Math.hypot(p.pos[0] - v.hazard.pos[0], p.pos[2] - v.hazard.pos[2])
       assert.ok(d >= 2.0 && d <= 4.2, `${c.title}: ${d}`)
@@ -51,9 +51,9 @@ test('사례 내용 반영: 야간 → night, 혼자 → 작업자 감소, 정�
       }
     }
   }
-  const tagged = allCases.filter((c) => c.tags.some((t) => t === 'maintenance' || t === 'cleaning'))
+  const tagged = allCases.filter((c) => !scenarios[c.scenario].curatedCase && c.tags.some((t) => t === 'maintenance' || t === 'cleaning'))
   const placed = tagged.filter((c) => applyCaseVariant(scenarios[c.scenario], c).props.some((p) => p.caseProp))
-  assert.ok(placed.length / tagged.length > 0.7, `정비·청소 사례 중 소품을 놓은 비율 ${placed.length}/${tagged.length}`)
+  if(tagged.length)assert.ok(placed.length / tagged.length > 0.7, `정비·청소 사례 중 소품을 놓은 비율 ${placed.length}/${tagged.length}`)
 })
 
 test('변형된 맵도 정답 조치로 해결된다', () => {
@@ -69,11 +69,14 @@ test('변형된 맵도 정답 조치로 해결된다', () => {
   }
 })
 
-test('사례마다 맵이 실제로 달라진다 (틀당 변형이 2가지 이상)', () => {
-  const kinds = {}
-  for (const c of allCases) {
-    const v = applyCaseVariant(scenarios[c.scenario], c)
-    ;(kinds[c.scenario] ||= new Set()).add(`${v.hazard.pos.join()}|${v.props.length}|${v.night}`)
+test('24 scenes bind four unique API cases per type without changing the authored worksite', () => {
+  assert.equal(Object.keys(scenarios).length,24)
+  assert.equal(new Set(allCases.map(c=>c.id)).size,24)
+  for(const type of types){assert.equal(type.scenarios.length,4);assert.equal(type.cases.length,4)}
+  for(const c of allCases){
+    const base=scenarios[c.scenario],v=applyCaseVariant(base,c)
+    assert.equal(base.explain.case.boardno,c.id)
+    assert.deepEqual(v.hazard,base.hazard);assert.deepEqual(v.props,base.props)
+    assert.ok(base.workSequence.length>=2)
   }
-  for (const [sid, set] of Object.entries(kinds)) assert.ok(set.size >= 2, `${sid}: ${set.size}`)
 })

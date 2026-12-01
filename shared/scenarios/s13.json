@@ -1,73 +1,88 @@
 {
  "id": "s13",
  "order": 13,
- "title": "탱크 정비 구역",
- "area": "밀폐공간 저장탱크",
- "briefing": "저장탱크 내부를 청소하려고 맨홀을 연 정비 구역입니다. 위험한 곳 1곳을 찾아 고치세요.",
+ "title": "배관 내부 내시경 검사",
+ "area": "배관 내부 내시경 검사",
+ "briefing": "대구경 배관 입구로 들어가 내시경으로 내부를 검사한다. 사고를 막기 위한 조치를 순서대로 수행하세요.",
  "camera": {
   "pos": [
-   2,
-   2.8,
-   2
+   4.5,
+   3.4,
+   1.2
   ],
   "target": [
-   -6.5,
-   1.0,
-   -8
+   0,
+   1.3,
+   -4
   ]
  },
  "hazard": {
   "id": "H-CHEM-02",
-  "model": "hazards/confined_tank.glb",
-  "name": "저장탱크",
+  "model": "hazards/case_argon.glb",
+  "name": "배관 내부 내시경 검사 설비",
   "pos": [
-   -6.5,
    0,
-   -8
+   0,
+   -4
   ],
   "yaw": 0,
   "state": {
-   "gas_monitor": false,
-   "blower": false,
-   "sign": false
+   "isolated": false,
+   "ventilation": false,
+   "verified": false
   },
   "fix": [
    {
-    "node": "gas_monitor",
+    "node": "isolated",
+    "to": true,
+    "action": "lock"
+   },
+   {
+    "node": "ventilation",
     "to": true,
     "action": "install"
    },
    {
-    "node": "blower",
+    "node": "verified",
     "to": true,
-    "action": "install"
-   },
-   {
-    "node": "sign",
-    "to": true,
-    "action": "tag"
+    "action": "gas_check"
    }
   ],
   "sif": true,
   "attach": [
    {
-    "model": "characters/worker_reach.glb",
+    "model": "characters/worker.glb",
     "pos": [
-     0.0,
      0,
-     1.75
+     0,
+     1
     ],
     "yaw": 180,
     "nodes": {
-     "hair": false,
      "helmet": true,
-     "harness": false
+     "hair": false
     }
    }
   ],
   "neutral": [
    "instruct_worker"
-  ]
+  ],
+  "program": "argon",
+  "ordered": true,
+  "actions": [
+   "lock",
+   "install",
+   "gas_check",
+   "tag",
+   "instruct_worker"
+  ],
+  "actionLabels": {
+   "lock": "배관 아르곤 공급 차단·잠금",
+   "install": "배관 내부 강제 환기 실시",
+   "gas_check": "산소농도 측정·감시인과 구조계획 확인",
+   "instruct_worker": "배관 내부 내시경 검사 중지·안전구역 이탈 지시",
+   "tag": "배관 내부 내시경 검사 작업구역 위험 표지 부착"
+  }
  },
  "props": [
   {
@@ -266,7 +281,7 @@
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    2.4,
+    2.5,
     0.0,
     -15.5
    ],
@@ -280,19 +295,38 @@
    "anim": "walk",
    "path": [
     [
-     2.4,
+     2.5,
      -15.5
     ],
     [
-     2.4,
-     11.8
+     3.0,
+     -2.0
+    ],
+    [
+     2.5,
+     11.75
+    ],
+    [
+     3.0,
+     -2.0
+    ]
+   ],
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     2.5,
+     -15.5
+    ],
+    [
+     2.5,
+     11.75
     ]
    ]
   },
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    -0.6,
+    -0.5,
     0.0,
     8.5
    ],
@@ -306,11 +340,19 @@
    "anim": "haul",
    "route": [
     [
-     -0.6,
+     -0.5,
      8.5
     ],
     [
-     -0.6,
+     -2.0,
+     -2.75
+    ],
+    [
+     -2.0,
+     -7.25
+    ],
+    [
+     -0.5,
      -10.5
     ]
    ],
@@ -318,7 +360,18 @@
     -1.6,
     8.5
    ],
-   "stationSide": -1
+   "stationSide": -1,
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     -0.5,
+     8.5
+    ],
+    [
+     -0.5,
+     -10.5
+    ]
+   ]
   },
   {
    "model": "hazards/confined_tank.glb",
@@ -572,23 +625,6 @@
    "name": "완제품 박스"
   },
   {
-   "model": "characters/worker.glb",
-   "pos": [
-    -3.4,
-    0.0,
-    -3
-   ],
-   "yaw": -120,
-   "nodes": {
-    "hair": false,
-    "helmet": true,
-    "harness": false
-   },
-   "name": "탱크 작업 감시 담당",
-   "anim": "inspect",
-   "task": "machine_monitor"
-  },
-  {
    "model": "props/tool_cabinet.glb",
    "pos": [
     4.2,
@@ -613,120 +649,35 @@
  ],
  "zones": [
   {
-   "x": 2.4,
-   "z": -2.1,
-   "w": 2.0,
-   "d": 34.0,
-   "color": "#f0f0dc",
-   "label": "WALKWAY",
-   "kind": "aisle"
-  },
-  {
-   "x": -3.55,
-   "z": -17.7,
-   "w": 13.9,
-   "d": 1.6,
-   "color": "#f0f0dc",
-   "label": "ACCESS",
-   "kind": "aisle"
-  },
-  {
-   "x": 0.0,
-   "z": 14.0,
-   "w": 21.0,
-   "d": 1.8,
-   "color": "#f0f0dc",
-   "label": "ACCESS",
-   "kind": "aisle"
-  },
-  {
-   "x": -10.8,
-   "z": 17.0,
-   "w": 1.8,
-   "d": 1.4,
-   "color": "#e66b52",
-   "label": "FIRE ACCESS"
-  },
-  {
-   "x": 10.8,
-   "z": 17.0,
-   "w": 1.8,
-   "d": 1.4,
-   "color": "#e66b52",
-   "label": "FIRE ACCESS"
-  },
-  {
-   "x": 8.2,
-   "z": 17.4,
-   "w": 2.6,
-   "d": 2.6,
-   "color": "#e3bd36",
-   "label": "PRODUCTION OFFICE"
-  },
-  {
-   "x": -4.2,
-   "z": 16.65,
-   "w": 2.6,
-   "d": 2.1,
-   "color": "#e3bd36",
-   "label": "TRUCK PARKING"
-  },
-  {
-   "x": -0.7,
-   "z": -1.0,
-   "w": 2.4,
-   "d": 22,
-   "color": "#d1c183",
-   "label": "MATERIAL TRANSFER",
-   "kind": "aisle"
-  },
-  {
-   "x": -6.5,
-   "z": -7.3,
-   "w": 5,
-   "d": 4.2,
-   "color": "#2a7de1",
-   "label": "CONFINED SPACE"
-  },
-  {
-   "x": 7.0,
-   "z": 2.38,
-   "w": 4.8,
-   "d": 2.95,
-   "color": "#e3bd36",
-   "label": "ASSEMBLY 01"
-  },
-  {
-   "x": 7.0,
-   "z": 9.38,
-   "w": 4.8,
-   "d": 2.95,
-   "color": "#e3bd36",
-   "label": "ASSEMBLY 02"
+   "x": 0,
+   "z": -3.7,
+   "w": 6.6,
+   "d": 6.0,
+   "color": "#c9a641",
+   "kind": "work",
+   "label": "배관 내부 내시경 검사"
   }
  ],
  "explain": {
-  "unsafe": "밀폐된 탱크 맨홀을 열고 산소·유해가스 농도 측정, 환기, 출입금지 표지 없이 들어가려 함",
-  "fix": "들어가기 전 산소·유해가스 농도를 측정하고, 송풍기로 환기하며, 출입금지 표지를 세움",
+  "unsafe": "계속 유입되는 아르곤으로 산소가 부족해져 쓰러진다.",
+  "fix": "배관 아르곤 공급 차단·잠금 → 배관 내부 강제 환기 실시 → 산소농도 측정·감시인과 구조계획 확인",
   "type": "질식·중독",
   "sif": true,
-  "law": [
-   {
-    "law": "산업안전보건기준에 관한 규칙",
-    "article": "제619조의2",
-    "title": "산소 및 유해가스 농도의 측정",
-    "excerpt": "제619조의2(산소 및 유해가스 농도의 측정) ① 사업주는 밀폐공간에서 근로자에게 작업을 하도록 하는 경우 작업을 시작(작업을 일시 중단하였다가 다시 시작하는 경우를 포함한다. 이하 이 조에서 같다)하기 전에 밀폐공간의 산소 및 유해가스 농도의 측정 및 평가에 관한 지식과 실무경험이 있는 자를 지정하여 …"
-   },
-   {
-    "law": "산업안전보건기준에 관한 규칙",
-    "article": "제620조",
-    "title": "환기 등",
-    "excerpt": "제620조(환기 등) ① 사업주는 근로자가 밀폐공간에서 작업을 하는 경우에 작업을 시작하기 전과 작업 중에 해당 작업장을 적정공기 상태가 유지되도록 환기하여야 한다. 다만, 폭발이나 산화 등의 위험으로 인하여 환기할 수 없거나 작업의 성질상 환기하기가 매우 곤란한 경우에는 근로자에게 공기호흡기 또는 송기…"
-   }
-  ],
+  "law": [],
   "case": {
+   "id": "202604281549295LDUY4",
+   "scenario": "s13",
    "title": "배관 내부에서 작업 중 질식",
-   "summary": "2026. 01. 00.(목) 13:57경, 전남 광양시 소재 O O O O O O O (주) 에서 재해자가 금속 배관의 내시경검사를 위해 배관 내부로 들어가 작업하던 중, 내부로 유입되고 있던 아르곤 가스에 의해 질식"
+   "summary": "2026. 01. 00.(목) 13:57경, 전남 광양시 소재 O O O O O O O (주) 에서 재해자가 금속 배관의 내시경검사를 위해 배관 내부로 들어가 작업하던 중, 내부로 유입되고 있던 아르곤 가스에 의해 질식",
+   "deaths": 2,
+   "tags": [],
+   "hour": 13,
+   "sourceUrl": "https://www.data.go.kr/data/15163146/fileData.do",
+   "apiEndpoint": "https://apis.data.go.kr/B552468/disaster_api02/getdisaster_api02",
+   "retrievedAt": "2026-12-01",
+   "boardno": "202604281549295LDUY4",
+   "source": "안전보건공단 국내재해사례 API",
+   "relevance": "사례의 작업·사고 경위를 바탕으로 재구성했습니다. 치수·배치·작업 시간은 교육용이며 실제 현장 복제가 아닙니다."
   }
  },
  "layout": {
@@ -781,130 +732,23 @@
   "flow": "입고 → 공정별 자재 → 작업 셀 → 검사·포장 → 출하",
   "validation": "authored cells, separate circulation and column clearance"
  },
- "housekeeping": {
-  "patches": [
-   {
-    "pos": [
-     7.0,
-     0.012,
-     3.8
-    ],
-    "stand": [
-     7.0,
-     4.5
-    ],
-    "yaw": 180,
-    "kind": "filings"
-   },
-   {
-    "pos": [
-     7.0,
-     0.012,
-     10.8
-    ],
-    "stand": [
-     7.0,
-     11.5
-    ],
-    "yaw": 180,
-    "kind": "filings"
-   }
-  ],
-  "legs": [
-   [
-    [
-     7.0,
-     11.5
-    ],
-    [
-     5.75,
-     10.25
-    ],
-    [
-     4.5,
-     10.25
-    ],
-    [
-     4.5,
-     8.75
-    ],
-    [
-     5.75,
-     7.5
-    ],
-    [
-     5.75,
-     7.0
-    ],
-    [
-     6.0,
-     6.75
-    ],
-    [
-     6.0,
-     6.0
-    ],
-    [
-     6.75,
-     5.25
-    ],
-    [
-     6.75,
-     4.75
-    ],
-    [
-     7.0,
-     4.5
-    ]
-   ],
-   [
-    [
-     7.0,
-     4.5
-    ],
-    [
-     7.0,
-     5.25
-    ],
-    [
-     6.25,
-     6.0
-    ],
-    [
-     6.25,
-     7.0
-    ],
-    [
-     4.5,
-     8.75
-    ],
-    [
-     4.5,
-     10.25
-    ],
-    [
-     4.75,
-     10.5
-    ],
-    [
-     5.5,
-     10.5
-    ],
-    [
-     6.25,
-     11.25
-    ],
-    [
-     6.75,
-     11.25
-    ],
-    [
-     7.0,
-     11.5
-    ]
-   ]
-  ],
-  "speed": 0.8,
-  "stopSeconds": 12
- }
+ "workSequence": [
+  {
+   "from": 0,
+   "to": 9,
+   "action": "대구경 배관 입구로 들어가 내시경으로 내부를 검사한다."
+  },
+  {
+   "from": 9,
+   "to": 11.2,
+   "action": "위험 지점 접근·작업 지속"
+  },
+  {
+   "from": 11.2,
+   "to": 14.5,
+   "action": "계속 유입되는 아르곤으로 산소가 부족해져 쓰러진다."
+  }
+ ],
+ "curatedCase": true,
+ "night": false
 }

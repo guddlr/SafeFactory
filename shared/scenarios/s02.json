@@ -1,9 +1,9 @@
 {
  "id": "s02",
  "order": 2,
- "title": "포장 라인",
- "area": "컨베이어 포장 라인",
- "briefing": "제품을 박스에 담아 옮기는 포장 라인입니다. 위험한 곳 1곳을 찾아 고치세요.",
+ "title": "컨베이어 이물질 제거",
+ "area": "건설폐기물 선별 공정",
+ "briefing": "가동 중인 컨베이어의 이물질 제거 작업입니다. 정지·잠금 후 물림점 방호를 복구하세요.",
  "camera": {
   "pos": [
    2,
@@ -29,9 +29,23 @@
   "state": {
    "guard": false,
    "guard_removed": true,
-   "blocking_box": false
+   "blocking_box": false,
+   "power_on": true,
+   "isolated": false,
+   "cargo_1": false,
+   "cargo_2": false
   },
   "fix": [
+   {
+    "node": "power_on",
+    "to": false,
+    "action": "power_off"
+   },
+   {
+    "node": "isolated",
+    "to": true,
+    "action": "lock"
+   },
    {
     "node": "guard",
     "to": true,
@@ -46,58 +60,29 @@
    {
     "model": "characters/worker.glb",
     "pos": [
-     0.12,
+     1.2,
      0,
-     0.64
+     0.72
     ],
     "yaw": 180,
     "nodes": {
      "hair": false,
      "helmet": true,
      "harness": false
-    },
-    "operation": {
-     "kind": "conveyor_inspect",
-     "phase": 0,
-     "line": true,
-     "lane": 0
     },
     "anim": "inspect",
     "name": "컨베이어 검사 담당 1"
-   },
-   {
-    "model": "characters/worker.glb",
-    "pos": [
-     0.12,
-     0,
-     0.64
-    ],
-    "yaw": 180,
-    "nodes": {
-     "hair": false,
-     "helmet": true,
-     "harness": false
-    },
-    "operation": {
-     "kind": "conveyor_inspect",
-     "phase": 0,
-     "line": true,
-     "lane": 1
-    },
-    "anim": "inspect",
-    "name": "컨베이어 검사 담당 2"
    }
   ],
   "neutral": [
    "instruct_worker"
   ],
-  "operation": {
-   "kind": "conveyor_inspect",
-   "phase": 0,
-   "line": true
-  },
-  "conveyorLine": {
-   "terminal": false
+  "ordered": true,
+  "actionLabels": {
+   "power_off": "이물질 제거 전 컨베이어 정지",
+   "lock": "컨베이어 전원 차단·잠금",
+   "install": "풀리·구동부 물림점 방호덮개 설치",
+   "instruct_worker": "가동 중 이물질 제거 중지 지시"
   }
  },
  "props": [
@@ -297,7 +282,7 @@
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    2.4,
+    2.5,
     0.0,
     -15.5
    ],
@@ -311,19 +296,30 @@
    "anim": "walk",
    "path": [
     [
-     2.4,
+     2.5,
      -15.5
     ],
     [
-     2.4,
-     11.8
+     2.5,
+     11.75
+    ]
+   ],
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     2.5,
+     -15.5
+    ],
+    [
+     2.5,
+     11.75
     ]
    ]
   },
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    -0.6,
+    -0.5,
     0.0,
     8.5
    ],
@@ -337,11 +333,11 @@
    "anim": "haul",
    "route": [
     [
-     -0.6,
+     -0.5,
      8.5
     ],
     [
-     -0.6,
+     -0.5,
      -10.5
     ]
    ],
@@ -349,198 +345,17 @@
     -1.6,
     8.5
    ],
-   "stationSide": -1
-  },
-  {
-   "model": "hazards/conveyor.glb",
-   "pos": [
-    -5,
-    0.0,
-    -10
-   ],
-   "yaw": 90,
-   "nodes": {
-    "guard": true,
-    "guard_removed": false,
-    "blocking_box": false
-   },
-   "name": "컨베이어",
-   "conveyorLine": {
-    "terminal": true
-   },
-   "operation": {
-    "kind": "conveyor_pack",
-    "phase": 0,
-    "line": true
-   },
-   "attach": [
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      0.12,
-      0,
-      0.64
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "conveyor_pack",
-      "phase": 0,
-      "line": true
-     },
-     "anim": "inspect",
-     "name": "컨베이어 포장 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      0.12,
-      0,
-      0.64
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "conveyor_pack",
-      "phase": 0,
-      "line": true,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "컨베이어 포장 담당 2"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      0,
-      0,
-      0
-     ],
-     "yaw": 0,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "line_dispatch",
-      "phase": 0
-     },
-     "anim": "inspect",
-     "name": "완제품 운반 담당"
-    }
-   ]
-  },
-  {
-   "model": "hazards/conveyor.glb",
-   "pos": [
-    -5,
-    0.0,
-    -6.8
-   ],
-   "yaw": 90,
-   "nodes": {
-    "guard": true,
-    "guard_removed": false,
-    "blocking_box": false
-   },
-   "name": "컨베이어",
-   "conveyorLine": {
-    "terminal": false
-   }
-  },
-  {
-   "model": "hazards/conveyor.glb",
-   "pos": [
-    -5,
-    0.0,
-    -0.4
-   ],
-   "yaw": 90,
-   "nodes": {
-    "guard": true,
-    "guard_removed": false,
-    "blocking_box": false
-   },
-   "name": "컨베이어",
-   "conveyorLine": {
-    "terminal": false
-   }
-  },
-  {
-   "model": "hazards/conveyor.glb",
-   "pos": [
-    -5,
-    0.0,
-    2.8
-   ],
-   "yaw": 90,
-   "nodes": {
-    "guard": true,
-    "guard_removed": false,
-    "blocking_box": false
-   },
-   "name": "컨베이어",
-   "conveyorLine": {
-    "terminal": false
-   },
-   "operation": {
-    "kind": "conveyor_feed",
-    "phase": 0,
-    "line": true
-   },
-   "attach": [
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      0.12,
-      0,
-      0.64
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "conveyor_feed",
-      "phase": 0,
-      "line": true
-     },
-     "anim": "inspect",
-     "name": "컨베이어 투입 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      0.12,
-      0,
-      0.64
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "conveyor_feed",
-      "phase": 0,
-      "line": true,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "컨베이어 투입 담당 2"
-    }
+   "stationSide": -1,
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     -0.5,
+     8.5
+    ],
+    [
+     -0.5,
+     -10.5
+    ]
    ]
   },
   {
@@ -1060,30 +875,28 @@
   }
  ],
  "explain": {
-  "unsafe": "컨베이어 방호덮개 제거된 채 가동",
-  "fix": "덮개 복구",
+  "unsafe": "오른팔이 회전하는 풀리의 물림점에 끼인다.",
+  "fix": "컨베이어 정지 → 전원 차단·잠금 → 물림점 방호덮개 복구",
   "type": "끼임",
   "sif": true,
-  "law": [
-   {
-    "law": "산업안전보건기준에 관한 규칙",
-    "article": "제87조",
-    "title": "원동기ㆍ회전축 등의 위험 방지",
-    "excerpt": "제87조(원동기ㆍ회전축 등의 위험 방지) ① 사업주는 기계의 원동기ㆍ회전축ㆍ기어ㆍ풀리ㆍ플라이휠ㆍ벨트 및 체인 등 근로자가 위험에 처할 우려가 있는 부위에 덮개ㆍ울ㆍ슬리브 및 건널다리 등을 설치하여야 한다. ② 사업주는 회전축ㆍ기어ㆍ풀리 및 플라이휠 등에 부속되는 키ㆍ핀 등의 기계요소는 묻힘형으로 하거나 …"
-   },
-   {
-    "law": "산업안전보건기준에 관한 규칙",
-    "article": "제93조",
-    "title": "방호장치의 해체 금지",
-    "excerpt": "제93조(방호장치의 해체 금지) ① 사업주는 기계ㆍ기구 또는 설비에 설치한 방호장치를 해체하거나 사용을 정지해서는 아니 된다. 다만, 방호장치의 수리ㆍ조정 및 교체 등의 작업을 하는 경우에는 그러하지 아니하다. ② 제1항의 방호장치에 대하여 수리ㆍ조정 또는 교체 등의 작업을 완료한 후에는 즉시 방호장치가…"
-   }
-  ],
+  "law": [],
   "case": {
-   "title": "컨베이어에 끼임",
-   "summary": "2026.01.00(월) 07:30경, 경기도 소재 OOOO(주)에서 재해자가 골재 이송 컨베이어 상부의 이물질을 제거하던 중,다리가 컨베이어 벨트와 테일 풀리 (Tail Pulley)* 사이에 끼임 *컨베이어의 아래쪽 끝단에서 회전하며 벨트를 순환시키는 원통형 기계장치",
-   "boardno": "202605281621537G75H2",
-   "source": "data/raw/accident_cases/제조업.json",
-   "relevance": "같은 재해 유형을 설명하는 참고 사례입니다. 이 장면은 교육용으로 재구성했으며 실제 사업장의 배치·물품을 재현한 것은 아닙니다."
+   "id": "20211229114001ZKOF59",
+   "scenario": "s02",
+   "title": "컨베이어 청소작업 중 테일풀리 사이 끼임",
+   "summary": "2021.11.01.(월) 15:30경 경기도 화성시 소재 ○○○(주)에서 컨베이어로 이송되는 건설폐기물 중 골재를 제외한 철근, 나무 등 이물질을 선별하여 제거하는 작업을 하던 재해자가컨베이어가 가동 중인 상태에서 테일풀리에 끼인 이물질을 혼자서 제거하려다 오른팔이테일풀리 물림점에 끼여 사망",
+   "deaths": 1,
+   "tags": [
+    "cleaning",
+    "alone"
+   ],
+   "hour": 15,
+   "sourceUrl": "https://www.data.go.kr/data/15163146/fileData.do",
+   "apiEndpoint": "https://apis.data.go.kr/B552468/disaster_api02/getdisaster_api02",
+   "retrievedAt": "2026-12-01",
+   "boardno": "20211229114001ZKOF59",
+   "source": "안전보건공단 국내재해사례 API",
+   "relevance": "사례의 작업·사고 경위를 바탕으로 재구성했습니다. 치수·배치·작업 시간은 교육용이며 실제 현장 복제가 아닙니다."
   }
  },
  "layout": {
@@ -1448,5 +1261,19 @@
   ],
   "speed": 0.8,
   "stopSeconds": 12
- }
+ },
+ "curatedCase": true,
+ "night": false,
+ "workSequence": [
+  {
+   "from": 0,
+   "to": 13,
+   "action": "컨베이어가 가동 중인 상태에서 풀리에 낀 이물질을 손으로 제거한다."
+  },
+  {
+   "from": 13,
+   "to": 14.5,
+   "action": "오른팔이 회전하는 풀리의 물림점에 끼인다."
+  }
+ ]
 }

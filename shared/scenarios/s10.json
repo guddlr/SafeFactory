@@ -240,7 +240,7 @@
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    2.4,
+    2.5,
     0.0,
     -15.5
    ],
@@ -254,12 +254,23 @@
    "anim": "walk",
    "path": [
     [
-     2.4,
+     2.5,
      -15.5
     ],
     [
-     2.4,
-     11.8
+     2.5,
+     11.75
+    ]
+   ],
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     2.5,
+     -15.5
+    ],
+    [
+     2.5,
+     11.75
     ]
    ]
   },
@@ -785,11 +796,19 @@
    }
   ],
   "case": {
+   "id": "20260727105158BW86DW",
+   "scenario": "s10",
    "title": "무너지는 하적단에 깔림",
    "summary": "‘2025.12.00(목) 10:30경, 경기도 소재 OOOO 곡물창고에서 재해자가 주변 정리중, 4단으로 적재된 곡물 톤백*(800kg) 하적단이 갑자기 무너지며 깔림",
+   "deaths": 1,
+   "tags": [],
+   "hour": 10,
+   "sourceUrl": "https://www.data.go.kr/data/15163146/fileData.do",
+   "apiEndpoint": "https://apis.data.go.kr/B552468/disaster_api02/getdisaster_api02",
+   "retrievedAt": "2026-12-01",
    "boardno": "20260727105158BW86DW",
-   "source": "data/raw/accident_cases/제조업.json",
-   "relevance": "같은 재해 유형을 설명하는 참고 사례입니다. 이 장면은 교육용으로 재구성했으며 실제 사업장의 배치·물품을 재현한 것은 아닙니다."
+   "source": "안전보건공단 국내재해사례 API",
+   "relevance": "사례의 작업·사고 경위를 바탕으로 재구성했습니다. 치수·배치·작업 시간은 교육용이며 실제 현장 복제가 아닙니다."
   }
  },
  "layout": {
@@ -1443,5 +1462,19 @@
   ],
   "speed": 0.8,
   "stopSeconds": 12
- }
+ },
+ "curatedCase": true,
+ "night": false,
+ "workSequence": [
+  {
+   "to": 9,
+   "action": "한쪽으로 치우쳐 높이 쌓인 적재물 옆",
+   "from": 0
+  },
+  {
+   "to": 14.5,
+   "action": "적재물이 무너져 내렸다.",
+   "from": 9
+  }
+ ]
 }

@@ -53,7 +53,7 @@ const CHARACTER = ['instruct_worker']
 /** 이 물체를 골랐을 때 보여 줄 조치 id 목록 (ACTIONS 순서, '위험 아님' 포함) */
 export function actionsFor(spec,nodes=spec.state??spec.nodes??{}) {
   const stem = spec.model.split('/').pop().replace('.glb', '')
-  let ids = spec.model.startsWith('characters/') ? CHARACTER : OBJECT_ACTIONS[stem] ?? []
+  let ids = spec.actions ?? (spec.model.startsWith('characters/') ? CHARACTER : OBJECT_ACTIONS[stem] ?? [])
   if (spec.attach?.some((a) => a.model?.startsWith('characters/'))) ids = [...ids, 'instruct_worker'] // 딸린 사람이 있으면 지시 가능
   const set = new Set([...ids, 'not_hazard'])
   return ACTIONS.filter((a) => set.has(a.id)).map(a=>({...a,label:actionLabel(spec,a.id,nodes)}))

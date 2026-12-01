@@ -113,7 +113,13 @@ body.box(ALU_D, [0.05, 0.2, 0.08], [bx, by + 0.16, zf + 0.04])                  
 fz = bz + 0.071
 body.cyl(DARK, 0.022, 0.02, [bx - 0.1, by + 0.03, fz], AX_Z)                         # 선택 손잡이
 body.box(STEEL, [0.008, 0.03, 0.01], [bx - 0.1, by + 0.03, fz + 0.012])
-body.cyl(LAMP_ON, 0.016, 0.02, [bx - 0.03, by + 0.07, fz], AX_Z)                     # 운전 표시등
+power_on = Part('power_on')
+power_on.cyl(LAMP_ON, 0.016, 0.02, [bx - 0.03, by + 0.07, fz], AX_Z)
+isolated = Part('isolated')
+isolated.box(BTN_R, [.065, .085, .035], [bx-.1, by-.015, fz+.045])
+for dx in [-.022,.022]:
+    isolated.cyl(STEEL,.005,.04,[bx-.1+dx,by+.04,fz+.045])
+isolated.box(STEEL,[.05,.01,.01],[bx-.1,by+.06,fz+.045])
 body.cyl(BTN_G, 0.018, 0.02, [bx - 0.03, by - 0.01, fz], AX_Z)
 body.cyl(BTN_R, 0.018, 0.02, [bx + 0.02, by - 0.01, fz], AX_Z)
 body.cyl(ESTOP_Y, 0.045, 0.01, [bx + 0.09, by + 0.02, fz], AX_Z)                     # 비상정지 받침
@@ -136,7 +142,7 @@ guard.cyl(GUARD, 0.1, 0.06, [mx, my, gz], AX_Z, sections=24)
 guard.box(STICKER, [0.055, 0.055, 0.004], [(px + mx) / 2, (py + my) / 2 + 0.05, gz + 0.031], rot_z(45))
 
 # ================================================================== guard_removed: 떼어 내 바닥에 둔 덮개
-removed = Part("guard_removed", T(L / 2 - 0.35, 0, zf + 0.55) @ rot_y(-20))
+removed = Part("guard_removed", T(-0.30, 0, zf + 0.85) @ rot_y(-20))
 removed.box(GUARD, [g_len, 0.06, 0.2], [0, 0.03, 0])
 for ex in (-g_len / 2, g_len / 2):
     removed.cyl(GUARD, 0.1, 0.06, [ex, 0.03, 0], sections=24)
@@ -150,5 +156,5 @@ carton(blk, [0.42, 0.3, 0.36], [bx + 0.02, 0.49, fz0 - 0.01], -6)
 carton(blk, [0.34, 0.24, 0.3], [bx - 0.03, 0.76, fz0 - 0.02], 10)
 
 if __name__ == "__main__":
-    tris = export([body, cargo1, cargo2, guard, removed, blk], OUT)
+    tris = export([body, cargo1, cargo2, guard, removed, blk, power_on, isolated], OUT)
     print(f"{OUT}  {OUT.stat().st_size // 1024} KB, {tris} triangles")

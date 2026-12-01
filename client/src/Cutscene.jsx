@@ -1,4 +1,6 @@
 import Co2CuttingStation from './Co2CuttingStation.jsx'
+import {ConveyorScrap} from './CaughtWorkplace.jsx'
+import CaseWorkplace from './CaseWorkplace.jsx'
 import GranulatorStation from './GranulatorStation.jsx'
 import PipelineWorksite from './PipelineWorksite.jsx'
 import {pipelineFallAt} from './pipelineFall.js'
@@ -38,8 +40,8 @@ export function CutsceneRig({ sc, fx, clock }) {
     if (light.current) light.current.intensity = fx === 'spark' ? lv * ELECTRIC_EFFECT.intensity : lv * (25 + Math.sin(t * 31) * 6 + Math.sin(t * 17) * 4)
 
   })
-  const fire = fx === 'fire' || fx === 'tilt-fire'
-  const spark = fx === 'spark'
+  const fire = !sc.hazard.program && (fx === 'fire' || fx === 'tilt-fire')
+  const spark = !sc.hazard.program && fx === 'spark'
   return (
     <>
       {(fire || spark) && <pointLight ref={light} position={center} color={spark ? ELECTRIC_EFFECT.lightColor : '#ff7a1a'} intensity={0} distance={9} decay={1.6} />}
@@ -58,12 +60,17 @@ const noop = () => {}
  *  딸린 사람이 없는 맵은 VICTIM_SPAWN 으로 장면에서만 사람을 세운다. 먼지·불꽃 파편도 여기서.
  */
 export function CineHazard({ hazard, nodes, fx, clock, detailed = true }) {
+  if(hazard.program)return <CaseWorkplace spec={hazard} nodes={nodes} clock={clock} cinematic detailed={detailed}/>
+  return <LegacyCineHazard hazard={hazard} nodes={nodes} fx={fx} clock={clock} detailed={detailed}/>
+}
+function LegacyCineHazard({ hazard, nodes, fx, clock, detailed = true }) {
   const workFrame = useRef()
   const body = useRef([])
   const tilt = useRef()
   const vehicle = useRef()
-  const bare = useMemo(() => ({ ...hazard, pos: [0, 0, 0], yaw: 0, attach: (hazard.attach ?? []).filter((a) => !isPerson(a)) }), [hazard])
+  const bare = useMemo(() => ({ ...hazard, cinematic:true, conveyorLine:undefined, pos: [0, 0, 0], yaw: 0, attach: (hazard.attach ?? []).filter((a) => !isPerson(a)) }), [hazard])
   const people = useMemo(() => {
+    if(hazard.id==='H-CAUGHT-01')return [{model:'characters/worker.glb',pos:[1.2,0,.72],yaw:180,nodes:SAFE}]
     if(hazard.id==='H-FALL-01')return [{model:'characters/worker.glb',pos:[0,0,0],yaw:0,nodes:SAFE}]
     if (hazard.id === 'H-ELEC-02') return [{model:'characters/worker.glb',pos:[0,0,1.24],yaw:180,nodes:SAFE}]
     if (hazard.id === 'H-CHEM-01') return [{model:'characters/worker.glb',pos:[0,0,0],yaw:0,nodes:SAFE}]
@@ -72,6 +79,14 @@ export function CineHazard({ hazard, nodes, fx, clock, detailed = true }) {
   }, [hazard])
   useFrame(() => {
     if (tilt.current) tilt.current.rotation.x = hazard.id === 'H-COLL-01' ? 0 : tiltAt(fx, clock())
+    if(tilt.current&&hazard.id==='H-CAUGHT-02'){
+      const slide=tilt.current.getObjectByName('slide')
+      if(slide)slide.position.y=-.11*Math.max(0,Math.min(1,(clock()-12.9)/.3))
+    }
+    if(tilt.current&&hazard.id==='H-CAUGHT-01')for(const [name,offset]of [['cargo_1',0],['cargo_2',1.4]]){
+      const cargo=tilt.current.getObjectByName(name)
+      if(cargo)cargo.position.x=-1.2+((Math.min(clock(),13.2)*.35+offset)%2.4)
+    }
     if (vehicle.current) vehicle.current.position.set(...forkliftCollisionAt(clock()).vehicle)
   }, -1)
   const victims = people.map((p, i) => <Victim key={i} spec={p} fx={fx} hazardId={hazard.id} floor={hazard.pos[1]} workFrame={workFrame} body={body} clock={clock} detailed={detailed} />)
@@ -86,6 +101,7 @@ export function CineHazard({ hazard, nodes, fx, clock, detailed = true }) {
       {fx === 'impact' && <group ref={vehicle}><MapObject spec={{model:'props/forklift.glb',pos:[0,0,0],yaw:180}} detailed={detailed} onHover={noop}/></group>}
       {hazard.id === 'H-CHEM-01' && <ChemicalSpill clock={clock}/>}
       {victims}
+      {hazard.id==='H-CAUGHT-01'&&<ConveyorScrap clock={clock}/>}
       {hazard.id === 'H-COLL-01' && <CollapsingStack clock={clock} body={body} frame={workFrame}/>}
       {hazard.id!=='H-FALL-01' && dustAt(fx) != null && <Dust at={dustAt(fx)} clock={clock} pos={fx === 'tilt' ? [0, 0.1, 0.9] : people[0] ? [people[0].pos[0], 0.1, people[0].pos[2] + (fx === 'tilt-fall' ? -2 : fx === 'fall' ? 0.9 : 0)] : [0, 0.1, 0.8]} />}
       {fx === 'spark' && <Sparks clock={clock} origin={hazard.id==='H-ELEC-02'?GRANULATOR_CONTACT:LIVE_TERMINAL} />}

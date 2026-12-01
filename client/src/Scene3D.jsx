@@ -10,6 +10,9 @@ import { refineSurfaces } from './visualMaterials.js'
 import RealWorker, { isCharacter } from './RealWorker.jsx'
 import Co2Workplace from './Co2Workplace.jsx'
 import PipelineWorkplace from './PipelineWorkplace.jsx'
+import GranulatorWorkplace from './GranulatorWorkplace.jsx'
+import CaughtWorkplace from './CaughtWorkplace.jsx'
+import CaseWorkplace from './CaseWorkplace.jsx'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Billboard, Text, useGLTF } from '@react-three/drei'
 import { Box3, Vector3 } from 'three'
@@ -113,6 +116,9 @@ function Badge({ text, color, x = 0, y = 2.2, z = 0 }) {
 }
 
 export function MapObject(props) {
+  if(props.spec.id==='H-CAUGHT-01'&&!props.spec.cinematic)return <CaughtWorkplace {...props}/>
+  if(props.spec.id==='H-ELEC-02')return <GranulatorWorkplace {...props}/>
+  if(props.spec.program)return <CaseWorkplace {...props}/>
   if(props.spec.model==='hazards/pipeline_opening.glb')return <PipelineWorkplace {...props}/>
   if(props.spec.model==='hazards/co2_drum.glb')return <Co2Workplace {...props}/>
   return isCharacter(props.spec.model) ? <WorkerObject {...props} /> : <ModelObject {...props} />
@@ -159,7 +165,7 @@ function ModelObject({ spec, nodes, ring, showLabel, onSelect, onHover, animate,
   }, [model,spec])
   const groupRef = useRef()
   const shakeRef = useRef()
-  useAnimated(groupRef, model, spec, nodes, url)
+  useAnimated(groupRef, model, spec, nodes, url, !spec.cinematic)
   // 틀린 조치: 잠깐 좌우로 흔들림
   useFrame(() => {
     const g = shakeRef.current

@@ -1,4 +1,8 @@
+import {buildCaseMachine} from './caseMachines.js'
 import {co2CutAt,CO2} from './co2Cutting.js'
+import {applyCaughtWork,caughtHands} from './caughtMotion.js'
+import {victimAt} from './cutscene.js'
+import {CASE_KINDS,caseMotionAt,caseWorkTime,updateCaseMachine,applyCaseWorker} from './caseWorkMotion.js'
 import {pipelineFallAt,applyPipelineWork,PIPE_FALL} from './pipelineFall.js'
 import {granulatorAt,applyGranulatorPose,GRANULATOR_CONTACT} from './granulatorMotion.js'
 import {STACK,STACK_BOXES,stackBoxAt,stackVictimAt,applyStackVictimPose,stackBodyCapsules,separateStackBox,clearStackWorker} from './stackCollapse.js'
@@ -8,7 +12,7 @@ import {Euler} from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {Group,Texture,AnimationMixer,Vector3,Box3,Raycaster} from 'three'
+import {Group,Texture,AnimationMixer,Vector3,Box3,Raycaster,Quaternion} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import {createOperationTools,updateOperator,workcellCycle} from './workcellMotion.js'
@@ -34,6 +38,28 @@ for(const name of ['idle','pick_up','put_down','walk','carry_walk']){
   for(const tr of clip.tracks){if(!tr.name.endsWith('Hips.position'))continue;const v=tr.values,n=tr.times.length,x=v[0],z=v[2],dx=v[(n-1)*3]-x,dz=v[(n-1)*3+2]-z,T=tr.times[n-1];for(let k=0;k<n;k++){v[k*3]-=x+dx*tr.times[k]/T;v[k*3+2]-=z+dz*tr.times[k]/T}}
   clips[name]=clip
 }
+
+test('caught workers keep palms on machinery while pelvis stays outside',async()=>{
+ for(const [id,pos] of [['H-CAUGHT-01',[1.2,0,.72]],['H-CAUGHT-02',[.22,0,.98]]])for(const scale of [.96,1.04]){
+  const gltf=await load('characters/real/ch17.glb'),frame=new Group(),anchor=new Group(),root=new Group()
+  frame.rotation.y=.7;frame.add(anchor);anchor.position.set(...pos);anchor.rotation.y=Math.PI;anchor.add(root);root.add(gltf.scene);gltf.scene.scale.setScalar(scale)
+  const bones={};gltf.scene.traverse(o=>{if(o.isBone)bones[o.name.replace(/^mixamorig\d*/,'')]=o})
+  const mixer=new AnimationMixer(gltf.scene);mixer.clipAction(clips.idle).play();mixer.update(0);const pose=captureBonePose(bones)
+  for(let t=0;t<14.5;t+=.15){
+   restoreBonePose(pose);const v=victimAt('run',id,t);root.position.set(v.x,v.y,v.z);root.rotation.set(v.rx,0,v.rz);frame.updateMatrixWorld(true)
+   applyCaughtWork(bones,frame,root,id,t)
+   const targets=caughtHands(id,t)
+   for(const [side,target] of [['Right',targets.right],['Left',targets.left]]){
+    const palm=frame.worldToLocal(bones[`${side}Hand`].localToWorld(PALM_GRIP.clone()))
+    assert.ok(palm.distanceTo(new Vector3(...target))<.045,`${id} ${scale} ${side} t=${t}: gap=${palm.distanceTo(new Vector3(...target))}`)
+    const shoulder=bones[`${side}Arm`].getWorldPosition(new Vector3()),elbow=bones[`${side}ForeArm`].getWorldPosition(new Vector3()),hand=bones[`${side}Hand`].getWorldPosition(new Vector3())
+    const angle=shoulder.sub(elbow).angleTo(hand.sub(elbow))*180/Math.PI
+    assert.ok(angle>20&&angle<179.5,`${id} elbow ${angle}`)
+   }
+   for(const name of ['Hips','Spine','Spine1'])assert.ok(frame.worldToLocal(bones[name].getWorldPosition(new Vector3())).z>(id==='H-CAUGHT-01'?.50:.65),`${id} ${name} enters machine`)
+  }
+ }
+})
 
 test('pipeline work grips the flange tool, walks to the gap and drops vertically',async()=>{
  const gltf=await load('characters/real/ch17.glb'),frame=new Group(),root=new Group()
@@ -314,13 +340,43 @@ test('chemical container clears the body throughout the fall at 100 Hz',async()=
  }
 })
 
+test('curated case workers keep both palms on the moving tools before the accident',async()=>{
+ const gltf=await load('characters/real/ch17.glb'),frame=new Group(),root=new Group();frame.add(root);root.add(gltf.scene)
+ frame.rotation.y=.7;frame.position.set(2,0,-3)
+ const bones={};gltf.scene.traverse(o=>{if(o.isBone)bones[o.name.replace(/^mixamorig\d*/,'')]=o})
+ const mixer=new AnimationMixer(gltf.scene);mixer.clipAction(clips.idle).play();mixer.update(0);const neutral=captureBonePose(bones),failures=[]
+ for(const scale of [.96,1,1.04])for(const kind of CASE_KINDS)for(const t of [0,1,3,5,7,9,10.5,11.19]){
+  gltf.scene.scale.setScalar(scale)
+  restoreBonePose(neutral);const s=caseMotionAt(kind,t);root.position.set(...s.position);root.rotation.set(...s.rotation);frame.updateMatrixWorld(true)
+  applyCaseWorker(bones,frame,root,kind,t)
+  for(const [side,target]of [['Right',s.right],['Left',s.left]]){
+   const error=bones[`${side}Hand`].localToWorld(PALM_GRIP.clone()).distanceTo(frame.localToWorld(new Vector3(...target)))
+   if(!Number.isFinite(error)||error>.045)failures.push(`${kind} scale=${scale} ${t} ${side}: ${error.toFixed(3)}m`)
+  }
+ }
+ assert.deepEqual(failures,[])
+})
+
+test('platform carrying never crosses hands and filling lowers arms after the control press',()=>{
+ for(const kind of ['roof','grating'])for(let t=0;t<11.2;t+=.1){
+  const s=caseMotionAt(kind,t)
+  assert.ok(s.right[2]>s.left[2],`${kind}: hands crossed in the walking direction`)
+  assert.ok(s.tool[0]-.25>s.position[0]+.15,`${kind}: panel intersects torso`)
+ }
+ const placed=caseMotionAt('filling',2),press=caseMotionAt('filling',3),monitor=caseMotionAt('filling',6)
+ assert.ok(Math.abs(placed.container[0])<.00001);assert.ok(press.controlPress>.9)
+ assert.ok(monitor.right[1]<1&&monitor.left[1]<1,'both hands rest below the waist after pressing')
+ assert.equal(caseWorkTime('filling',70),8,'interactive filling does not teleport the container each cycle')
+ for(const t of [6,12,18])assert.ok(Math.abs(caseWorkTime('grating',t-.001)-caseWorkTime('grating',t+.001))<.003,'no loop pose jump')
+})
+
 test('electric contact reaches the live terminal before a single synchronized reaction',async()=>{
  for(const scale of [.96,1.04]) {
   const gltf=await load('characters/real/ch17.glb'),frame=new Group(),anchor=new Group(),root=new Group()
   frame.rotation.y=.6;frame.position.set(2,0,-4);frame.add(anchor);anchor.position.z=.60;anchor.rotation.y=Math.PI;anchor.add(root);root.add(gltf.scene);gltf.scene.scale.setScalar(scale)
   const bones={};gltf.scene.traverse(o=>{if(o.isBone)bones[o.name.replace(/^mixamorig\d*/,'')]=o})
   const mixer=new AnimationMixer(gltf.scene);mixer.clipAction(clips.idle).play();mixer.update(0);const neutral=captureBonePose(bones)
-  for(const t of [9,10,11,11.19,11.2,11.3,11.42,11.8,12.5,14,...Array.from({length:171},(_,i)=>11.2+i*.01)]) {
+  for(const t of [0,4,8,9,10,11,11.19,11.2,11.3,11.42,11.8,12.5,14,...Array.from({length:221},(_,i)=>9+i*.01),...Array.from({length:171},(_,i)=>11.2+i*.01)]) {
    restoreBonePose(neutral);const state=electricContactAt(t);root.position.set(state.x,state.y,state.z);root.rotation.set(state.rx,0,state.rz)
    applyElectricContact(bones,frame,t,root);if(t>=12)groundLadderVictim(bones,root);root.updateWorldMatrix(true,true)
    const distance=bones.RightHandIndex4.getWorldPosition(new Vector3()).distanceTo(frame.localToWorld(new Vector3(...LIVE_TERMINAL)))
@@ -335,7 +391,11 @@ test('electric contact reaches the live terminal before a single synchronized re
    const shoulder=root.worldToLocal(bones.RightArm.getWorldPosition(new Vector3()))
    const elbow=root.worldToLocal(bones.RightForeArm.getWorldPosition(new Vector3()))
    const wrist=root.worldToLocal(bones.RightHand.getWorldPosition(new Vector3()))
-   if(t>=ELECTRIC.contact) {
+   if(t>=9 && t<=ELECTRIC.contact){
+     assert.ok(wrist.z>elbow.z+.04,`hand must lead elbow toward panel at ${t}`)
+     assert.ok(Math.abs(elbow.x-shoulder.x)<.12,`elbow flares sideways while raising arm at ${t}`)
+   }
+   {
      assert.ok(elbow.z>shoulder.z-.06,`t=${t} elbow folds behind torso`)
      assert.ok(wrist.z>shoulder.z-.06,`t=${t} wrist folds behind torso`)
    }
@@ -346,6 +406,15 @@ test('electric contact reaches the live terminal before a single synchronized re
    }
    if(t===10)assert.ok(bones.RightHandMiddle2.rotation.x>.1&&bones.RightHandMiddle2.rotation.x<1.2,'hand closes progressively while reaching')
    if(t>=12.5)assert.ok(distance>.3)
+   if(t>=12.1)for(const side of ['Right','Left']){
+     const upper=root.worldToLocal(bones[`${side}Arm`].getWorldPosition(new Vector3()))
+     const bend=root.worldToLocal(bones[`${side}ForeArm`].getWorldPosition(new Vector3()))
+     const palm=root.worldToLocal(bones[`${side}Hand`].getWorldPosition(new Vector3()))
+     assert.ok(bend.z>upper.z-.02,`${side} elbow behind torso during fall at ${t}`)
+     assert.ok(palm.z>bend.z+.08,`${side} forearm bends backwards during fall at ${t}`)
+     assert.ok(palm.y>bend.y+.05,`${side} wrist must stay above elbow at ${t}: wrist=${palm.toArray()} elbow=${bend.toArray()}`)
+     assert.ok(bones[`${side}Hand`].quaternion.angleTo(new Quaternion())<.01,`${side} wrist twisted during fall`)
+   }
   }
  }
  assert.ok(electricContactAt(11.7).fall===0)
@@ -407,4 +476,84 @@ test('CO2 torch traces the drum aperture while the grip and lead remain attached
   assert.equal(tools.getObjectByName('weld_contact').visible,state.on&&!state.reacting)
   assert.ok(Math.abs(Math.hypot(state.target[0]-1.3,state.target[1]-.79)-CO2.radius)<.00001)
  }
+})
+test('curated reactions preserve elbow flexion, continuous arms and a grounded landing',async()=>{
+ const gltf=await load('characters/real/ch17.glb'),frame=new Group(),root=new Group();frame.add(root);root.add(gltf.scene)
+ const bones={};gltf.scene.traverse(o=>{if(o.isBone)bones[o.name.replace(/^mixamorig\d*/,'')]=o})
+ const mixer=new AnimationMixer(gltf.scene);mixer.clipAction(clips.idle).play();mixer.update(0);const neutral=captureBonePose(bones),failures=[]
+ for(const kind of CASE_KINDS){let prior=null
+  for(let t=10.8;t<=14.41;t+=.04){
+   restoreBonePose(neutral);const state=caseMotionAt(kind,t);root.position.set(...state.position);root.rotation.set(...state.rotation)
+   applyCaseWorker(bones,frame,root,kind,t)
+   if(t>=11.9&&!['lathe','roller'].includes(kind))groundLadderVictim(bones,root,0)
+   root.updateWorldMatrix(true,true)
+   const pose=[]
+   for(const side of ['Left','Right']){
+    const a=bones[side+'Arm'].getWorldPosition(new Vector3()),e=bones[side+'ForeArm'].getWorldPosition(new Vector3()),h=bones[side+'Hand'].getWorldPosition(new Vector3())
+    const angle=a.sub(e).angleTo(h.sub(e))*180/Math.PI
+    if(!Number.isFinite(angle)||angle<20||angle>179.5)failures.push(`${kind} ${t.toFixed(2)} ${side}: elbow ${angle.toFixed(1)}`)
+    for(const n of ['Arm','ForeArm','Hand'])pose.push(bones[side+n].quaternion.clone())
+   }
+   if(prior&&pose.some((q,i)=>q.angleTo(prior[i])>.65))failures.push(`${kind} ${t.toFixed(2)} abrupt arm rotation`)
+   if(t>13.3&&!['lathe','roller'].includes(kind))for(const n of ['Head','Hips','Spine2','LeftHand','RightHand','LeftFoot','RightFoot'])if(bones[n].getWorldPosition(new Vector3()).y<-.01)failures.push(`${kind} ${n} below floor`)
+   prior=pose
+  }
+ }
+ assert.deepEqual([...new Set(failures)].slice(0,30),[])
+})
+
+
+test('dropped roof rails and grating settle flat without penetrating the floor',()=>{
+ for(const kind of ['roof','grating']){
+  const model=buildCaseMachine(kind),tool=model.userData.parts.tool
+  for(let t=11.3;t<14.5;t+=.05){
+   updateCaseMachine(model,kind,t);model.updateMatrixWorld(true)
+   assert.ok(new Box3().setFromObject(tool).min.y>=-.002,`${kind} tool penetrates floor at ${t}`)
+   if(t>=12.6){assert.ok(Math.abs(tool.rotation.x)<.001);assert.ok(Math.abs(tool.rotation.z)<.001);if(kind==='roof')assert.ok(new Box3().setFromObject(model.userData.parts.panel,true).min.y>=-.002)}
+  }
+ }
+})
+
+
+test('washer and welder cables remain connected above the floor through tool release',()=>{
+ for(const kind of ['washer','welder']){
+  const model=buildCaseMachine(kind),parts=model.userData.parts
+  for(const t of [0,5,11.2,11.8,12.3,13.4,14.4]){
+   updateCaseMachine(model,kind,t)
+   const hose=parts.service_hose,positions=hose.geometry.attributes.position
+   for(let i=0;i<positions.count;i++)assert.ok(positions.getY(i)>=.003,`${kind} buried cable at ${t}`)
+   const curve=hose.geometry.parameters.path
+   const end=new Vector3(0,kind==='washer'?-.08:-.055,kind==='washer'?.06:0).applyMatrix4(parts.tool.matrix)
+   assert.ok(curve.getPoint(1).distanceTo(end)<.001,`${kind} disconnected tool at ${t}`)
+  }
+ }
+})
+test('grating and fire victims finish face down with separate limb recovery',()=>{
+ for(const kind of ['grating','solvent','stove']){
+  const pose=caseMotionAt(kind,13.6),forward=new Vector3(0,0,1).applyEuler(new Euler(...pose.rotation))
+  assert.ok(forward.y<-.99,`${kind} must finish prone`)
+  assert.notDeepEqual(caseMotionAt(kind,11.7).rotation,caseMotionAt(kind,12.4).rotation)
+ }
+})
+
+test('roller forearms clear the rotating front surface while the palm reaches the nip',async()=>{
+ const gltf=await load('characters/real/ch17.glb'),frame=new Group(),root=new Group();frame.add(root);root.add(gltf.scene)
+ const bones={};gltf.scene.traverse(o=>{if(o.isBone)bones[o.name.replace(/^mixamorig\d*/,'')]=o})
+ const mixer=new AnimationMixer(gltf.scene);mixer.clipAction(clips.idle).play();mixer.update(0);const neutral=captureBonePose(bones)
+ for(let t=0;t<14.5;t+=.1){
+  restoreBonePose(neutral);const s=caseMotionAt('roller',t);root.position.set(...s.position);root.rotation.set(...s.rotation);applyCaseWorker(bones,frame,root,'roller',t)
+  for(const side of ['Left','Right']){
+   const elbow=bones[side+'ForeArm'].getWorldPosition(new Vector3()),wrist=bones[side+'Hand'].getWorldPosition(new Vector3())
+   for(let i=0;i<=10;i++){const p=elbow.clone().lerp(wrist,i/10);if(Math.abs(p.x)<.725)assert.ok(Math.hypot(p.y-1.12,p.z-.12)>.225,`${side} forearm enters roller at ${t.toFixed(1)}`)}
+  }
+ }
+})
+
+test('hoist impact recoils before collapse and settles away from the dropped platform',()=>{
+ const before=caseMotionAt('hoist',11.2),recoil=caseMotionAt('hoist',11.5),collapse=caseMotionAt('hoist',12.2),landed=caseMotionAt('hoist',13.4)
+ assert.ok(new Vector3(...before.position).distanceTo(new Vector3(.75,0,1))<1e-9)
+ assert.ok(recoil.position[2]>before.position[2]&&Math.abs(recoil.pitch)<.03,'recovery step precedes body fall')
+ assert.ok(collapse.pitch<-.5&&collapse.pitch>landed.pitch,'hip collapse precedes settling')
+ assert.ok(landed.position[2]-landed.load[2]>.9,'landing stays outside the load')
+ assert.deepEqual(landed.position,caseMotionAt('hoist',14.4).position,'body must stop sliding after landing')
 })

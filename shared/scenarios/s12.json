@@ -1,9 +1,9 @@
 {
  "id": "s12",
  "order": 12,
- "title": "설비 정비 구역",
- "area": "이동식 전동공구 작업",
- "briefing": "그라인더 같은 이동식 전동공구로 정비하는 구역입니다. 위험한 곳 1곳을 찾아 고치세요.",
+ "title": "PP보드 분쇄 작업",
+ "area": "PP보드 재생 분쇄 공정",
+ "briefing": "PP보드를 분쇄기에 투입하는 공정입니다. 누전 사고를 예방하세요.",
  "camera": {
   "pos": [
    2,
@@ -19,7 +19,7 @@
  "hazard": {
   "id": "H-ELEC-02",
   "model": "hazards/portable_tool.glb",
-  "name": "연마 작업 자리",
+  "name": "PP보드 분쇄기",
   "pos": [
    -6.5,
    0,
@@ -29,9 +29,15 @@
   "state": {
    "cable_damaged": true,
    "cable_ok": false,
-   "elcb": false
+   "elcb": false,
+   "power_on": true
   },
   "fix": [
+   {
+    "node": "power_on",
+    "to": false,
+    "action": "power_off"
+   },
    {
     "node": "cable_ok",
     "to": true,
@@ -65,7 +71,14 @@
   ],
   "neutral": [
    "instruct_worker"
-  ]
+  ],
+  "ordered": true,
+  "actionLabels": {
+   "power_off": "PP보드 분쇄기 전원 차단",
+   "replace": "손상 전원 케이블 교체",
+   "install": "분쇄기 전원회로 누전차단기 설치",
+   "instruct_worker": "PP보드 투입 중지·전원 차단 지시"
+  }
  },
  "props": [
   {
@@ -264,7 +277,7 @@
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    2.4,
+    2.5,
     0.0,
     -15.5
    ],
@@ -278,19 +291,30 @@
    "anim": "walk",
    "path": [
     [
-     2.4,
+     2.5,
      -15.5
     ],
     [
-     2.4,
-     11.8
+     2.5,
+     11.75
+    ]
+   ],
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     2.5,
+     -15.5
+    ],
+    [
+     2.5,
+     11.75
     ]
    ]
   },
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    -0.6,
+    -0.5,
     0.0,
     8.5
    ],
@@ -304,11 +328,11 @@
    "anim": "haul",
    "route": [
     [
-     -0.6,
+     -0.5,
      8.5
     ],
     [
-     -0.6,
+     -0.5,
      -10.5
     ]
    ],
@@ -316,7 +340,18 @@
     -1.6,
     8.5
    ],
-   "stationSide": -1
+   "stationSide": -1,
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     -0.5,
+     8.5
+    ],
+    [
+     -0.5,
+     -10.5
+    ]
+   ]
   },
   {
    "model": "hazards/portable_tool.glb",
@@ -1007,8 +1042,19 @@
    }
   ],
   "case": {
+   "id": "20140922203956HH2V2M",
+   "scenario": "s12",
    "title": "누전된 분쇄기에 접촉하여 감전",
-   "summary": "‘14. 8월 경북 칠곡군 소재 PP보드 생산 사업장 성형반에서 피재자가 분쇄기를 이용해 분쇄작업을 하는 도중 누전된 분쇄기에 접촉하여 감전으로 사망한 재해임"
+   "summary": "‘14. 8월 경북 칠곡군 소재 PP보드 생산 사업장 성형반에서 피재자가 분쇄기를 이용해 분쇄작업을 하는 도중 누전된 분쇄기에 접촉하여 감전으로 사망한 재해임",
+   "deaths": 1,
+   "tags": [],
+   "hour": null,
+   "sourceUrl": "https://www.data.go.kr/data/15163146/fileData.do",
+   "apiEndpoint": "https://apis.data.go.kr/B552468/disaster_api02/getdisaster_api02",
+   "retrievedAt": "2026-12-01",
+   "boardno": "20140922203956HH2V2M",
+   "source": "안전보건공단 국내재해사례 API",
+   "relevance": "사례의 작업·사고 경위를 바탕으로 재구성했습니다. 치수·배치·작업 시간은 교육용이며 실제 현장 복제가 아닙니다."
   }
  },
  "layout": {
@@ -1170,5 +1216,19 @@
   ],
   "speed": 0.8,
   "stopSeconds": 12
- }
+ },
+ "curatedCase": true,
+ "night": false,
+ "workSequence": [
+  {
+   "to": 9,
+   "action": "PP보드를 투입하며 분쇄 작업 중",
+   "from": 0
+  },
+  {
+   "to": 14.5,
+   "action": "작업 중 누전된 분쇄기의 금속 외함에 손이 닿았다.",
+   "from": 9
+  }
+ ]
 }

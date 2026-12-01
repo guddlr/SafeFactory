@@ -101,6 +101,7 @@ function placeNear(sc, props, items, rand) {
  * @param c    사고사례 { id, tags?, hour? }
  */
 export function applyCaseVariant(sc, c) {
+  if(sc.curatedCase)return {...sc,variant:{caseId:typeof c==='string'?c:c.id,notes:[],reflected:[]}}
   const caseId = typeof c === 'string' ? c : c.id
   const tags = (typeof c === 'string' ? [] : c.tags) ?? []
   const rand = seededRandom(hashSeed(`${sc.id}:${caseId}`))

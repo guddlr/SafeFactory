@@ -1,4 +1,5 @@
 import './experience.css'
+import AdminScenarios from './AdminScenarios.jsx'
 import ConveyorLine from './ConveyorLine.jsx'
 import Housekeeping from './Housekeeping.jsx'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -24,6 +25,8 @@ function Ready({ onReady }) {
 const exitFullscreen = () => { try { if (document.fullscreenElement) document.exitFullscreen() } catch { /* 무시 */ } }
 const enterFullscreen = () => { try { document.documentElement.requestFullscreen?.().catch(() => {}) } catch { /* 창 안에서 재생 */ } }
 // 개발용: ?cut=s07&cine=12 → 그 맵의 사례로 사고 장면을 12초에 멈춰 봄
+const DEV_REVIEW = import.meta.env.DEV && new URLSearchParams(location.search).has('review')
+const ADMIN_START = new URLSearchParams(location.search).get('admin')==='1'
 const DEV_CUT = import.meta.env.DEV ? new URLSearchParams(location.search).get('cut') : null
 const DEV_CINE = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('cine')) || null : null
 
@@ -43,7 +46,7 @@ const SC_INDEX = Object.fromEntries(SCENARIOS.map((s, i) => [s.id, i]))
 
 // 선택 화면에서 맵 모델을 순차적으로 캐시에 준비한다. 캐릭터와 공장은 별도로 선로딩된다.
 const MAP_URLS = [...new Set(SCENARIOS.flatMap((sc) => {
-  const collect = (spec) => [spec.model, ...(spec.attach ?? []).flatMap(collect)]
+  const collect = (spec) => [spec.program ? null : spec.model, ...(spec.attach ?? []).flatMap(collect)]
   return [sc.hazard, ...sc.props].flatMap(collect)
 }).filter((model) => model && !model.startsWith('characters/')).map((model) => `/models/${model}`))]
 
@@ -168,11 +171,15 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine }) {
   const hazardPeople = useMemo(() => attachAfter(sc.hazard.attach, hazardMode), [sc, hazardMode])
   const objects = useMemo(() => [
     { key: 'hazard', spec: sc.hazard },
-    ...sc.props.map((p, i) => ({ key: `p${i}`, spec: p })),
+    ...(DEV_REVIEW || sc.hazard.program==='roof' ? [] : sc.props).map((p, i) => ({ key: `p${i}`, spec: p })),
   ], [sc])
   return (
     <>
-      <Factory detailed={detailed} />
+      {sc.hazard.program==='roof'?<group>
+        <mesh rotation-x={-Math.PI/2} position={[0,-.02,0]} receiveShadow><planeGeometry args={[80,80]}/><meshStandardMaterial color="#9a9a8d" roughness={.95}/></mesh>
+        <mesh rotation-x={-Math.PI/2} position={[12,0,0]}><planeGeometry args={[5,70]}/><meshStandardMaterial color="#616866" roughness={.9}/></mesh>
+        {[-23,23].map(x=><group key={x} position={[x,0,-15]}><mesh position={[0,2.2,0]}><boxGeometry args={[10,4.4,18]}/><meshStandardMaterial color="#bac1bb" roughness={.85}/></mesh><mesh position={[0,4.45,0]}><boxGeometry args={[10.5,.15,18.5]}/><meshStandardMaterial color="#707f83" metalness={.35} roughness={.7}/></mesh></group>)}
+      </group>:<Factory detailed={detailed} />}
       <Zones zones={sc.zones} />
       {sc.hazard.conveyorLine && <ConveyorLine key={`conveyor-${sc.id}`} scenario={sc}/>}
       {sc.housekeeping && <Housekeeping key={`housekeeping-${sc.id}`} config={sc.housekeeping} detailed={detailed}/>}
@@ -217,7 +224,8 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine }) {
 
 export default function App() {
   // select(사고 유형) → case(사례 소개) → play → solved  |  시험 모드: intro → play → solved → … → done
-  const [phase, setPhase] = useState(DEV_SKIP_INTRO ? 'play' : 'select')
+  const [phase, setPhase] = useState(ADMIN_START ? 'admin' : DEV_SKIP_INTRO ? 'play' : 'select')
+  const [adminMode,setAdminMode]=useState(ADMIN_START)
   const [mode, setMode] = useState(DEV_SKIP_INTRO ? 'exam' : 'case') // case: 사고 유형 체험 | exam: 10개 상황 이수 시험
   const [accType, setAccType] = useState(null)
   const [accCase, setAccCase] = useState(null)
@@ -234,7 +242,7 @@ export default function App() {
   const [motionEnabled, setMotionEnabled] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [detailed, setDetailed] = useState(() => new URLSearchParams(location.search).get('graphics') !== 'basic')
   useEffect(() => {
-    if (phase !== 'select') return
+    if (phase !== 'select'&&phase!=='admin') return
     let i = 0
     const id = setInterval(() => {
       if (i >= MAP_URLS.length) { clearInterval(id); return }
@@ -374,6 +382,17 @@ export default function App() {
     clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
     setPhase('select')
   }
+  const openAdmin=()=>{
+    exitFullscreen();clearTimeout(actionTimer.current);busy.current=false;submitted.current=false
+    setAdminMode(true);setPhase('admin')
+  }
+  const openAdminCase=(type,c,destination)=>{
+    clearTimeout(actionTimer.current);busy.current=false;submitted.current=false
+    const i=SC_INDEX[c.scenario]
+    setMode('case');setAccType(type);setAccCase(c);setIdx(i);setResults([]);setRound(newRound(SCENARIOS[i]))
+    if(destination==='video')startCutscene(i!==idx||accCase?.id!==c.id)
+    else setPhase('play')
+  }
 
   const script = CUTSCENES[sc.hazard.id] // 이 맵의 사고 장면 대본
   const isCase = mode === 'case' && accCase
@@ -386,10 +405,10 @@ export default function App() {
 
   return (
     <>
-      <Canvas shadows dpr={[1, 1.5]} gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1 }} camera={{ position: sc.camera.pos, fov: 60 }} onPointerMissed={() => setSelected(null)}>
-        <color attach="background" args={[sc.night ? '#20272b' : '#dfe4e0']} />
+      <Canvas frameloop={phase==='admin'?'demand':'always'} shadows dpr={[1, 1.5]} gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1 }} camera={{ position: sc.camera.pos, fov: 60 }} onPointerMissed={() => setSelected(null)}>
+        <color attach="background" args={[sc.hazard.program==='roof' ? '#b9d6e4' : sc.night ? '#20272b' : '#dfe4e0']} />
         <NightMode on={!!sc.night} />
-        {detailed ? <WorkshopLighting /> : <>
+        {sc.hazard.program==='roof'?<><hemisphereLight args={['#e5f2ff','#a4a28d',2.1]}/><directionalLight position={[-7,14,9]} intensity={2.4} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={18} shadow-camera-bottom={-18}/></>:detailed ? <WorkshopLighting /> : <>
           <hemisphereLight args={['#eef1ec', '#3d7a5a', 0.7]} />
           <directionalLight position={[8, 14, 10]} intensity={0.5} castShadow shadow-mapSize={[2048, 2048]}
             shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={22} shadow-camera-bottom={-22} />
@@ -402,6 +421,8 @@ export default function App() {
         <DevExpose />
         {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} />}
       </Canvas>
+      {phase==='admin'&&<AdminScenarios types={ACCIDENT_TYPES} scenarios={SCENARIOS} onOpen={openAdminCase} onClose={()=>{setAdminMode(false);toSelect()}}/>}
+      {adminMode&&phase!=='admin'&&<nav className="admin-toolbar" aria-label="관리자 이동"><b>{sc.id.toUpperCase()} · {sc.title}</b><button onClick={openAdmin}>24개 목록</button><button onClick={()=>startCutscene(false)}>영상 다시 보기</button>{phase!=='play'&&<button onClick={()=>{exitFullscreen();setRound(newRound(sc));setPhase('play')}}>현장 체험</button>}</nav>}
 
       {phase === 'cutscene' && script && (
         <CutsceneOverlay script={script} fx={script.fx} vt={vt} ready={mapReadyAt != null}
@@ -411,6 +432,7 @@ export default function App() {
       {phase === 'select' && (
         <div className="experience-overlay">
           <main className="experience-card select-card">
+            <button className="admin-entry" onClick={openAdmin}>관리자 · 24개 직접 선택 ↗</button>
             <div className="brand"><span className="brand-mark">S</span><span>SAFEBUILD <small>안전교육</small></span><span className="brand-step">사고 유형 선택 <b>01 / 03</b></span></div>
             <div className="select-intro"><div><span className="eyebrow">LEARN FROM REAL CASES</span><h1>안전은, 알아보는 것에서<br />시작됩니다.</h1></div><p>경험할 사고 유형을 선택해 주세요.<br />실제 사례를 바탕으로 위험을 발견하고 예방합니다.</p></div>
             <div className="section-heading"><span>사고 유형</span><small>유형을 선택하면 사례가 시작됩니다</small></div>

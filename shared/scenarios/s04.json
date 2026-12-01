@@ -1,39 +1,51 @@
 {
  "id": "s04",
  "order": 4,
- "title": "2층 작업대",
- "area": "가공 라인 옆 작업대",
- "briefing": "가공기 옆 높은 작업대에서 작업 중입니다. 위험한 곳 1곳을 찾아 고치세요.",
+ "title": "분쇄선별기 발판 해체",
+ "area": "분쇄선별기 발판 해체",
+ "briefing": "분쇄선별기 작업발판의 그레이팅을 들어 분리한다. 사고를 막기 위한 조치를 순서대로 수행하세요.",
  "camera": {
   "pos": [
-   2,
-   2.8,
-   3
+   4.5,
+   3.4,
+   1.2
   ],
   "target": [
-   -6.5,
-   1.0,
-   -7
+   0,
+   1.3,
+   -4
   ]
  },
  "hazard": {
   "id": "H-FALL-02",
-  "model": "hazards/platform_edge.glb",
-  "name": "작업발판",
+  "model": "hazards/case_grating.glb",
+  "name": "분쇄선별기 발판 해체 설비",
   "pos": [
-   -6.5,
    0,
-   -7
+   0,
+   -4
   ],
   "yaw": 0,
   "state": {
-   "railing": false
+   "stopped": false,
+   "walkway": false,
+   "lifeline": false
   },
   "fix": [
    {
-    "node": "railing",
+    "node": "stopped",
+    "to": true,
+    "action": "instruct_worker"
+   },
+   {
+    "node": "walkway",
     "to": true,
     "action": "install"
+   },
+   {
+    "node": "lifeline",
+    "to": true,
+    "action": "lock"
    }
   ],
   "sif": true,
@@ -41,21 +53,33 @@
    {
     "model": "characters/worker.glb",
     "pos": [
-     0.5,
-     2.0,
-     0.5
+     0,
+     0,
+     1
     ],
-    "yaw": 0,
+    "yaw": 180,
     "nodes": {
-     "hair": false,
      "helmet": true,
-     "harness": false
+     "hair": false
     }
    }
   ],
-  "neutral": [
+  "neutral": [],
+  "program": "grating",
+  "ordered": true,
+  "actions": [
+   "instruct_worker",
+   "install",
+   "lock",
+   "tag",
    "instruct_worker"
-  ]
+  ],
+  "actionLabels": {
+   "instruct_worker": "작업발판 해체 중지 지시",
+   "install": "해체구간 임시 작업발판 설치",
+   "lock": "독립 지지점에 추락 방지 안전대 연결",
+   "tag": "분쇄선별기 발판 해체 작업구역 위험 표지 부착"
+  }
  },
  "props": [
   {
@@ -252,23 +276,11 @@
    "name": "대차"
   },
   {
-   "model": "props/crane_runway.glb",
-   "pos": [
-    0,
-    0.0,
-    0
-   ],
-   "yaw": 0,
-   "nodes": {},
-   "name": "크레인 레일",
-   "overhead": true
-  },
-  {
    "model": "props/crane_bridge.glb",
    "pos": [
-    0,
     0.0,
-    -12
+    0.0,
+    -14.0
    ],
    "yaw": 0,
    "nodes": {},
@@ -276,21 +288,56 @@
    "overhead": true,
    "path": [
     [
-     0,
-     -14
+     0.0,
+     -14.0
     ],
     [
-     0,
-     14
+     -2.75,
+     -6.75
+    ],
+    [
+     -2.5,
+     5.75
+    ],
+    [
+     -2.0,
+     6.5
+    ],
+    [
+     0.0,
+     14.0
+    ],
+    [
+     -2.0,
+     6.5
+    ],
+    [
+     -2.5,
+     5.75
+    ],
+    [
+     -2.75,
+     -6.75
     ]
    ],
    "speed": 0.35,
-   "fixedYaw": true
+   "fixedYaw": true,
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     0.0,
+     -14.0
+    ],
+    [
+     0.0,
+     14.0
+    ]
+   ]
   },
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    2.4,
+    2.5,
     0.0,
     -15.5
    ],
@@ -304,19 +351,38 @@
    "anim": "walk",
    "path": [
     [
-     2.4,
+     2.5,
      -15.5
     ],
     [
-     2.4,
-     11.8
+     3.0,
+     -2.5
+    ],
+    [
+     2.5,
+     11.75
+    ],
+    [
+     3.0,
+     -2.5
+    ]
+   ],
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     2.5,
+     -15.5
+    ],
+    [
+     2.5,
+     11.75
     ]
    ]
   },
   {
    "model": "characters/worker_walk.glb",
    "pos": [
-    -0.6,
+    -0.5,
     0.0,
     8.5
    ],
@@ -330,11 +396,19 @@
    "anim": "haul",
    "route": [
     [
-     -0.6,
+     -0.5,
      8.5
     ],
     [
-     -0.6,
+     -2.75,
+     -2.0
+    ],
+    [
+     -2.75,
+     -7.0
+    ],
+    [
+     -0.5,
      -10.5
     ]
    ],
@@ -342,7 +416,18 @@
     -1.6,
     8.5
    ],
-   "stationSide": -1
+   "stationSide": -1,
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     -0.5,
+     8.5
+    ],
+    [
+     -0.5,
+     -10.5
+    ]
+   ]
   },
   {
    "model": "hazards/platform_edge.glb",
@@ -921,147 +1006,38 @@
  ],
  "zones": [
   {
-   "x": 2.4,
-   "z": -2.1,
-   "w": 2.0,
-   "d": 34.0,
-   "color": "#f0f0dc",
-   "label": "WALKWAY",
-   "kind": "aisle"
-  },
-  {
-   "x": -3.55,
-   "z": -17.7,
-   "w": 13.9,
-   "d": 1.6,
-   "color": "#f0f0dc",
-   "label": "ACCESS",
-   "kind": "aisle"
-  },
-  {
-   "x": 0.0,
-   "z": 14.0,
-   "w": 21.0,
-   "d": 1.8,
-   "color": "#f0f0dc",
-   "label": "ACCESS",
-   "kind": "aisle"
-  },
-  {
-   "x": -10.8,
-   "z": 17.0,
-   "w": 1.8,
-   "d": 1.4,
-   "color": "#e66b52",
-   "label": "FIRE ACCESS"
-  },
-  {
-   "x": 10.8,
-   "z": 17.0,
-   "w": 1.8,
-   "d": 1.4,
-   "color": "#e66b52",
-   "label": "FIRE ACCESS"
-  },
-  {
-   "x": 8.2,
-   "z": 17.4,
-   "w": 2.6,
-   "d": 2.6,
-   "color": "#e3bd36",
-   "label": "PRODUCTION OFFICE"
-  },
-  {
-   "x": -4.2,
-   "z": 16.65,
-   "w": 2.6,
-   "d": 2.1,
-   "color": "#e3bd36",
-   "label": "TRUCK PARKING"
-  },
-  {
-   "x": -0.7,
-   "z": -1.0,
-   "w": 2.4,
-   "d": 22,
-   "color": "#d1c183",
-   "label": "MATERIAL TRANSFER",
-   "kind": "aisle"
-  },
-  {
-   "x": 6.62,
-   "z": -11.0,
-   "w": 2.95,
-   "d": 6.4,
-   "color": "#e3bd36",
-   "label": "MACHINING 01"
-  },
-  {
-   "x": 6.62,
-   "z": -4.0,
-   "w": 2.95,
-   "d": 6.4,
-   "color": "#e3bd36",
-   "label": "MACHINING 02"
-  },
-  {
-   "x": 6.62,
-   "z": 3.0,
-   "w": 2.95,
-   "d": 6.4,
-   "color": "#e3bd36",
-   "label": "MACHINING 03"
-  },
-  {
-   "x": 6.62,
-   "z": 10.0,
-   "w": 2.95,
-   "d": 6.4,
-   "color": "#e3bd36",
-   "label": "MACHINING 04"
-  },
-  {
-   "x": -6.5,
-   "z": 1.38,
-   "w": 4.8,
-   "d": 2.95,
-   "color": "#e3bd36",
-   "label": "ASSEMBLY 01"
-  },
-  {
-   "x": -5.3,
-   "z": -7.0,
-   "w": 5.4,
-   "d": 2.8,
-   "color": "#e3bd36",
-   "label": "MAINTENANCE PLATFORM"
+   "x": 0,
+   "z": -3.7,
+   "w": 6.6,
+   "d": 6.0,
+   "color": "#c9a641",
+   "kind": "work",
+   "label": "분쇄선별기 발판 해체"
   }
  ],
  "explain": {
-  "unsafe": "작업발판 끝 안전난간 미설치",
-  "fix": "안전난간 설치",
+  "unsafe": "발판 단부로 이동하다 지지면을 잃고 추락한다.",
+  "fix": "작업발판 해체 중지 지시 → 해체구간 임시 작업발판 설치 → 독립 지지점에 추락 방지 안전대 연결",
   "type": "추락",
   "sif": true,
-  "law": [
-   {
-    "law": "산업안전보건기준에 관한 규칙",
-    "article": "제43조",
-    "title": "개구부 등의 방호 조치",
-    "excerpt": "제43조(개구부 등의 방호 조치) ① 사업주는 작업발판 및 통로의 끝이나 개구부로서 근로자가 추락할 위험이 있는 장소에는 안전난간, 울타리, 수직형 추락방망 또는 덮개 등(이하 이 조에서 \"난간등\"이라 한다)의 방호 조치를 충분한 강도를 가진 구조로 튼튼하게 설치하여야 하며, 덮개를 설치하는 경우에는 뒤…"
-   },
-   {
-    "law": "산업안전보건기준에 관한 규칙",
-    "article": "제13조",
-    "title": "안전난간의 구조 및 설치요건",
-    "excerpt": "제13조(안전난간의 구조 및 설치요건) 사업주는 근로자의 추락 등의 위험을 방지하기 위하여 안전난간을 설치하는 경우 다음 각 호의 기준에 맞는 구조로 설치해야 한다. <개정 2015.12.31, 2023.11.14> 1. 상부 난간대, 중간 난간대, 발끝막이판 및 난간기둥으로 구성할 것. 다만, 중간 난…"
-   }
-  ],
+  "law": [],
   "case": {
+   "id": "20260903134444M62KYD",
+   "scenario": "s04",
    "title": "작업발판 위에서 점검 중 추락",
    "summary": "2026. 01. 00.(월) 00:00경, 전남 화순군 소재 OOOOOOO(주) 소속 재해자가 전처리 공정의 분쇄선별기*(1호기) 작업발판 위에서 설비를 점검(추정)하던 중, 약 2.1m 높이의 작업발판 단부에서 바닥으로 추락* 분쇄선별기: 원료를 일정한 크기로 잘게 부수고, 비닐 등 이물질을 걸러내는 장치",
+   "deaths": 1,
+   "tags": [
+    "maintenance",
+    "cleaning"
+   ],
+   "hour": null,
+   "sourceUrl": "https://www.data.go.kr/data/15163146/fileData.do",
+   "apiEndpoint": "https://apis.data.go.kr/B552468/disaster_api02/getdisaster_api02",
+   "retrievedAt": "2026-12-01",
    "boardno": "20260903134444M62KYD",
-   "source": "data/raw/accident_cases/제조업.json",
-   "relevance": "같은 재해 유형을 설명하는 참고 사례입니다. 이 장면은 교육용으로 재구성했으며 실제 사업장의 배치·물품을 재현한 것은 아닙니다."
+   "source": "안전보건공단 국내재해사례 API",
+   "relevance": "사례의 작업·사고 경위를 바탕으로 재구성했습니다. 치수·배치·작업 시간은 교육용이며 실제 현장 복제가 아닙니다."
   }
  },
  "layout": {
@@ -1116,211 +1092,23 @@
   "flow": "입고 → 공정별 자재 → 작업 셀 → 검사·포장 → 출하",
   "validation": "authored cells, separate circulation and column clearance"
  },
- "housekeeping": {
-  "patches": [
-   {
-    "pos": [
-     5.2,
-     0.012,
-     -11.0
-    ],
-    "stand": [
-     4.5,
-     -11.0
-    ],
-    "yaw": 90,
-    "kind": "swarf"
-   },
-   {
-    "pos": [
-     5.2,
-     0.012,
-     -4.0
-    ],
-    "stand": [
-     4.5,
-     -4.0
-    ],
-    "yaw": 90,
-    "kind": "swarf"
-   },
-   {
-    "pos": [
-     5.2,
-     0.012,
-     3.0
-    ],
-    "stand": [
-     4.5,
-     3.0
-    ],
-    "yaw": 90,
-    "kind": "swarf"
-   },
-   {
-    "pos": [
-     5.2,
-     0.012,
-     10.0
-    ],
-    "stand": [
-     4.5,
-     10.0
-    ],
-    "yaw": 90,
-    "kind": "swarf"
-   },
-   {
-    "pos": [
-     -6.5,
-     0.012,
-     2.8
-    ],
-    "stand": [
-     -6.5,
-     3.5
-    ],
-    "yaw": 180,
-    "kind": "filings"
-   }
-  ],
-  "legs": [
-   [
-    [
-     -6.5,
-     3.5
-    ],
-    [
-     -6.25,
-     3.25
-    ],
-    [
-     -6.0,
-     3.25
-    ],
-    [
-     -5.25,
-     2.5
-    ],
-    [
-     -3.75,
-     2.5
-    ],
-    [
-     -3.25,
-     2.0
-    ],
-    [
-     -3.25,
-     -2.25
-    ],
-    [
-     3.75,
-     -9.25
-    ],
-    [
-     3.75,
-     -9.5
-    ],
-    [
-     4.0,
-     -9.75
-    ],
-    [
-     4.0,
-     -10.0
-    ],
-    [
-     4.25,
-     -10.25
-    ],
-    [
-     4.25,
-     -10.75
-    ],
-    [
-     4.5,
-     -11.0
-    ]
-   ],
-   [
-    [
-     4.5,
-     -11.0
-    ],
-    [
-     4.5,
-     -4.0
-    ]
-   ],
-   [
-    [
-     4.5,
-     -4.0
-    ],
-    [
-     4.5,
-     3.0
-    ]
-   ],
-   [
-    [
-     4.5,
-     3.0
-    ],
-    [
-     4.5,
-     10.0
-    ]
-   ],
-   [
-    [
-     4.5,
-     10.0
-    ],
-    [
-     2.0,
-     7.5
-    ],
-    [
-     -1.5,
-     7.5
-    ],
-    [
-     -4.75,
-     4.25
-    ],
-    [
-     -5.0,
-     4.25
-    ],
-    [
-     -5.25,
-     4.0
-    ],
-    [
-     -5.5,
-     4.0
-    ],
-    [
-     -5.75,
-     3.75
-    ],
-    [
-     -6.0,
-     3.75
-    ],
-    [
-     -6.25,
-     3.5
-    ],
-    [
-     -6.5,
-     3.5
-    ]
-   ]
-  ],
-  "speed": 0.8,
-  "stopSeconds": 12
- }
+ "workSequence": [
+  {
+   "from": 0,
+   "to": 9,
+   "action": "분쇄선별기 작업발판의 그레이팅을 들어 분리한다."
+  },
+  {
+   "from": 9,
+   "to": 11.2,
+   "action": "위험 지점 접근·작업 지속"
+  },
+  {
+   "from": 11.2,
+   "to": 14.5,
+   "action": "발판 단부로 이동하다 지지면을 잃고 추락한다."
+  }
+ ],
+ "curatedCase": true,
+ "night": false
 }

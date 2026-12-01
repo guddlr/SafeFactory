@@ -10,7 +10,7 @@ const ids = (spec) => actionsFor(spec).map((a) => a.id)
 test('action buttons name the object and instruction, including successive installations',()=>{
   const fence=scenarios.find(s=>s.hazard.id==='H-HIT-01').hazard
   assert.equal(actionsFor(fence).find(a=>a.id==='install').label,'보행자 안전펜스 설치')
-  const tank=scenarios.find(s=>s.hazard.id==='H-CHEM-02').hazard
+  const tank={model:'hazards/confined_tank.glb'}
   assert.equal(actionsFor(tank,{gas_monitor:false,blower:false}).find(a=>a.id==='install').label,'산소·유해가스 측정기 설치')
   assert.equal(actionsFor(tank,{gas_monitor:true,blower:false}).find(a=>a.id==='install').label,'환기 송풍기 설치')
   for(const sc of scenarios)for(const spec of [sc.hazard,...sc.props])for(const action of actionsFor(spec)){
@@ -39,7 +39,7 @@ test('s11 CO2 drum requires stopping hot work, removing residue and verifying ga
 test('맵의 모든 물체 종류에 조치 목록이 정해져 있다', () => {
   for (const sc of scenarios) for (const p of [sc.hazard, ...sc.props]) {
     const stem = p.model.split('/').pop().replace('.glb', '')
-    assert.ok(p.model.startsWith('characters/') || stem in OBJECT_ACTIONS, `${sc.id}: ${p.model}`)
+    assert.ok(p.model.startsWith('characters/') || stem in OBJECT_ACTIONS || p.actions?.length, `${sc.id}: ${p.model}`)
   }
 })
 

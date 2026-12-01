@@ -1,0 +1,1013 @@
+{
+ "id": "s23",
+ "order": 23,
+ "title": "활성탄탑 청소 준비",
+ "area": "활성탄탑 청소 준비",
+ "briefing": "청소 전 활성탄탑 하부 플랜지의 체결 볼트를 푼다. 사고를 막기 위한 조치를 순서대로 수행하세요.",
+ "camera": {
+  "pos": [
+   4.5,
+   3.4,
+   1.2
+  ],
+  "target": [
+   0,
+   1.3,
+   -4
+  ]
+ },
+ "hazard": {
+  "id": "H-CASE-23",
+  "model": "hazards/case_condensate.glb",
+  "name": "활성탄탑 청소 준비 설비",
+  "pos": [
+   0,
+   0,
+   -4
+  ],
+  "yaw": 0,
+  "state": {
+   "isolated": false,
+   "drained": false,
+   "verified": false
+  },
+  "fix": [
+   {
+    "node": "isolated",
+    "to": true,
+    "action": "lock"
+   },
+   {
+    "node": "drained",
+    "to": true,
+    "action": "clean_purge"
+   },
+   {
+    "node": "verified",
+    "to": true,
+    "action": "gas_check"
+   }
+  ],
+  "sif": true,
+  "attach": [
+   {
+    "model": "characters/worker.glb",
+    "pos": [
+     0,
+     0,
+     1
+    ],
+    "yaw": 180,
+    "nodes": {
+     "helmet": true,
+     "hair": false
+    }
+   }
+  ],
+  "neutral": [
+   "instruct_worker"
+  ],
+  "ordered": true,
+  "actionLabels": {
+   "lock": "활성탄탑 유입 밸브 차단·잠금",
+   "clean_purge": "응축수 안전 배출·냉각·잔압 제거",
+   "gas_check": "온도·압력 제로 확인 후 분해 허가",
+   "instruct_worker": "활성탄탑 청소 준비 중지·안전구역 이탈 지시",
+   "tag": "활성탄탑 청소 준비 작업구역 위험 표지 부착"
+  },
+  "program": "condensate",
+  "actions": [
+   "lock",
+   "clean_purge",
+   "gas_check",
+   "tag",
+   "instruct_worker"
+  ]
+ },
+ "props": [
+  {
+   "model": "props/exit_sign.glb",
+   "pos": [
+    3,
+    4.85,
+    -19.78
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "비상구 유도등"
+  },
+  {
+   "model": "props/exit_sign.glb",
+   "pos": [
+    -11.76,
+    2.95,
+    11
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "비상구 유도등"
+  },
+  {
+   "model": "props/exit_sign_l.glb",
+   "pos": [
+    11.76,
+    2.95,
+    11
+   ],
+   "yaw": -90,
+   "nodes": {},
+   "name": "비상구 유도등"
+  },
+  {
+   "model": "props/bollard.glb",
+   "pos": [
+    0.3,
+    0.0,
+    -19.2
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "볼라드"
+  },
+  {
+   "model": "props/bollard.glb",
+   "pos": [
+    5.7,
+    0.0,
+    -19.2
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "볼라드"
+  },
+  {
+   "model": "props/hydrant.glb",
+   "pos": [
+    -11.75,
+    0.0,
+    17
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "옥내소화전"
+  },
+  {
+   "model": "props/hydrant.glb",
+   "pos": [
+    11.75,
+    0.0,
+    17
+   ],
+   "yaw": -90,
+   "nodes": {},
+   "name": "옥내소화전"
+  },
+  {
+   "model": "props/safety_board.glb",
+   "pos": [
+    -8.2,
+    0.0,
+    19.3
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "안전보건 게시판"
+  },
+  {
+   "model": "props/trash_bins.glb",
+   "pos": [
+    -10.3,
+    0.0,
+    18.8
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "분리수거함"
+  },
+  {
+   "model": "props/sign_stand.glb",
+   "pos": [
+    -0.5,
+    0.0,
+    15.9
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "입간판"
+  },
+  {
+   "model": "props/wall_sign.glb",
+   "pos": [
+    -11.75,
+    0.0,
+    -16.9
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "표지판"
+  },
+  {
+   "model": "props/fire_ext.glb",
+   "pos": [
+    -10.3,
+    0.0,
+    -15.9
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "소화기"
+  },
+  {
+   "model": "props/fire_ext.glb",
+   "pos": [
+    10.3,
+    0.0,
+    -15.9
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "소화기"
+  },
+  {
+   "model": "characters/worker_reach.glb",
+   "pos": [
+    8.2,
+    0.0,
+    17.8
+   ],
+   "yaw": 180,
+   "nodes": {
+    "hair": false,
+    "helmet": true,
+    "harness": false
+   },
+   "name": "작업반장",
+   "anim": "work",
+   "foreman": true
+  },
+  {
+   "model": "props/pallet_jack.glb",
+   "pos": [
+    -4.9,
+    0.0,
+    16.7
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "핸드 파레트 트럭"
+  },
+  {
+   "model": "props/pallet_jack.glb",
+   "pos": [
+    -3.6,
+    0.0,
+    16.7
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "핸드 파레트 트럭"
+  },
+  {
+   "model": "props/hand_cart.glb",
+   "pos": [
+    -0.6,
+    0.0,
+    18
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "대차"
+  },
+  {
+   "model": "characters/worker_walk.glb",
+   "pos": [
+    2.5,
+    0.0,
+    -15.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "hair": false,
+    "helmet": true,
+    "harness": false
+   },
+   "name": "현장 순회 담당",
+   "anim": "walk",
+   "path": [
+    [
+     2.5,
+     -15.5
+    ],
+    [
+     3.0,
+     -1.25
+    ],
+    [
+     2.5,
+     11.75
+    ],
+    [
+     3.0,
+     -1.25
+    ]
+   ],
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     2.5,
+     -15.5
+    ],
+    [
+     2.5,
+     11.75
+    ]
+   ]
+  },
+  {
+   "model": "characters/worker_walk.glb",
+   "pos": [
+    -0.5,
+    0.0,
+    8.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "hair": false,
+    "helmet": true,
+    "harness": false
+   },
+   "name": "자재 운반 담당",
+   "anim": "haul",
+   "route": [
+    [
+     -0.5,
+     8.5
+    ],
+    [
+     -1.75,
+     -2.0
+    ],
+    [
+     -1.75,
+     -8.0
+    ],
+    [
+     -0.5,
+     -10.5
+    ]
+   ],
+   "pickFace": [
+    -1.6,
+    8.5
+   ],
+   "stationSide": -1,
+   "routeClearance": 0.72,
+   "routeEndpoints": [
+    [
+     -0.5,
+     8.5
+    ],
+    [
+     -0.5,
+     -10.5
+    ]
+   ]
+  },
+  {
+   "model": "hazards/portable_tool.glb",
+   "pos": [
+    -6.5,
+    0.0,
+    -11
+   ],
+   "yaw": 0,
+   "nodes": {
+    "cable_damaged": false,
+    "cable_ok": true,
+    "elcb": true
+   },
+   "name": "연마 작업 자리",
+   "attach": [
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      0,
+      0,
+      0.72
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "name": "연마 작업자"
+    }
+   ]
+  },
+  {
+   "model": "hazards/portable_tool.glb",
+   "pos": [
+    -6.5,
+    0.0,
+    4
+   ],
+   "yaw": 0,
+   "nodes": {
+    "cable_damaged": false,
+    "cable_ok": true,
+    "elcb": true
+   },
+   "name": "연마 작업 자리",
+   "attach": [
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      0,
+      0,
+      0.72
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "name": "연마 작업자"
+    }
+   ]
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -10.4,
+    0.0,
+    -13
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -10.4,
+    0.0,
+    -7
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -10.4,
+    0.0,
+    1
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -10.4,
+    0.0,
+    9
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/cnc.glb",
+   "pos": [
+    7,
+    0.0,
+    -11
+   ],
+   "yaw": -90,
+   "nodes": {},
+   "name": "CNC 01",
+   "operation": {
+    "kind": "cnc",
+    "phase": 10.499999999999996
+   },
+   "attach": [
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      1.16
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "cnc",
+      "phase": 10.499999999999996
+     },
+     "anim": "inspect",
+     "name": "가공기 조작 담당"
+    },
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      1.16
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "cnc",
+      "phase": 10.499999999999996,
+      "lane": 1
+     },
+     "anim": "inspect",
+     "name": "가공기 조작 담당 2"
+    }
+   ]
+  },
+  {
+   "model": "props/cnc_raw.glb",
+   "pos": [
+    6.5,
+    0.0,
+    -13.45
+   ],
+   "yaw": -90,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": true,
+    "fill_4": true
+   },
+   "name": "환봉(원자재)",
+   "stockLift": 0,
+   "stockProcess": {
+    "role": "cnc_raw",
+    "phase": 10.499999999999996
+   }
+  },
+  {
+   "model": "props/cnc_done.glb",
+   "pos": [
+    6.5,
+    0.0,
+    -8.55
+   ],
+   "yaw": -90,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": true,
+    "fill_4": false
+   },
+   "name": "가공 플랜지(가공품)",
+   "stockLift": 0,
+   "stockProcess": {
+    "role": "cnc_done",
+    "phase": 10.499999999999996
+   }
+  },
+  {
+   "model": "props/cnc.glb",
+   "pos": [
+    7,
+    0.0,
+    -4
+   ],
+   "yaw": -90,
+   "nodes": {},
+   "name": "CNC 02",
+   "operation": {
+    "kind": "cnc",
+    "phase": 14.199999999999996
+   },
+   "attach": [
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      1.16
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "cnc",
+      "phase": 14.199999999999996
+     },
+     "anim": "inspect",
+     "name": "가공기 조작 담당"
+    },
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      1.16
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "cnc",
+      "phase": 14.199999999999996,
+      "lane": 1
+     },
+     "anim": "inspect",
+     "name": "가공기 조작 담당 2"
+    }
+   ]
+  },
+  {
+   "model": "props/cnc_raw.glb",
+   "pos": [
+    6.5,
+    0.0,
+    -6.45
+   ],
+   "yaw": -90,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": false,
+    "fill_4": false
+   },
+   "name": "환봉(원자재)",
+   "stockLift": 0,
+   "stockProcess": {
+    "role": "cnc_raw",
+    "phase": 14.199999999999996
+   }
+  },
+  {
+   "model": "props/cnc_done.glb",
+   "pos": [
+    6.5,
+    0.0,
+    -1.55
+   ],
+   "yaw": -90,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": true,
+    "fill_4": false
+   },
+   "name": "가공 플랜지(가공품)",
+   "stockLift": 0,
+   "stockProcess": {
+    "role": "cnc_done",
+    "phase": 14.199999999999996
+   }
+  },
+  {
+   "model": "props/cnc.glb",
+   "pos": [
+    7,
+    0.0,
+    3
+   ],
+   "yaw": -90,
+   "nodes": {},
+   "name": "CNC 03",
+   "operation": {
+    "kind": "cnc",
+    "phase": 1.8999999999999986
+   },
+   "attach": [
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      1.16
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "cnc",
+      "phase": 1.8999999999999986
+     },
+     "anim": "inspect",
+     "name": "가공기 조작 담당"
+    },
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      1.16
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "cnc",
+      "phase": 1.8999999999999986,
+      "lane": 1
+     },
+     "anim": "inspect",
+     "name": "가공기 조작 담당 2"
+    }
+   ]
+  },
+  {
+   "model": "props/cnc_raw.glb",
+   "pos": [
+    6.5,
+    0.0,
+    0.55
+   ],
+   "yaw": -90,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": true,
+    "fill_4": false
+   },
+   "name": "환봉(원자재)",
+   "stockLift": 0,
+   "stockProcess": {
+    "role": "cnc_raw",
+    "phase": 1.8999999999999986
+   }
+  },
+  {
+   "model": "props/cnc_done.glb",
+   "pos": [
+    6.5,
+    0.0,
+    5.45
+   ],
+   "yaw": -90,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": true,
+    "fill_4": false
+   },
+   "name": "가공 플랜지(가공품)",
+   "stockLift": 0,
+   "stockProcess": {
+    "role": "cnc_done",
+    "phase": 1.8999999999999986
+   }
+  },
+  {
+   "model": "props/cnc.glb",
+   "pos": [
+    7,
+    0.0,
+    9.7
+   ],
+   "yaw": -90,
+   "nodes": {},
+   "name": "CNC 04",
+   "operation": {
+    "kind": "cnc",
+    "phase": 5.599999999999994
+   },
+   "attach": [
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      1.16
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "cnc",
+      "phase": 5.599999999999994
+     },
+     "anim": "inspect",
+     "name": "가공기 조작 담당"
+    },
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      1.16
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "cnc",
+      "phase": 5.599999999999994,
+      "lane": 1
+     },
+     "anim": "inspect",
+     "name": "가공기 조작 담당 2"
+    }
+   ]
+  },
+  {
+   "model": "props/cnc_raw.glb",
+   "pos": [
+    6.5,
+    0.0,
+    7.25
+   ],
+   "yaw": -90,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": false,
+    "fill_3": false,
+    "fill_4": false
+   },
+   "name": "환봉(원자재)",
+   "stockLift": 0,
+   "stockProcess": {
+    "role": "cnc_raw",
+    "phase": 5.599999999999994
+   }
+  },
+  {
+   "model": "props/cnc_done.glb",
+   "pos": [
+    6.5,
+    0.0,
+    12.15
+   ],
+   "yaw": -90,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": true,
+    "fill_4": true
+   },
+   "name": "가공 플랜지(가공품)",
+   "stockLift": 0,
+   "stockProcess": {
+    "role": "cnc_done",
+    "phase": 5.599999999999994
+   }
+  },
+  {
+   "model": "props/tool_cabinet.glb",
+   "pos": [
+    4.2,
+    0.0,
+    -14.9
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "공구함"
+  },
+  {
+   "model": "props/tool_cabinet.glb",
+   "pos": [
+    4.2,
+    0.0,
+    11.6
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "공구함"
+  }
+ ],
+ "zones": [
+  {
+   "x": 0,
+   "z": -3.7,
+   "w": 6.6,
+   "d": 6.0,
+   "color": "#c9a641",
+   "kind": "work",
+   "label": "활성탄탑 청소 준비"
+  }
+ ],
+ "explain": {
+  "unsafe": "탑 안에 남은 고온 응축수가 열린 플랜지에서 쏟아진다.",
+  "fix": "활성탄탑 유입 밸브 차단·잠금 → 응축수 안전 배출·냉각·잔압 제거 → 온도·압력 제로 확인 후 분해 허가",
+  "type": "감전",
+  "sif": true,
+  "law": [],
+  "case": {
+   "id": "20261105092812FIW2S7",
+   "scenario": "s23",
+   "title": "화학설비 응축수에 의한 화상",
+   "summary": "2026. 05. OO(목) 16:43 전남 광양시 소재 OO공장에서 ㈜OOOOO 소속 근로자 3명이 활성탄 내부에 청소 등을 위한 사전 준비작업을 위하여 탑 하부 플랜지(Flange)의 체결 볼트를 해체하는 순간, 탑 내부에 고여 있던 고온의 응축수가 쏟아져 화상을 입음",
+   "deaths": 1,
+   "tags": [
+    "cleaning"
+   ],
+   "hour": null,
+   "sourceUrl": "https://www.data.go.kr/data/15163146/fileData.do",
+   "apiEndpoint": "https://apis.data.go.kr/B552468/disaster_api02/getdisaster_api02",
+   "retrievedAt": "2026-12-01",
+   "boardno": "20261105092812FIW2S7",
+   "source": "안전보건공단 국내재해사례 API",
+   "relevance": "사례의 작업·사고 경위를 바탕으로 재구성했습니다. 치수·배치·작업 시간은 교육용이며 실제 현장 복제가 아닙니다."
+  }
+ },
+ "layout": {
+  "version": 2,
+  "access": [
+   {
+    "label": "WALKWAY",
+    "rect": [
+     1.4,
+     3.4,
+     -19.1,
+     14.9
+    ]
+   },
+   {
+    "label": "ACCESS",
+    "rect": [
+     -10.5,
+     3.4,
+     -18.5,
+     -16.9
+    ]
+   },
+   {
+    "label": "ACCESS",
+    "rect": [
+     -10.5,
+     10.5,
+     13.1,
+     14.9
+    ]
+   },
+   {
+    "label": "FIRE ACCESS",
+    "rect": [
+     -11.7,
+     -9.9,
+     16.3,
+     17.7
+    ]
+   },
+   {
+    "label": "FIRE ACCESS",
+    "rect": [
+     9.9,
+     11.7,
+     16.3,
+     17.7
+    ]
+   }
+  ],
+  "flow": "입고 → 공정별 자재 → 작업 셀 → 검사·포장 → 출하",
+  "validation": "authored cells, separate circulation and column clearance"
+ },
+ "curatedCase": true,
+ "night": false,
+ "workSequence": [
+  {
+   "from": 0,
+   "to": 9,
+   "action": "청소 전 활성탄탑 하부 플랜지의 체결 볼트를 푼다."
+  },
+  {
+   "from": 9,
+   "to": 11.2,
+   "action": "위험 지점 접근·작업 지속"
+  },
+  {
+   "from": 11.2,
+   "to": 14.5,
+   "action": "탑 안에 남은 고온 응축수가 열린 플랜지에서 쏟아진다."
+  }
+ ]
+}
