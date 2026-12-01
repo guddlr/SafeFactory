@@ -1,0 +1,484 @@
+import { captureBonePose, restoreBonePose, lookAtWorkTarget } from './workerPose.js'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { createSafetyGlasses } from './SafetyGlasses.js'
+import { createOperationTools, updateOperator, workcellCycle } from './workcellMotion.js'
+import { createWeldingTools, updateWeldingTools } from './weldingMotion.js'
+import { haulStations, transferBoxPosition, gripCarton, TRANSFER_SECONDS, TRANSFER_EVENT } from './carryMotion.js'
+import { updateWorkstationMouse } from './workstation.js'
+import { CeilingWorkLight, Stand, WeldJig, Workstation, WorkQuality, workBoxAsset } from './WorkProps.jsx'
+import {
+  AnimationClip, AnimationMixer, AnimationUtils, LoopOnce, LoopRepeat, MeshStandardMaterial,
+  NumberKeyframeTrack, QuaternionKeyframeTrack, Vector3,
+} from 'three'
+
+// 실사형 작업자 (Mixamo Ch17 + 모션캡처 동작). 변환: tools/3d/convert_mixamo.py
+//
+// spec.anim (맵 JSON) 에 따라 행동 프로그램을 돌린다.
+//   walk    : path 를 따라 순찰 (걷기 동작 속도 = 이동 속도 → 발 미끄러짐 없음). carry: true 면 박스를 들고 순찰
+//   haul    : 자재 운반. route 첫 점에서 줍기(손에 박스 부착) → 박스 들고 걷기 → 끝점에서 내려놓기(바닥으로 떨어짐) → 복귀
+//   work    : 의자에 앉아 작업대 조립·입력 반복
+//   inspect : 서서 대기·호흡 → 주변 둘러보기 → 가리키기 반복
+//   weld    : 서서 손 작업 + 손끝 용접 불꽃
+// frozen=true(문제 상황에 딸린 사람)이면 자세에 맞는 동작의 한 순간에 멈춘다.
+
+const BASE = '/models/characters/real'
+const CHAR_URL = `${BASE}/ch17.glb`
+const CLIP_IDS = ['idle', 'look', 'walk', 'carry_walk', 'run', 'pick_up', 'put_down', 'carry', 'work_bench', 'panel', 'typing',
+  'point', 'point_2', 'point_3', 'ladder_climb', 'turn_left', 'turn_right']
+const CLIP_URLS = CLIP_IDS.map((id) => `${BASE}/anim/${id}.glb`)
+useGLTF.preload(CHAR_URL)
+CLIP_URLS.forEach((u) => useGLTF.preload(u))
+
+const FPS = 30
+// 동작별 기준 재생 속도: 받은 일반 걷기(Walking)는 1.6 m/s 로 빨라서 0.82배 → 약 1.3 m/s (이동 속도도 같이 줄어 발 미끄러짐 없음)
+const CLIP_RATE = { walk: 0.82 }
+const UPPER = /Spine|Neck|Head|Shoulder|Arm|Hand/
+const SEATED = new Set(['work_bench', 'typing'])
+// 줍기·내려놓기에서 쓸 구간(초)과 손에 붙이는/떼는 순간 (Mixamo 원본 측정값)
+const PICK = { from: 0.4, to: 3.6, grab: 2.3 }
+const PUT = { from: 4.3, to: 7.4, release: 5.9 }
+
+// ---------------------------------------------------------------- 동작 준비 (모든 작업자가 공유)
+let CLIPS = null
+function prepareClips(gltfs) {
+  if (CLIPS) return CLIPS
+  const out = {}
+  gltfs.forEach((g, i) => {
+    const id = CLIP_IDS[i]
+    const src = g.animations.find((a) => a.duration > 0)
+    if (!src) return
+    const clip = src.clone()
+    clip.name = id
+    let speed = 0
+    // 엉덩이(Hips) 수평 이동을 제자리로: 처음→끝 직선 추세를 빼고, 빠진 거리/시간 = 걷기 속도
+    for (const tr of clip.tracks) {
+      if (!tr.name.endsWith('Hips.position')) continue
+      const v = tr.values
+      const n = tr.times.length
+      const T = tr.times[n - 1] || 1
+      const x0 = v[0], z0 = v[2], x1 = v[(n - 1) * 3], z1 = v[(n - 1) * 3 + 2]
+      speed = Math.hypot(x1 - x0, z1 - z0) / T
+      for (let k = 0; k < n; k++) {
+        const f = tr.times[k] / T
+        v[k * 3] -= x0 + (x1 - x0) * f
+        v[k * 3 + 2] -= z0 + (z1 - z0) * f
+      }
+    }
+    const hipsY = (() => {
+      const tr = clip.tracks.find((t) => t.name.endsWith('Hips.position'))
+      if (!tr) return null
+      let sum = 0
+      for (let k = 1; k < tr.values.length; k += 3) sum += tr.values[k]
+      return sum / (tr.values.length / 3)
+    })()
+    out[id] = { clip, speed, seated: SEATED.has(id), hipsY }
+  })
+  // 앉은 자세 동작 자동 판별: 엉덩이 평균 높이가 서 있는 대기 동작의 80 % 미만이면 앉은 동작
+  // (예: 받은 '가리키기' 중 앉아서 가리키는 동작이 섞여 있음 → 서 있는 작업자에게 쓰면 허공에 앉음)
+  const standY = out.idle?.hipsY
+  if (standY) for (const c of Object.values(out)) if (c.hipsY != null && c.hipsY < standY * 0.8) c.seated = true
+  // 박스 들고 걷기: 받은 모션캡처(Walking (1))를 쓰고, 없으면 하체 걷기 + 상체 박스 든 자세로 합성
+  if (!out.carry_walk && out.walk && out.carry) {
+    const walk = out.walk.clip
+    const hold = new Map(out.carry.clip.tracks.map((t) => [t.name, t]))
+    const tracks = walk.tracks.map((t) => {
+      const bone = t.name.split('.')[0]
+      const h = hold.get(t.name)
+      if (!UPPER.test(bone) || !h) return t.clone()
+      const size = h.getValueSize()
+      const val = Array.from(h.values.slice(0, size))
+      const Track = t instanceof QuaternionKeyframeTrack ? QuaternionKeyframeTrack : NumberKeyframeTrack
+      return new Track(t.name, [0, walk.duration], [...val, ...val])
+    })
+    out.carry_walk = { clip: new AnimationClip('carry_walk', walk.duration, tracks), speed: out.walk.speed, seated: false }
+  }
+  if (out.pick_up) out.pick_win = { clip: AnimationUtils.subclip(out.pick_up.clip, 'pick_win', PICK.from * FPS, PICK.to * FPS, FPS), speed: 0 }
+  if (out.put_down) out.put_win = { clip: AnimationUtils.subclip(out.put_down.clip, 'put_win', PUT.from * FPS, PUT.to * FPS, FPS), speed: 0 }
+  out.metrics = measureClips(gltfs[0].scene, out)
+  CLIPS = out
+  if (import.meta.env.DEV) { window.__safebuildClips = out; window.__safebuildSkel = gltfs[0].scene } // 개발용 진단
+  return out
+}
+
+// ---------------------------------------------------------------- 손·엉덩이 위치 측정
+// 동작을 실제로 재생해 보며 손목·엉덩이 위치(작업자 발밑 기준, 정면 +Z)를 잰다.
+// 이 값으로 의자 높이, 책상 높이, 박스를 집는/놓는 받침대 높이, 용접 지그 위치를 정한다 → 허공에 대고 하지 않게.
+function measureClips(skeletonScene, clips) {
+  const hipsObj = (() => { let h = null; skeletonScene.traverse((o) => { if (!h && /Hips$/.test(o.name)) h = o }); return h })()
+  const prefix = hipsObj.name.slice(0, -4)
+  const bone = (n) => skeletonScene.getObjectByName(prefix + n)
+  const L = bone('LeftHand'), R = bone('RightHand'), H = hipsObj
+  const sample = (id, times) => {
+    const c = clips[id]
+    if (!c) return null
+    const mixer = new AnimationMixer(skeletonScene)
+    const a = mixer.clipAction(c.clip)
+    a.play()
+    const acc = { l: new Vector3(), r: new Vector3(), hips: new Vector3(), minHandY: Infinity }
+    for (const t of times) {
+      mixer.setTime(t)
+      skeletonScene.updateMatrixWorld(true)
+      const l = L.getWorldPosition(new Vector3()), rr = R.getWorldPosition(new Vector3()), h = H.getWorldPosition(new Vector3())
+      acc.l.add(l); acc.r.add(rr); acc.hips.add(h)
+      acc.minHandY = Math.min(acc.minHandY, l.y, rr.y)
+    }
+    a.stop()
+    mixer.uncacheRoot(skeletonScene)
+    const n = times.length
+    acc.l.divideScalar(n); acc.r.divideScalar(n); acc.hips.divideScalar(n)
+    acc.mid = acc.l.clone().add(acc.r).multiplyScalar(0.5)
+    return acc
+  }
+  const spread = (id, k = 12) => {
+    const d = clips[id]?.clip.duration ?? 1
+    return Array.from({ length: k }, (_, i) => (d * (i + 0.5)) / k)
+  }
+  return {
+    work_bench: sample('work_bench', spread('work_bench')),
+    typing: sample('typing', spread('typing')),
+    grab: sample('pick_win', [PICK.grab - PICK.from]),
+    release: sample('put_win', [PUT.release - PUT.from - 0.05]),
+    panel: sample('panel', spread('panel', 8)),
+    soleY: (() => { // 서 있는 자세에서 발끝 뼈 높이 (멈춘 자세의 발을 디딤면에 맞출 때 기준)
+      const c = clips.idle
+      if (!c) return 0.03
+      const mixer = new AnimationMixer(skeletonScene)
+      const a = mixer.clipAction(c.clip)
+      a.play(); mixer.setTime(0); skeletonScene.updateMatrixWorld(true)
+      const v = Math.min(bone('LeftToeBase').getWorldPosition(new Vector3()).y, bone('RightToeBase').getWorldPosition(new Vector3()).y)
+      a.stop(); mixer.uncacheRoot(skeletonScene)
+      return v
+    })(),
+  }
+}
+
+// ---------------------------------------------------------------- 행동 프로그램
+// 서서 가리키기: 앉은 자세로 판별된 가리키기 동작은 빼고 고름 (없으면 생략)
+function standingPoint(spec) {
+  const ok = ['point', 'point_2', 'point_3'].filter((id) => CLIPS?.[id] && !CLIPS[id].seated)
+  return ok.length ? [{ do: 'play', clip: ok[Math.floor(hash(spec) * ok.length)], dur: 3.2 }] : []
+}
+function hash(spec) {
+  const [x, , z] = spec.pos
+  return Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1
+}
+
+function program(spec) {
+  const a = spec.anim
+  if (a === 'walk' && spec.path?.length > 1) return spec.path.map((p) => ({ do: 'walk', to: p, carry: !!spec.carry }))
+  if (a === 'haul' && spec.route?.length > 1) {
+    const r = spec.route
+    return [
+      { do: 'walk', to: r[0] },
+      { do: 'face', to: haulStations(spec).supply.face },
+      { do: 'play', clip: 'carry', transfer: 'pick', dur: TRANSFER_SECONDS, event: { at: TRANSFER_EVENT, act: 'grab' } },
+      ...r.slice(1).map((p) => ({ do: 'walk', to: p, carry: true })),
+      { do: 'face', to: haulStations(spec).drop.face },
+      { do: 'play', clip: 'carry', transfer: 'put', dur: TRANSFER_SECONDS, carry: true, event: { at: TRANSFER_EVENT, act: 'release' } },
+      ...r.slice(0, -1).reverse().map((p) => ({ do: 'walk', to: p })),
+    ]
+  }
+  if (spec.task === 'machine_monitor') return [{ do: 'play', clip: 'idle', dur: 7 }, { do: 'play', clip: 'look', dur: 5 }]
+  if (a === 'work') return [{ do: 'play', clip: 'typing', dur: 20 }] // 타이핑·마우스 조작이 포함된 모션캡처
+  if (a === 'weld') return [{ do: 'play', clip: 'panel', dur: 9 }]
+  // inspect / 기본
+  return [{ do: 'play', clip: 'idle', dur: 7 }, { do: 'play', clip: 'look', dur: 6.4 }, { do: 'play', clip: 'idle', dur: 4 },
+    ...standingPoint(spec)]
+}
+
+// 문제 상황에 딸린 사람: 자세 → (동작, 멈출 시간)
+const FROZEN = {
+  'characters/worker_reach.glb': ['panel', 1.4], 'characters/worker_overhead.glb': ['point', 0.9],
+  'characters/worker_walk.glb': ['walk', 0.9], 'characters/worker_weld.glb': ['panel', 1.2], 'characters/worker.glb': ['idle', 2],
+}
+
+// 문제 상황에 딸린 사람의 행동 종류 (작업 물건을 같이 놓기 위해)
+const FROZEN_BEHAVIOR = { 'characters/worker_weld.glb': 'weld' }
+const BOX_MAT = new MeshStandardMaterial({ name: 'cardboard', color: '#c49660', roughness: 0.9 })
+const BOX_H = 0.3
+const SPARK_MAT = new MeshStandardMaterial({ color: '#fff2c0', emissive: '#ffcc66', emissiveIntensity: 3 })
+const SHIRT_TINTS = ['#ffffff', '#d8e2ff', '#fff0dc', '#e3f0e3']
+const tmp = new Vector3()
+const tmp2 = new Vector3()
+const SCALE = (r) => 0.96 + r * 0.08 // 작업자 키 ±4 %
+
+// 운반 받침대 위치 (월드 좌표): 공급대 = 출발점에서 집는 방향으로 '집는 순간 손 거리'만큼 앞,
+// 적재대 = 도착점에서 마지막 진행 방향으로 '놓는 순간 손 거리'만큼 앞. 높이는 그 순간 손 높이 - 박스 절반.
+export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHover, ring, label, detailed = true }) {
+  const { scene } = useGLTF(CHAR_URL)
+  const animGltfs = useGLTF(CLIP_URLS)
+  const clips = useMemo(() => prepareClips(animGltfs), [animGltfs])
+  const r = useMemo(() => hash(spec), [spec])
+  const carton = useMemo(() => workBoxAsset(BOX_MAT, [0.42, BOX_H, 0.32], detailed), [detailed])
+
+  // 캐릭터 복제 (뼈대 포함) + 작업자마다 키·셔츠 색 조금씩 다르게
+  const { model, bones, meshes } = useMemo(() => {
+    // Mixamo 의 Specular/Glossiness 재질이 변환되면서 금속성 값이 들어가 검게 보이는 문제 보정:
+    // 사람 피부·옷은 금속이 아니므로 metalness 0, 거칠기는 텍스처 유지
+    scene.traverse((o) => {
+      if (!o.isMesh || o.material.userData.fixed) return
+      o.material.metalness = 0
+      o.material.metalnessMap = null
+      o.material.roughness = 1
+      o.material.userData.fixed = true
+      o.material.needsUpdate = true
+    })
+    const m = cloneSkinned(scene)
+    const bones = {}
+    const meshes = {}
+    m.traverse((o) => {
+      if (o.isBone) bones[o.name.replace(/^mixamorig\d*/, '')] = o
+      if (o.isMesh) {
+        o.castShadow = true
+        o.receiveShadow = true
+        o.raycast = () => {} // 클릭은 아래 캡슐로 (뼈대 변형된 메시 판정은 비싸고 부정확)
+        o.frustumCulled = false
+        meshes[o.name] = o
+      }
+    })
+    if (meshes.Ch17_Shirt) {
+      meshes.Ch17_Shirt.material = meshes.Ch17_Shirt.material.clone()
+      meshes.Ch17_Shirt.material.color.set(SHIRT_TINTS[Math.floor(r * SHIRT_TINTS.length)])
+    }
+    // 작업반장: 노란 안전모 (흰 텍스처에 색을 곱함)
+    if (spec.foreman && meshes.Ch17_Helmet) {
+      meshes.Ch17_Helmet.material = meshes.Ch17_Helmet.material.clone()
+      meshes.Ch17_Helmet.material.color.set('#f5c400')
+    }
+    m.scale.setScalar(SCALE(r))
+    // 실제 눈 메시를 머리 로컬 좌표로 측정해 맞춘 곡면 보안경.
+    if (bones.Head) {
+      meshes.glasses = createSafetyGlasses(m, bones.Head, meshes.Ch17_Eyelashes)
+    }
+    return { model: m, bones, meshes }
+  }, [scene, r, spec.foreman])
+
+  // 보호구: nodes.helmet === false 이면 안전모 숨김 (보호구 미착용 시나리오)
+  useEffect(() => {
+    if (meshes.Ch17_Helmet) meshes.Ch17_Helmet.visible = nodes?.helmet !== false
+    if (meshes.glasses) meshes.glasses.visible = nodes?.glasses !== false
+  }, [meshes, nodes])
+
+  const mixer = useMemo(() => new AnimationMixer(model), [model])
+  const st = useRef({ step: 0, t: 0, action: null, clipId: null, carrying: !!spec.carry, fired: false, yaw: (spec.yaw * Math.PI) / 180 })
+  const group = useRef()
+  const proceduralPose = useRef(null)
+  const [workLight, setWorkLight] = useState(null)
+  const box = useRef()
+  const weldingTools = useMemo(() => (spec.task === 'welding_seam' || spec.anim === 'weld') ? createWeldingTools(bones.Head) : null, [spec.task, spec.anim, bones])
+  const workstation = useRef()
+  const operationTools = useMemo(() => spec.operation && spec.operation.kind !== 'welding_zone' ? createOperationTools(spec.operation.kind) : null, [spec.operation])
+  const steps = useMemo(() => (frozen ? null : program(spec)), [spec, frozen])
+  const behavior = frozen ? (spec.task === 'welding_seam' ? 'weld' : FROZEN_BEHAVIOR[spec.model]) : spec.anim
+  const scale = SCALE(r)
+  const stations = useMemo(
+    () => (behavior === 'haul' && spec.route?.length > 1 ? haulStations(spec, scale) : null),
+    [behavior, spec, clips, scale],
+  )
+
+  const play = (id, once = false, fade = 0.3) => {
+    const s = st.current
+    const c = clips[id]
+    if (!c || s.clipId === id) return
+    const action = mixer.clipAction(c.clip)
+    action.reset()
+    action.paused = false
+    action.setLoop(once ? LoopOnce : LoopRepeat, Infinity)
+    action.clampWhenFinished = once
+    action.timeScale = (CLIP_RATE[id] ?? 1) * (0.92 + r * 0.16) // 동작별 기준 속도 × 작업자마다 미세한 차이
+    action.play()
+    if (s.action) s.action.crossFadeTo(action, fade, false)
+    s.action = action
+    s.clipId = id
+  }
+
+  // 시작: 멈춘 자세 또는 행동 프로그램 첫 단계
+  useEffect(() => {
+    if (frozen) {
+      const [id, t] = FROZEN[spec.model] ?? ['idle', 0]
+      const c = clips[id]
+      if (c) {
+        const a = mixer.clipAction(c.clip)
+        a.play()
+        a.time = t
+        a.paused = true
+        mixer.update(0)
+        // 발 붙이기: 동작에 몸 전체가 올라가는 이동(사다리 오르기 등)이 들어 있으면 그 순간 몸이 떠 있음
+        // → 낮은 쪽 발끝을 놓인 자리(디딤대·바닥) 높이에 맞춤
+        const parent = model.parent
+        if (parent && bones.LeftToeBase && bones.RightToeBase) {
+          model.position.y = 0
+          parent.updateMatrixWorld(true)
+          const toeY = (b) => parent.worldToLocal(b.getWorldPosition(new Vector3())).y
+          const low = Math.min(toeY(bones.LeftToeBase), toeY(bones.RightToeBase))
+          model.position.y = (clips.metrics.soleY ?? 0.03) * model.scale.y - low
+        }
+        // 조명 교체 대상은 멈춘 자세의 손끝에 맞춰 한 번 배치한다.
+        // 발 높이 보정·작업자 키·사다리 및 작업자 회전을 모두 적용한 좌표를 사용.
+        const fingertip = bones.RightHandIndex4 ?? bones.RightHandIndex3 ?? bones.RightHand
+        if (spec.task === 'ceiling_light' && parent && fingertip) {
+          parent.updateWorldMatrix(true, true)
+          const handWorld = fingertip.getWorldPosition(new Vector3())
+          // factory_01: 폭 24 m, 처마 6 m, 용마루 8.5 m.
+          const ceilingY = 8.5 - Math.abs(handWorld.x) * (2.5 / 12) - 0.18
+          const anchor = parent.worldToLocal(handWorld.clone())
+          setWorkLight({ pos: anchor.toArray(), suspension: ceilingY - handWorld.y })
+          lookAtWorkTarget(bones,handWorld.clone().add(new Vector3(0,.06,0)))
+        } else setWorkLight(null)
+      }
+    } else {
+      st.current.t = -r * 3 // 시작 시점을 엇갈리게
+    }
+    return () => {
+      mixer.stopAllAction()
+      // 멈춘 뒤에도 "이미 재생 중"으로 기억하면 다시 재생하지 않아 T자(기본) 자세로 움직이게 됨 → 기억도 지움
+      st.current.action = null
+      st.current.clipId = null
+    }
+  }, [frozen, mixer, clips, spec.model, spec.task, r])
+
+  useFrame(({ clock }, dt) => {
+    if (frozen && weldingTools && group.current) updateWeldingTools(weldingTools, group.current, bones, clock.elapsedTime, true)
+    if (frozen || !steps || !group.current) return
+    if (spec.operation && operationTools) {
+      restoreBonePose(proceduralPose.current)
+      const cycle=workcellCycle(spec.operation.kind,clock.elapsedTime,spec.operation.phase,spec.operation)
+      play(cycle.poseTime != null ? (cycle.poseClip ?? 'pick_up') : cycle.walk ? (cycle.holding ? 'carry_walk' : 'walk') : 'idle')
+      if(cycle.poseTime != null){st.current.action.time=cycle.poseTime;st.current.action.paused=true}
+      mixer.update(Math.min(dt,.1))
+      proceduralPose.current=captureBonePose(bones)
+      updateOperator(operationTools,group.current,bones,spec.operation,clock.elapsedTime)
+      return
+    }
+    dt = Math.min(dt, 0.1)
+    const s = st.current
+    const g = group.current
+    const step = steps[s.step % steps.length]
+    s.t += dt
+    const next = () => { s.step = (s.step + 1) % steps.length; s.t = 0; s.fired = false }
+
+    if (step.do === 'walk') {
+      const id = step.carry ? 'carry_walk' : 'walk'
+      play(id)
+      const [tx, tz] = step.to
+      const dx = tx - g.position.x
+      const dz = tz - g.position.z
+      const dist = Math.hypot(dx, dz)
+      // 방향 전환: 목표 방향으로 부드럽게 회전, 크게 돌 때는 속도를 줄여 발이 미끄러지지 않게
+      const want = Math.atan2(dx, dz)
+      let diff = ((want - s.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI
+      s.yaw += Math.sign(diff) * Math.min(Math.abs(diff), dt * 3.5)
+      const speed = (clips[id]?.speed || 0.9) * (s.action?.timeScale ?? 1) * (Math.abs(diff) > 0.8 ? 0.25 : 1)
+      const stepLen = Math.min(dist, speed * dt)
+      if (dist > 0.03) {
+        g.position.x += (dx / dist) * stepLen
+        g.position.z += (dz / dist) * stepLen
+      }
+      if (dist < 0.05) next()
+    } else if (step.do === 'face') {
+      const want = Math.atan2(step.to[0] - g.position.x, step.to[1] - g.position.z)
+      let diff = ((want - s.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI
+      s.yaw += Math.sign(diff) * Math.min(Math.abs(diff), dt * 3)
+      play(s.carrying ? 'carry' : 'idle')
+      if (Math.abs(diff) < 0.05) next()
+    } else if (step.do === 'play') {
+      play(step.clip, step.once)
+      const ts = s.action?.timeScale || 1
+      const dur = (step.once ? clips[step.clip]?.clip.duration ?? 2 : step.dur) / (step.once ? ts : 1)
+      if (step.event && !s.fired && s.t >= step.event.at / (step.once ? ts : 1)) {
+        s.fired = true
+        if (step.event.act === 'grab') s.carrying = true
+        if (step.event.act === 'release' && box.current) {
+          s.carrying = false
+          // 내려놓은 박스: 손을 떠난 높이에서 적재대 위로 내려앉음
+          s.dropFrom = stations.drop.pos.clone()
+          s.dropped = true
+        }
+      }
+      if (s.t >= dur) next()
+    }
+    g.rotation.y = s.yaw
+    mixer.update(dt)
+    if (workstation.current && behavior === 'work') updateWorkstationMouse(workstation.current, bones)
+
+    // 박스: 공급대 위에서 대기 → 집는 순간 두 손 사이에 붙음 → 놓는 순간 적재대 위로 → 출발점에 돌아오면 다음 박스가 공급대에
+    const b = box.current
+    if (b && (stations || spec.carry)) {
+      if (s.carrying || !stations) {
+        b.position.copy(step.transfer ? transferBoxPosition(step.transfer, s.t, scale) : new Vector3(0, 1.15*scale, .30*scale))
+        b.rotation.set(0, 0, 0)
+        gripCarton(g, bones, b.position, scale)
+      } else {
+        if (s.dropped && step.do === 'walk' && s.step === 0) s.dropped = false // 다음 박스
+        const at = s.dropped ? stations.drop : stations.supply
+        tmp.copy(at.pos)
+        if (s.dropped && s.dropFrom) {
+          s.dropFrom.lerp(at.pos, Math.min(1, dt * 10)) // 손에서 적재대로 살짝 내려앉음
+          tmp.copy(s.dropFrom)
+        }
+        g.worldToLocal(tmp)
+        b.position.copy(tmp)
+        b.rotation.set(0, at.yaw - s.yaw, 0)
+        if (step.transfer) {
+          const contact = step.transfer === 'pick' ? Math.min(1, s.t / .8) : Math.max(0, 1 - (s.t - TRANSFER_EVENT) / .9)
+          gripCarton(g, bones, b.position, scale, contact)
+        }
+      }
+    }
+    if (weldingTools) updateWeldingTools(weldingTools, g, bones, clock.elapsedTime, spec.task === 'welding_seam')
+  })
+
+  const m = clips.metrics
+  return (
+    <>
+    <WorkQuality.Provider value={detailed}>
+    {/* 운반 받침대: 공급대(박스 쌓여 있음) / 적재대 — 월드에 고정 */}
+    {stations && (
+      <>
+        <group position={[stations.supply.pos.x, 0, stations.supply.pos.z]}>
+          <Stand top={stations.supply.top} yaw={stations.supply.yaw} depth={stations.supply.depth} />
+        </group>
+        <group position={[stations.drop.pos.x, 0, stations.drop.pos.z]}>
+          <Stand top={stations.drop.top} yaw={stations.drop.yaw} depth={stations.drop.depth} />
+        </group>
+      </>
+    )}
+    <group ref={group} position={spec.pos} rotation-y={(spec.yaw * Math.PI) / 180}>
+      <primitive object={model} />
+      {workLight && <CeilingWorkLight {...workLight} />}
+      {/* 동작과 맞물리는 물건 (작업자 키에 맞춰 같은 배율) */}
+      <group scale={scale}>
+        {behavior === 'work' && m.typing && <Workstation hips={m.typing.hips} typing={m.typing} workstationRef={workstation} />}
+        {behavior === 'weld' && spec.task !== 'welding_seam' && m.panel && <WeldJig hand={m.panel.r} />}
+      </group>
+      {/* 클릭 판정용 투명 캡슐 */}
+      {/* onSelect 가 없으면(문제 물체에 딸린 사람) 클릭이 부모(문제 물체)로 전달됨 */}
+      <mesh position={[0, 0.9, 0]} visible={false}
+        onClick={onSelect ? (e) => { e.stopPropagation(); onSelect() } : undefined}
+        onPointerOver={onHover ? (e) => { e.stopPropagation(); onHover(true) } : undefined}
+        onPointerOut={onHover ? () => onHover(false) : undefined}>
+        <cylinderGeometry args={[0.32, 0.32, 1.8, 8]} />
+        <meshBasicMaterial />
+      </mesh>
+      {(stations || spec.carry) && (
+        <mesh ref={box} castShadow {...carton} dispose={null}>
+          {detailed && <mesh position={[0, BOX_H / 2 + 0.001, 0]}>
+            <boxGeometry args={[0.42, 0.001, 0.045]} />
+            <meshStandardMaterial color="#d2b990" roughness={0.6} />
+          </mesh>}
+        </mesh>
+      )}
+      {weldingTools && <primitive object={weldingTools} />}
+      {operationTools && <primitive object={operationTools} />}
+      {ring}
+      {label}
+    </group>
+    </WorkQuality.Provider>
+    </>
+  )
+}
+
+export const isCharacter = (model) => model.startsWith('characters/')

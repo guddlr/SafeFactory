@@ -1,0 +1,167 @@
+{
+  "seed": 7310,
+  "template": "factory_01",
+  "difficulty": 0.5,
+  "time_limit_sec": 600,
+  "hazards": [
+    {
+      "id": "H-FALL-02",
+      "slot": "slot_edge_01",
+      "state": {
+        "railing": false
+      },
+      "fix": [
+        {
+          "node": "railing",
+          "to": true,
+          "action": "install"
+        }
+      ],
+      "sif": true,
+      "case_id": "TBD",
+      "law_ref": "TBD"
+    },
+    {
+      "id": "H-FALL-03",
+      "slot": "slot_ladder_01",
+      "state": {
+        "outrigger": false
+      },
+      "fix": [
+        {
+          "node": "outrigger",
+          "to": true,
+          "action": "install",
+          "alt": [
+            {
+              "node": "outrigger",
+              "to": true,
+              "action": "replace"
+            }
+          ]
+        }
+      ],
+      "sif": false,
+      "case_id": "TBD",
+      "law_ref": "TBD"
+    },
+    {
+      "id": "H-FIRE-01",
+      "slot": "slot_work_zone_01",
+      "state": {
+        "flammable": true,
+        "fire_blanket": false
+      },
+      "fix": [
+        {
+          "node": "flammable",
+          "to": false,
+          "action": "remove",
+          "alt": [
+            {
+              "node": "fire_blanket",
+              "to": true,
+              "action": "install"
+            }
+          ]
+        }
+      ],
+      "sif": true,
+      "case_id": "TBD",
+      "law_ref": "TBD"
+    },
+    {
+      "id": "H-CHEM-01",
+      "slot": "slot_chem_shelf_01",
+      "state": {
+        "label": false,
+        "msds_box": false
+      },
+      "fix": [
+        {
+          "node": "msds_box",
+          "to": true,
+          "action": "install"
+        },
+        {
+          "node": "label",
+          "to": true,
+          "action": "tag"
+        }
+      ],
+      "sif": false,
+      "case_id": "TBD",
+      "law_ref": "TBD"
+    },
+    {
+      "id": "H-COLL-01",
+      "slot": "slot_storage_01",
+      "state": {
+        "stack_bad": true,
+        "stack_good": false
+      },
+      "fix": [
+        {
+          "node": "stack_bad",
+          "to": false,
+          "action": "remove",
+          "also": {
+            "stack_good": true
+          }
+        }
+      ],
+      "sif": false,
+      "case_id": "TBD",
+      "law_ref": "TBD"
+    },
+    {
+      "id": "H-PPE-01",
+      "slot": "slot_worker_01",
+      "state": {
+        "hair": true,
+        "helmet": false,
+        "harness": false
+      },
+      "fix": [
+        {
+          "node": "helmet",
+          "to": true,
+          "action": "instruct_worker",
+          "also": {
+            "hair": false
+          }
+        }
+      ],
+      "sif": false,
+      "case_id": "TBD",
+      "law_ref": "TBD"
+    },
+    {
+      "id": "H-CAUGHT-03",
+      "slot": "slot_machine_03",
+      "state": {
+        "guard": true,
+        "guard_removed": false,
+        "blocking_box": true
+      },
+      "fix": [
+        {
+          "node": "blocking_box",
+          "to": false,
+          "action": "remove"
+        }
+      ],
+      "sif": false,
+      "case_id": "TBD",
+      "law_ref": "TBD"
+    }
+  ],
+  "decoys": [
+    "slot_edge_02",
+    "slot_ladder_02",
+    "slot_chem_shelf_02",
+    "slot_storage_02",
+    "slot_worker_02",
+    "slot_work_zone_02"
+  ]
+}

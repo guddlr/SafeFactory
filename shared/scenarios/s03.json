@@ -1,0 +1,929 @@
+{
+ "id": "s03",
+ "order": 3,
+ "title": "출하장",
+ "area": "물류 출하장",
+ "briefing": "지게차가 짐을 나르는 출하장입니다. 위험한 곳 1곳을 찾아 고치세요.",
+ "camera": {
+  "pos": [
+   2,
+   2.8,
+   5
+  ],
+  "target": [
+   6,
+   1.0,
+   -5
+  ]
+ },
+ "hazard": {
+  "id": "H-HIT-01",
+  "model": "hazards/forklift_aisle.glb",
+  "name": "지게차 통로",
+  "pos": [
+   6,
+   0,
+   -5
+  ],
+  "yaw": 0,
+  "state": {
+   "walkway_line": false,
+   "fence": false
+  },
+  "fix": [
+   {
+    "node": "walkway_line",
+    "to": true,
+    "action": "tag"
+   },
+   {
+    "node": "fence",
+    "to": true,
+    "action": "install"
+   }
+  ],
+  "sif": true,
+  "attach": [
+   {
+    "model": "characters/worker_walk.glb",
+    "pos": [
+     2.35,
+     0,
+     2.5
+    ],
+    "yaw": 0,
+    "nodes": {
+     "hair": false,
+     "helmet": true,
+     "harness": false
+    },
+    "anim": "walk",
+    "path": [
+     [
+      2.35,
+      2.5
+     ],
+     [
+      2.35,
+      -2.5
+     ]
+    ],
+    "name": "지게차 옆 보행 작업자"
+   }
+  ],
+  "neutral": [
+   "instruct_worker"
+  ]
+ },
+ "props": [
+  {
+   "model": "props/exit_sign.glb",
+   "pos": [
+    3,
+    4.85,
+    -19.78
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "비상구 유도등"
+  },
+  {
+   "model": "props/exit_sign.glb",
+   "pos": [
+    -11.76,
+    2.95,
+    11
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "비상구 유도등"
+  },
+  {
+   "model": "props/exit_sign_l.glb",
+   "pos": [
+    11.76,
+    2.95,
+    11
+   ],
+   "yaw": -90,
+   "nodes": {},
+   "name": "비상구 유도등"
+  },
+  {
+   "model": "props/bollard.glb",
+   "pos": [
+    0.3,
+    0.0,
+    -19.2
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "볼라드"
+  },
+  {
+   "model": "props/bollard.glb",
+   "pos": [
+    5.7,
+    0.0,
+    -19.2
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "볼라드"
+  },
+  {
+   "model": "props/hydrant.glb",
+   "pos": [
+    -11.75,
+    0.0,
+    17
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "옥내소화전"
+  },
+  {
+   "model": "props/hydrant.glb",
+   "pos": [
+    11.75,
+    0.0,
+    17
+   ],
+   "yaw": -90,
+   "nodes": {},
+   "name": "옥내소화전"
+  },
+  {
+   "model": "props/safety_board.glb",
+   "pos": [
+    -8.2,
+    0.0,
+    19.3
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "안전보건 게시판"
+  },
+  {
+   "model": "props/trash_bins.glb",
+   "pos": [
+    -10.3,
+    0.0,
+    18.8
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "분리수거함"
+  },
+  {
+   "model": "props/sign_stand.glb",
+   "pos": [
+    -0.5,
+    0.0,
+    15.9
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "입간판"
+  },
+  {
+   "model": "props/wall_sign.glb",
+   "pos": [
+    -11.75,
+    0.0,
+    -16.9
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "표지판"
+  },
+  {
+   "model": "props/fire_ext.glb",
+   "pos": [
+    -10.3,
+    0.0,
+    -15.9
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "소화기"
+  },
+  {
+   "model": "props/fire_ext.glb",
+   "pos": [
+    10.3,
+    0.0,
+    -15.9
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "소화기"
+  },
+  {
+   "model": "characters/worker_reach.glb",
+   "pos": [
+    8.2,
+    0.0,
+    17.8
+   ],
+   "yaw": 180,
+   "nodes": {
+    "hair": false,
+    "helmet": true,
+    "harness": false
+   },
+   "name": "작업반장",
+   "anim": "work",
+   "foreman": true
+  },
+  {
+   "model": "props/pallet_jack.glb",
+   "pos": [
+    -4.9,
+    0.0,
+    16.7
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "핸드 파레트 트럭"
+  },
+  {
+   "model": "props/pallet_jack.glb",
+   "pos": [
+    -3.6,
+    0.0,
+    16.7
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "핸드 파레트 트럭"
+  },
+  {
+   "model": "props/hand_cart.glb",
+   "pos": [
+    -0.6,
+    0.0,
+    18
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "대차"
+  },
+  {
+   "model": "characters/worker_walk.glb",
+   "pos": [
+    2.4,
+    0.0,
+    -15.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "hair": false,
+    "helmet": true,
+    "harness": false
+   },
+   "name": "현장 순회 담당",
+   "anim": "walk",
+   "path": [
+    [
+     2.4,
+     -15.5
+    ],
+    [
+     2.4,
+     11.8
+    ]
+   ]
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -10.4,
+    0.0,
+    -13
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -10.4,
+    0.0,
+    -8
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -10.4,
+    0.0,
+    -3
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -10.4,
+    0.0,
+    2
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -10.4,
+    0.0,
+    7
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -5.3,
+    0.0,
+    -13
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -5.3,
+    0.0,
+    -8
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -5.3,
+    0.0,
+    -3
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -5.3,
+    0.0,
+    2
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "props/pallet_rack.glb",
+   "pos": [
+    -5.3,
+    0.0,
+    7
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "팔레트 랙"
+  },
+  {
+   "model": "hazards/stack.glb",
+   "pos": [
+    6,
+    0.0,
+    5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "stack_bad": false,
+    "stack_good": true
+   },
+   "name": "적재물"
+  },
+  {
+   "model": "hazards/stack.glb",
+   "pos": [
+    6,
+    0.0,
+    8
+   ],
+   "yaw": 0,
+   "nodes": {
+    "stack_bad": false,
+    "stack_good": true
+   },
+   "name": "적재물"
+  },
+  {
+   "model": "hazards/stack.glb",
+   "pos": [
+    6,
+    0.0,
+    11
+   ],
+   "yaw": 0,
+   "nodes": {
+    "stack_bad": false,
+    "stack_good": true
+   },
+   "name": "적재물"
+  },
+  {
+   "model": "hazards/stack.glb",
+   "pos": [
+    8.4,
+    0.0,
+    5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "stack_bad": false,
+    "stack_good": true
+   },
+   "name": "적재물"
+  },
+  {
+   "model": "hazards/stack.glb",
+   "pos": [
+    8.4,
+    0.0,
+    8
+   ],
+   "yaw": 0,
+   "nodes": {
+    "stack_bad": false,
+    "stack_good": true
+   },
+   "name": "적재물"
+  },
+  {
+   "model": "hazards/stack.glb",
+   "pos": [
+    8.4,
+    0.0,
+    11
+   ],
+   "yaw": 0,
+   "nodes": {
+    "stack_bad": false,
+    "stack_good": true
+   },
+   "name": "적재물"
+  },
+  {
+   "model": "characters/worker.glb",
+   "pos": [
+    -0.8,
+    0.0,
+    -13
+   ],
+   "yaw": -90,
+   "nodes": {
+    "hair": false,
+    "helmet": true,
+    "harness": false
+   },
+   "name": "입출고 검수 담당",
+   "anim": "inspect",
+   "task": "machine_monitor"
+  },
+  {
+   "model": "characters/worker.glb",
+   "pos": [
+    -0.8,
+    0.0,
+    0
+   ],
+   "yaw": -90,
+   "nodes": {
+    "hair": false,
+    "helmet": true,
+    "harness": false
+   },
+   "name": "입출고 검수 담당",
+   "anim": "inspect",
+   "task": "machine_monitor"
+  },
+  {
+   "model": "props/workbench.glb",
+   "pos": [
+    7,
+    0.0,
+    -13
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "작업대"
+  },
+  {
+   "model": "characters/worker.glb",
+   "pos": [
+    7,
+    0.0,
+    -12
+   ],
+   "yaw": 0,
+   "nodes": {
+    "hair": false,
+    "helmet": true,
+    "harness": false
+   },
+   "name": "출고 서류 담당",
+   "anim": "inspect",
+   "task": "machine_monitor"
+  },
+  {
+   "model": "props/guard_fence.glb",
+   "pos": [
+    4.2,
+    0.0,
+    5
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "안전펜스"
+  },
+  {
+   "model": "props/guard_fence.glb",
+   "pos": [
+    4.2,
+    0.0,
+    8
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "안전펜스"
+  },
+  {
+   "model": "props/guard_fence.glb",
+   "pos": [
+    4.2,
+    0.0,
+    11
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "안전펜스"
+  }
+ ],
+ "zones": [
+  {
+   "x": 2.4,
+   "z": -2.1,
+   "w": 2.0,
+   "d": 34.0,
+   "color": "#f0f0dc",
+   "label": "WALKWAY",
+   "kind": "aisle"
+  },
+  {
+   "x": -3.55,
+   "z": -17.7,
+   "w": 13.9,
+   "d": 1.6,
+   "color": "#f0f0dc",
+   "label": "ACCESS",
+   "kind": "aisle"
+  },
+  {
+   "x": 0.0,
+   "z": 14.0,
+   "w": 21.0,
+   "d": 1.8,
+   "color": "#f0f0dc",
+   "label": "ACCESS",
+   "kind": "aisle"
+  },
+  {
+   "x": -10.8,
+   "z": 17.0,
+   "w": 1.8,
+   "d": 1.4,
+   "color": "#e66b52",
+   "label": "FIRE ACCESS"
+  },
+  {
+   "x": 10.8,
+   "z": 17.0,
+   "w": 1.8,
+   "d": 1.4,
+   "color": "#e66b52",
+   "label": "FIRE ACCESS"
+  },
+  {
+   "x": 8.2,
+   "z": 17.4,
+   "w": 2.6,
+   "d": 2.6,
+   "color": "#e3bd36",
+   "label": "PRODUCTION OFFICE"
+  },
+  {
+   "x": -4.2,
+   "z": 16.65,
+   "w": 2.6,
+   "d": 2.1,
+   "color": "#e3bd36",
+   "label": "TRUCK PARKING"
+  },
+  {
+   "x": 7.2,
+   "z": 8.0,
+   "w": 4.8,
+   "d": 8.4,
+   "color": "#e3bd36",
+   "label": "OUTBOUND STAGING"
+  }
+ ],
+ "explain": {
+  "unsafe": "지게차 통로와 보행로 구분 없음",
+  "fix": "보행로 표시·안전펜스",
+  "type": "부딪힘",
+  "sif": true,
+  "law": [
+   {
+    "law": "산업안전보건기준에 관한 규칙",
+    "article": "제172조",
+    "title": "접촉의 방지",
+    "excerpt": "제172조(접촉의 방지) ① 사업주는 차량계 하역운반기계등을 사용하여 작업을 하는 경우에 하역 또는 운반 중인 화물이나 그 차량계 하역운반기계등에 접촉되어 근로자가 위험해질 우려가 있는 장소에는 근로자를 출입시켜서는 아니 된다. 다만, 제39조에 따른 작업지휘자 또는 유도자를 배치하고 그 차량계 하역운반…"
+   },
+   {
+    "law": "산업안전보건기준에 관한 규칙",
+    "article": "제11조",
+    "title": "작업장의 출입구",
+    "excerpt": "제11조(작업장의 출입구) 사업주는 작업장에 출입구(비상구는 제외한다. 이하 같다)를 설치하는 경우 다음 각 호의 사항을 준수하여야 한다. 1. 출입구의 위치, 수 및 크기가 작업장의 용도와 특성에 맞도록 할 것 2. 출입구에 문을 설치하는 경우에는 근로자가 쉽게 열고 닫을 수 있도록 할 것 3. 주된 …"
+   }
+  ],
+  "case": {
+   "title": "지게차와 부딪힘",
+   "summary": "2023.04.00(일) 인천광역시 소재 물류센터 피키장에서 재해자가 박스를 들고 이동중 지게차와 충돌하여 사망",
+   "boardno": "20241231142129LE9WC4",
+   "source": "data/raw/accident_cases/제조업.json",
+   "relevance": "같은 재해 유형을 설명하는 참고 사례입니다. 이 장면은 교육용으로 재구성했으며 실제 사업장의 배치·물품을 재현한 것은 아닙니다."
+  }
+ },
+ "layout": {
+  "version": 2,
+  "access": [
+   {
+    "label": "WALKWAY",
+    "rect": [
+     1.4,
+     3.4,
+     -19.1,
+     14.9
+    ]
+   },
+   {
+    "label": "ACCESS",
+    "rect": [
+     -10.5,
+     3.4,
+     -18.5,
+     -16.9
+    ]
+   },
+   {
+    "label": "ACCESS",
+    "rect": [
+     -10.5,
+     10.5,
+     13.1,
+     14.9
+    ]
+   },
+   {
+    "label": "FIRE ACCESS",
+    "rect": [
+     -11.7,
+     -9.9,
+     16.3,
+     17.7
+    ]
+   },
+   {
+    "label": "FIRE ACCESS",
+    "rect": [
+     9.9,
+     11.7,
+     16.3,
+     17.7
+    ]
+   }
+  ],
+  "flow": "입고 → 공정별 자재 → 작업 셀 → 검사·포장 → 출하",
+  "validation": "authored cells, separate circulation and column clearance"
+ },
+ "housekeeping": {
+  "patches": [
+   {
+    "pos": [
+     6.0,
+     0.012,
+     12.8
+    ],
+    "stand": [
+     6.0,
+     13.5
+    ],
+    "yaw": 180,
+    "kind": "paper"
+   },
+   {
+    "pos": [
+     8.4,
+     0.012,
+     12.8
+    ],
+    "stand": [
+     8.4,
+     13.5
+    ],
+    "yaw": 180,
+    "kind": "paper"
+   },
+   {
+    "pos": [
+     7.0,
+     0.012,
+     -11.2
+    ],
+    "stand": [
+     7.0,
+     -10.5
+    ],
+    "yaw": 180,
+    "kind": "filings"
+   }
+  ],
+  "legs": [
+   [
+    [
+     7.0,
+     -10.5
+    ],
+    [
+     7.25,
+     -10.25
+    ],
+    [
+     7.5,
+     -10.25
+    ],
+    [
+     8.25,
+     -9.5
+    ],
+    [
+     9.25,
+     -9.5
+    ],
+    [
+     9.25,
+     2.25
+    ],
+    [
+     7.5,
+     4.0
+    ],
+    [
+     7.5,
+     10.25
+    ],
+    [
+     7.25,
+     10.5
+    ],
+    [
+     7.25,
+     11.0
+    ],
+    [
+     7.0,
+     11.25
+    ],
+    [
+     7.0,
+     12.0
+    ],
+    [
+     6.25,
+     12.75
+    ],
+    [
+     6.25,
+     13.0
+    ],
+    [
+     6.0,
+     13.25
+    ],
+    [
+     6.0,
+     13.5
+    ]
+   ],
+   [
+    [
+     6.0,
+     13.5
+    ],
+    [
+     8.5,
+     13.5
+    ],
+    [
+     8.4,
+     13.5
+    ]
+   ],
+   [
+    [
+     8.4,
+     13.5
+    ],
+    [
+     8.5,
+     13.5
+    ],
+    [
+     8.5,
+     13.0
+    ],
+    [
+     9.5,
+     12.0
+    ],
+    [
+     9.5,
+     -5.25
+    ],
+    [
+     9.25,
+     -5.5
+    ],
+    [
+     9.25,
+     -9.5
+    ],
+    [
+     9.0,
+     -9.5
+    ],
+    [
+     8.75,
+     -9.75
+    ],
+    [
+     8.5,
+     -9.75
+    ],
+    [
+     8.25,
+     -10.0
+    ],
+    [
+     8.0,
+     -10.0
+    ],
+    [
+     7.75,
+     -10.25
+    ],
+    [
+     7.5,
+     -10.25
+    ],
+    [
+     7.25,
+     -10.5
+    ],
+    [
+     7.0,
+     -10.5
+    ]
+   ]
+  ],
+  "speed": 0.8,
+  "stopSeconds": 12
+ }
+}

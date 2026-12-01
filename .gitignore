@@ -1,0 +1,24 @@
+.env
+node_modules/
+dist/
+.venv/
+__pycache__/
+data/raw/**
+!data/raw/**/
+!data/raw/**/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+*.blend1
+.DS_Store
+
+# Mixamo 원본 FBX (캐릭터 65 MB) — 웹용 GLB 는 client/public/models/characters/real 에 있음
+assets-src/mixamo/*.fbx
+assets-src/mixamo/*.fbm/
+
+# Local agent settings, previews, and generated image packages
+.claude/
+.codex/
+.agents/
+tmp/
+output/meshy/
+output/*.bundle

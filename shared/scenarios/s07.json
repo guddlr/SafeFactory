@@ -1,0 +1,1711 @@
+{
+ "id": "s07",
+ "order": 7,
+ "title": "용접 작업장",
+ "area": "용접 부스",
+ "briefing": "용접 부스 3곳이 있는 작업장입니다. 위험한 곳 1곳을 찾아 고치세요.",
+ "camera": {
+  "pos": [
+   2,
+   2.8,
+   0
+  ],
+  "target": [
+   -6,
+   1.0,
+   -10
+  ]
+ },
+ "hazard": {
+  "id": "H-FIRE-01",
+  "model": "hazards/welding_zone.glb",
+  "name": "용접 작업대",
+  "pos": [
+   -6,
+   0,
+   -10
+  ],
+  "yaw": 0,
+  "state": {
+   "flammable": true,
+   "fire_blanket": false
+  },
+  "fix": [
+   {
+    "node": "flammable",
+    "to": false,
+    "action": "remove",
+    "alt": [
+     {
+      "node": "fire_blanket",
+      "to": true,
+      "action": "install"
+     }
+    ]
+   }
+  ],
+  "sif": true,
+  "attach": [
+   {
+    "model": "characters/worker_weld.glb",
+    "pos": [
+     0.1,
+     0,
+     0.46
+    ],
+    "yaw": 180,
+    "nodes": {
+     "hair": false,
+     "helmet": true,
+     "harness": false
+    },
+    "task": "welding_seam"
+   }
+  ],
+  "neutral": [
+   "instruct_worker"
+  ]
+ },
+ "props": [
+  {
+   "model": "props/exit_sign.glb",
+   "pos": [
+    3,
+    4.85,
+    -19.78
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "비상구 유도등"
+  },
+  {
+   "model": "props/exit_sign.glb",
+   "pos": [
+    -11.76,
+    2.95,
+    11
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "비상구 유도등"
+  },
+  {
+   "model": "props/exit_sign_l.glb",
+   "pos": [
+    11.76,
+    2.95,
+    11
+   ],
+   "yaw": -90,
+   "nodes": {},
+   "name": "비상구 유도등"
+  },
+  {
+   "model": "props/bollard.glb",
+   "pos": [
+    0.3,
+    0.0,
+    -19.2
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "볼라드"
+  },
+  {
+   "model": "props/bollard.glb",
+   "pos": [
+    5.7,
+    0.0,
+    -19.2
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "볼라드"
+  },
+  {
+   "model": "props/hydrant.glb",
+   "pos": [
+    -11.75,
+    0.0,
+    17
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "옥내소화전"
+  },
+  {
+   "model": "props/hydrant.glb",
+   "pos": [
+    11.75,
+    0.0,
+    17
+   ],
+   "yaw": -90,
+   "nodes": {},
+   "name": "옥내소화전"
+  },
+  {
+   "model": "props/safety_board.glb",
+   "pos": [
+    -8.2,
+    0.0,
+    19.3
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "안전보건 게시판"
+  },
+  {
+   "model": "props/trash_bins.glb",
+   "pos": [
+    -10.3,
+    0.0,
+    18.8
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "분리수거함"
+  },
+  {
+   "model": "props/sign_stand.glb",
+   "pos": [
+    -0.5,
+    0.0,
+    15.9
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "입간판"
+  },
+  {
+   "model": "props/wall_sign.glb",
+   "pos": [
+    -11.75,
+    0.0,
+    -16.9
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "표지판"
+  },
+  {
+   "model": "props/fire_ext.glb",
+   "pos": [
+    -10.3,
+    0.0,
+    -15.9
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "소화기"
+  },
+  {
+   "model": "props/fire_ext.glb",
+   "pos": [
+    10.3,
+    0.0,
+    -15.9
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "소화기"
+  },
+  {
+   "model": "characters/worker_reach.glb",
+   "pos": [
+    8.2,
+    0.0,
+    17.8
+   ],
+   "yaw": 180,
+   "nodes": {
+    "hair": false,
+    "helmet": true,
+    "harness": false
+   },
+   "name": "작업반장",
+   "anim": "work",
+   "foreman": true
+  },
+  {
+   "model": "props/pallet_jack.glb",
+   "pos": [
+    -4.9,
+    0.0,
+    16.7
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "핸드 파레트 트럭"
+  },
+  {
+   "model": "props/pallet_jack.glb",
+   "pos": [
+    -3.6,
+    0.0,
+    16.7
+   ],
+   "yaw": 180,
+   "nodes": {},
+   "name": "핸드 파레트 트럭"
+  },
+  {
+   "model": "props/hand_cart.glb",
+   "pos": [
+    -0.6,
+    0.0,
+    18
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "대차"
+  },
+  {
+   "model": "props/crane_runway.glb",
+   "pos": [
+    0,
+    0.0,
+    0
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "크레인 레일",
+   "overhead": true
+  },
+  {
+   "model": "props/crane_bridge.glb",
+   "pos": [
+    0,
+    0.0,
+    -12
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "천장크레인",
+   "overhead": true,
+   "path": [
+    [
+     0,
+     -14
+    ],
+    [
+     0,
+     14
+    ]
+   ],
+   "speed": 0.35,
+   "fixedYaw": true
+  },
+  {
+   "model": "characters/worker_walk.glb",
+   "pos": [
+    2.4,
+    0.0,
+    -15.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "hair": false,
+    "helmet": true,
+    "harness": false
+   },
+   "name": "현장 순회 담당",
+   "anim": "walk",
+   "path": [
+    [
+     2.4,
+     -15.5
+    ],
+    [
+     2.4,
+     11.8
+    ]
+   ]
+  },
+  {
+   "model": "characters/worker_walk.glb",
+   "pos": [
+    -0.6,
+    0.0,
+    8.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "hair": false,
+    "helmet": true,
+    "harness": false
+   },
+   "name": "자재 운반 담당",
+   "anim": "haul",
+   "route": [
+    [
+     -0.6,
+     8.5
+    ],
+    [
+     -0.6,
+     -10.5
+    ]
+   ],
+   "pickFace": [
+    -1.6,
+    8.5
+   ],
+   "stationSide": -1
+  },
+  {
+   "model": "props/weld_raw.glb",
+   "pos": [
+    -8.6,
+    0.0,
+    -9.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": true,
+    "fill_4": false
+   },
+   "name": "철판·각관(원자재)"
+  },
+  {
+   "model": "props/weld_done.glb",
+   "pos": [
+    -3.4,
+    0.0,
+    -9.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": false,
+    "fill_3": false,
+    "fill_4": false
+   },
+   "name": "용접 프레임(가공품)"
+  },
+  {
+   "model": "props/weld_screen.glb",
+   "pos": [
+    -7.1,
+    0.0,
+    -12.2
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "차광막"
+  },
+  {
+   "model": "props/weld_screen.glb",
+   "pos": [
+    -4.9,
+    0.0,
+    -12.2
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "차광막"
+  },
+  {
+   "model": "props/weld_screen.glb",
+   "pos": [
+    -9.8,
+    0.0,
+    -10
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "차광막"
+  },
+  {
+   "model": "hazards/welding_zone.glb",
+   "pos": [
+    -6,
+    0.0,
+    -2
+   ],
+   "yaw": 0,
+   "nodes": {
+    "flammable": false,
+    "fire_blanket": false
+   },
+   "name": "WELDING_ZONE 02",
+   "operation": {
+    "kind": "welding_zone",
+    "phase": 4.699999999999999
+   },
+   "attach": [
+    {
+     "model": "characters/worker_weld.glb",
+     "pos": [
+      0.1,
+      0,
+      0.46
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "welding_zone",
+      "phase": 4.699999999999999
+     },
+     "anim": "inspect",
+     "name": "용접 담당",
+     "task": "welding_seam"
+    },
+    {
+     "model": "characters/worker_weld.glb",
+     "pos": [
+      0.1,
+      0,
+      0.46
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "welding_zone",
+      "phase": 4.699999999999999,
+      "lane": 1
+     },
+     "anim": "inspect",
+     "name": "용접 담당 2",
+     "task": "welding_seam"
+    }
+   ]
+  },
+  {
+   "model": "props/weld_raw.glb",
+   "pos": [
+    -8.6,
+    0.0,
+    -1.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": false,
+    "fill_4": false
+   },
+   "name": "철판·각관(원자재)"
+  },
+  {
+   "model": "props/weld_done.glb",
+   "pos": [
+    -3.4,
+    0.0,
+    -1.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": true,
+    "fill_4": true
+   },
+   "name": "용접 프레임(가공품)"
+  },
+  {
+   "model": "props/weld_screen.glb",
+   "pos": [
+    -7.1,
+    0.0,
+    -4.2
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "차광막"
+  },
+  {
+   "model": "props/weld_screen.glb",
+   "pos": [
+    -4.9,
+    0.0,
+    -4.2
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "차광막"
+  },
+  {
+   "model": "props/weld_screen.glb",
+   "pos": [
+    -9.8,
+    0.0,
+    -2
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "차광막"
+  },
+  {
+   "model": "hazards/welding_zone.glb",
+   "pos": [
+    -6,
+    0.0,
+    6
+   ],
+   "yaw": 0,
+   "nodes": {
+    "flammable": false,
+    "fire_blanket": false
+   },
+   "name": "WELDING_ZONE 03",
+   "operation": {
+    "kind": "welding_zone",
+    "phase": 8.399999999999999
+   },
+   "attach": [
+    {
+     "model": "characters/worker_weld.glb",
+     "pos": [
+      0.1,
+      0,
+      0.46
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "welding_zone",
+      "phase": 8.399999999999999
+     },
+     "anim": "inspect",
+     "name": "용접 담당",
+     "task": "welding_seam"
+    },
+    {
+     "model": "characters/worker_weld.glb",
+     "pos": [
+      0.1,
+      0,
+      0.46
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "welding_zone",
+      "phase": 8.399999999999999,
+      "lane": 1
+     },
+     "anim": "inspect",
+     "name": "용접 담당 2",
+     "task": "welding_seam"
+    }
+   ]
+  },
+  {
+   "model": "props/weld_raw.glb",
+   "pos": [
+    -8.6,
+    0.0,
+    6.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": false,
+    "fill_3": false,
+    "fill_4": false
+   },
+   "name": "철판·각관(원자재)"
+  },
+  {
+   "model": "props/weld_done.glb",
+   "pos": [
+    -3.4,
+    0.0,
+    6.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": false,
+    "fill_4": false
+   },
+   "name": "용접 프레임(가공품)"
+  },
+  {
+   "model": "props/weld_screen.glb",
+   "pos": [
+    -7.1,
+    0.0,
+    3.8
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "차광막"
+  },
+  {
+   "model": "props/weld_screen.glb",
+   "pos": [
+    -4.9,
+    0.0,
+    3.8
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "차광막"
+  },
+  {
+   "model": "props/weld_screen.glb",
+   "pos": [
+    -9.8,
+    0.0,
+    6
+   ],
+   "yaw": 90,
+   "nodes": {},
+   "name": "차광막"
+  },
+  {
+   "model": "props/workbench.glb",
+   "pos": [
+    7,
+    0.0,
+    -11
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "WORKBENCH 01",
+   "toolVariant": 2,
+   "operation": {
+    "kind": "workbench",
+    "phase": 1.0
+   },
+   "attach": [
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      0.68
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "workbench",
+      "phase": 1.0
+     },
+     "anim": "inspect",
+     "name": "조립·검사 담당"
+    },
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      0.68
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "workbench",
+      "phase": 1.0,
+      "lane": 1
+     },
+     "anim": "inspect",
+     "name": "조립·검사 담당 2"
+    }
+   ]
+  },
+  {
+   "model": "props/assy_raw.glb",
+   "pos": [
+    5.35,
+    0.0,
+    -10.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": false,
+    "fill_3": false,
+    "fill_4": false
+   },
+   "name": "가공품 수거 상자",
+   "stockLift": 0,
+   "stockProcess": {
+    "role": "bench",
+    "phase": 1.0
+   }
+  },
+  {
+   "model": "props/assy_done.glb",
+   "pos": [
+    8.65,
+    0.0,
+    -10.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": true,
+    "fill_4": true,
+    "fill_5": true,
+    "fill_6": true,
+    "fill_7": true,
+    "fill_8": true
+   },
+   "name": "완제품 박스"
+  },
+  {
+   "model": "props/workbench.glb",
+   "pos": [
+    7,
+    0.0,
+    -4
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "WORKBENCH 02",
+   "toolVariant": 3,
+   "operation": {
+    "kind": "workbench",
+    "phase": 4.699999999999999
+   },
+   "attach": [
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      0.68
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "workbench",
+      "phase": 4.699999999999999
+     },
+     "anim": "inspect",
+     "name": "조립·검사 담당"
+    },
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      0.68
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "workbench",
+      "phase": 4.699999999999999,
+      "lane": 1
+     },
+     "anim": "inspect",
+     "name": "조립·검사 담당 2"
+    }
+   ]
+  },
+  {
+   "model": "props/assy_raw.glb",
+   "pos": [
+    5.35,
+    0.0,
+    -3.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": false,
+    "fill_3": false,
+    "fill_4": false
+   },
+   "name": "가공품 수거 상자",
+   "stockLift": 0,
+   "stockProcess": {
+    "role": "bench",
+    "phase": 4.699999999999999
+   }
+  },
+  {
+   "model": "props/assy_done.glb",
+   "pos": [
+    8.65,
+    0.0,
+    -3.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": false,
+    "fill_4": false,
+    "fill_5": false,
+    "fill_6": false,
+    "fill_7": false,
+    "fill_8": false
+   },
+   "name": "완제품 박스"
+  },
+  {
+   "model": "props/workbench.glb",
+   "pos": [
+    7,
+    0.0,
+    3
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "WORKBENCH 03",
+   "toolVariant": 4,
+   "operation": {
+    "kind": "workbench",
+    "phase": 8.399999999999999
+   },
+   "attach": [
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      0.68
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "workbench",
+      "phase": 8.399999999999999
+     },
+     "anim": "inspect",
+     "name": "조립·검사 담당"
+    },
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      0.68
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "workbench",
+      "phase": 8.399999999999999,
+      "lane": 1
+     },
+     "anim": "inspect",
+     "name": "조립·검사 담당 2"
+    }
+   ]
+  },
+  {
+   "model": "props/assy_raw.glb",
+   "pos": [
+    5.35,
+    0.0,
+    3.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": false,
+    "fill_3": false,
+    "fill_4": false
+   },
+   "name": "가공품 수거 상자",
+   "stockLift": 0,
+   "stockProcess": {
+    "role": "bench",
+    "phase": 8.399999999999999
+   }
+  },
+  {
+   "model": "props/assy_done.glb",
+   "pos": [
+    8.65,
+    0.0,
+    3.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": true,
+    "fill_4": false,
+    "fill_5": false,
+    "fill_6": false,
+    "fill_7": false,
+    "fill_8": false
+   },
+   "name": "완제품 박스"
+  },
+  {
+   "model": "props/workbench.glb",
+   "pos": [
+    7,
+    0.0,
+    10
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "WORKBENCH 04",
+   "toolVariant": 5,
+   "operation": {
+    "kind": "workbench",
+    "phase": 12.100000000000001
+   },
+   "attach": [
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      0.68
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "workbench",
+      "phase": 12.100000000000001
+     },
+     "anim": "inspect",
+     "name": "조립·검사 담당"
+    },
+    {
+     "model": "characters/worker.glb",
+     "pos": [
+      -0.25,
+      0,
+      0.68
+     ],
+     "yaw": 180,
+     "nodes": {
+      "hair": false,
+      "helmet": true,
+      "harness": false
+     },
+     "operation": {
+      "kind": "workbench",
+      "phase": 12.100000000000001,
+      "lane": 1
+     },
+     "anim": "inspect",
+     "name": "조립·검사 담당 2"
+    }
+   ]
+  },
+  {
+   "model": "props/assy_raw.glb",
+   "pos": [
+    5.35,
+    0.0,
+    10.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": false,
+    "fill_3": false,
+    "fill_4": false
+   },
+   "name": "가공품 수거 상자",
+   "stockLift": 0,
+   "stockProcess": {
+    "role": "bench",
+    "phase": 12.100000000000001
+   }
+  },
+  {
+   "model": "props/assy_done.glb",
+   "pos": [
+    8.65,
+    0.0,
+    10.5
+   ],
+   "yaw": 0,
+   "nodes": {
+    "fill_1": true,
+    "fill_2": true,
+    "fill_3": true,
+    "fill_4": true,
+    "fill_5": true,
+    "fill_6": false,
+    "fill_7": false,
+    "fill_8": false
+   },
+   "name": "완제품 박스"
+  },
+  {
+   "model": "props/fire_ext.glb",
+   "pos": [
+    -3,
+    0.0,
+    -11.5
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "소화기"
+  },
+  {
+   "model": "characters/worker.glb",
+   "pos": [
+    -3,
+    0.0,
+    -7
+   ],
+   "yaw": -90,
+   "nodes": {
+    "hair": false,
+    "helmet": true,
+    "harness": false
+   },
+   "name": "화기작업 감시 담당",
+   "anim": "inspect",
+   "task": "machine_monitor"
+  },
+  {
+   "model": "props/tool_cabinet.glb",
+   "pos": [
+    4.2,
+    0.0,
+    -14.9
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "공구함"
+  },
+  {
+   "model": "props/tool_cabinet.glb",
+   "pos": [
+    4.2,
+    0.0,
+    11.6
+   ],
+   "yaw": 0,
+   "nodes": {},
+   "name": "공구함"
+  }
+ ],
+ "zones": [
+  {
+   "x": 2.4,
+   "z": -2.1,
+   "w": 2.0,
+   "d": 34.0,
+   "color": "#f0f0dc",
+   "label": "WALKWAY",
+   "kind": "aisle"
+  },
+  {
+   "x": -3.55,
+   "z": -17.7,
+   "w": 13.9,
+   "d": 1.6,
+   "color": "#f0f0dc",
+   "label": "ACCESS",
+   "kind": "aisle"
+  },
+  {
+   "x": 0.0,
+   "z": 14.0,
+   "w": 21.0,
+   "d": 1.8,
+   "color": "#f0f0dc",
+   "label": "ACCESS",
+   "kind": "aisle"
+  },
+  {
+   "x": -10.8,
+   "z": 17.0,
+   "w": 1.8,
+   "d": 1.4,
+   "color": "#e66b52",
+   "label": "FIRE ACCESS"
+  },
+  {
+   "x": 10.8,
+   "z": 17.0,
+   "w": 1.8,
+   "d": 1.4,
+   "color": "#e66b52",
+   "label": "FIRE ACCESS"
+  },
+  {
+   "x": 8.2,
+   "z": 17.4,
+   "w": 2.6,
+   "d": 2.6,
+   "color": "#e3bd36",
+   "label": "PRODUCTION OFFICE"
+  },
+  {
+   "x": -4.2,
+   "z": 16.65,
+   "w": 2.6,
+   "d": 2.1,
+   "color": "#e3bd36",
+   "label": "TRUCK PARKING"
+  },
+  {
+   "x": -0.7,
+   "z": -1.0,
+   "w": 2.4,
+   "d": 22,
+   "color": "#d1c183",
+   "label": "MATERIAL TRANSFER",
+   "kind": "aisle"
+  },
+  {
+   "x": -6.0,
+   "z": -9.62,
+   "w": 6.7,
+   "d": 2.95,
+   "color": "#e3bd36",
+   "label": "WELDING 01"
+  },
+  {
+   "x": -6.0,
+   "z": -1.62,
+   "w": 6.7,
+   "d": 2.95,
+   "color": "#e3bd36",
+   "label": "WELDING 02"
+  },
+  {
+   "x": -6.0,
+   "z": 6.38,
+   "w": 6.7,
+   "d": 2.95,
+   "color": "#e3bd36",
+   "label": "WELDING 03"
+  },
+  {
+   "x": 7.0,
+   "z": -10.62,
+   "w": 4.8,
+   "d": 2.95,
+   "color": "#e3bd36",
+   "label": "ASSEMBLY 01"
+  },
+  {
+   "x": 7.0,
+   "z": -3.62,
+   "w": 4.8,
+   "d": 2.95,
+   "color": "#e3bd36",
+   "label": "ASSEMBLY 02"
+  },
+  {
+   "x": 7.0,
+   "z": 3.38,
+   "w": 4.8,
+   "d": 2.95,
+   "color": "#e3bd36",
+   "label": "ASSEMBLY 03"
+  },
+  {
+   "x": 7.0,
+   "z": 10.38,
+   "w": 4.8,
+   "d": 2.95,
+   "color": "#e3bd36",
+   "label": "ASSEMBLY 04"
+  }
+ ],
+ "explain": {
+  "unsafe": "인화성 물질 옆에서 용접",
+  "fix": "인화성 물질 치우기 또는 방화포로 덮기",
+  "type": "화재·폭발",
+  "sif": true,
+  "law": [
+   {
+    "law": "산업안전보건기준에 관한 규칙",
+    "article": "제241조",
+    "title": "화재위험작업 시의 준수사항",
+    "excerpt": "제241조(화재위험작업 시의 준수사항) ① 사업주는 통풍이나 환기가 충분하지 않은 장소에서 화재위험작업을 하는 경우에는 통풍 또는 환기를 위하여 산소를 사용해서는 아니 된다. <개정 2017.3.3> ② 사업주는 가연성물질이 있는 장소에서 화재위험작업을 하는 경우에는 화재예방에 필요한 다음 각 호의 사항…"
+   },
+   {
+    "law": "산업안전보건기준에 관한 규칙",
+    "article": "제241조의2",
+    "title": "화재감시자",
+    "excerpt": "제241조의2(화재감시자) ① 사업주는 근로자에게 다음 각 호의 어느 하나에 해당하는 장소에서 용접ㆍ용단 작업을 하도록 하는 경우에는 화재감시자를 지정하여 용접ㆍ용단 작업 장소에 배치해야 한다. 다만, 같은 장소에서 상시ㆍ반복적으로 용접ㆍ용단작업을 할 때 경보용 설비ㆍ기구, 소화설비 또는 소화기가 갖추어…"
+   }
+  ],
+  "case": {
+   "title": "희석제 취급 중 화재발생",
+   "summary": "‘2025.11.00(금) 13:16경, 경기도 김포시 소재 (주)OOO 사업장 내 공장동에서,건설현장의 가설 폴딩도어에 붙은 광고용 스티커 제거를 위해 희석제(신너)를 붓던 중,주변의 용접 불티가 비산되어 희석제가 점화되고 재해자가 들고 있던 희석제 캔에 전파되어 화재 발생",
+   "boardno": "20260629201715BY3E43",
+   "source": "data/raw/accident_cases/제조업.json",
+   "relevance": "같은 재해 유형을 설명하는 참고 사례입니다. 이 장면은 교육용으로 재구성했으며 실제 사업장의 배치·물품을 재현한 것은 아닙니다."
+  }
+ },
+ "layout": {
+  "version": 2,
+  "access": [
+   {
+    "label": "WALKWAY",
+    "rect": [
+     1.4,
+     3.4,
+     -19.1,
+     14.9
+    ]
+   },
+   {
+    "label": "ACCESS",
+    "rect": [
+     -10.5,
+     3.4,
+     -18.5,
+     -16.9
+    ]
+   },
+   {
+    "label": "ACCESS",
+    "rect": [
+     -10.5,
+     10.5,
+     13.1,
+     14.9
+    ]
+   },
+   {
+    "label": "FIRE ACCESS",
+    "rect": [
+     -11.7,
+     -9.9,
+     16.3,
+     17.7
+    ]
+   },
+   {
+    "label": "FIRE ACCESS",
+    "rect": [
+     9.9,
+     11.7,
+     16.3,
+     17.7
+    ]
+   }
+  ],
+  "flow": "입고 → 공정별 자재 → 작업 셀 → 검사·포장 → 출하",
+  "validation": "authored cells, separate circulation and column clearance"
+ },
+ "housekeeping": {
+  "patches": [
+   {
+    "pos": [
+     -6.0,
+     0.012,
+     -0.2
+    ],
+    "stand": [
+     -6.0,
+     0.5
+    ],
+    "yaw": 180,
+    "kind": "slag"
+   },
+   {
+    "pos": [
+     -6.0,
+     0.012,
+     7.8
+    ],
+    "stand": [
+     -6.0,
+     8.5
+    ],
+    "yaw": 180,
+    "kind": "slag"
+   },
+   {
+    "pos": [
+     7.0,
+     0.012,
+     4.8
+    ],
+    "stand": [
+     7.0,
+     5.5
+    ],
+    "yaw": 180,
+    "kind": "filings"
+   },
+   {
+    "pos": [
+     7.0,
+     0.012,
+     -2.2
+    ],
+    "stand": [
+     7.0,
+     -1.5
+    ],
+    "yaw": 180,
+    "kind": "filings"
+   },
+   {
+    "pos": [
+     7.0,
+     0.012,
+     -9.2
+    ],
+    "stand": [
+     7.0,
+     -8.5
+    ],
+    "yaw": 180,
+    "kind": "filings"
+   },
+   {
+    "pos": [
+     7.0,
+     0.012,
+     11.8
+    ],
+    "stand": [
+     7.0,
+     12.5
+    ],
+    "yaw": 180,
+    "kind": "filings"
+   }
+  ],
+  "legs": [
+   [
+    [
+     7.0,
+     12.5
+    ],
+    [
+     6.75,
+     12.25
+    ],
+    [
+     3.5,
+     12.25
+    ],
+    [
+     3.0,
+     11.75
+    ],
+    [
+     3.0,
+     10.25
+    ],
+    [
+     -3.0,
+     4.25
+    ],
+    [
+     -3.0,
+     3.5
+    ],
+    [
+     -6.0,
+     0.5
+    ]
+   ],
+   [
+    [
+     -6.0,
+     0.5
+    ],
+    [
+     -3.5,
+     3.0
+    ],
+    [
+     -3.5,
+     4.5
+    ],
+    [
+     -4.25,
+     5.25
+    ],
+    [
+     -4.25,
+     6.75
+    ],
+    [
+     -6.0,
+     8.5
+    ]
+   ],
+   [
+    [
+     -6.0,
+     8.5
+    ],
+    [
+     0.5,
+     8.5
+    ],
+    [
+     0.75,
+     8.25
+    ],
+    [
+     2.0,
+     8.25
+    ],
+    [
+     3.0,
+     7.25
+    ],
+    [
+     3.25,
+     7.25
+    ],
+    [
+     3.5,
+     7.0
+    ],
+    [
+     3.75,
+     7.0
+    ],
+    [
+     4.0,
+     6.75
+    ],
+    [
+     4.5,
+     6.75
+    ],
+    [
+     4.75,
+     6.5
+    ],
+    [
+     5.0,
+     6.5
+    ],
+    [
+     5.25,
+     6.25
+    ],
+    [
+     5.5,
+     6.25
+    ],
+    [
+     5.75,
+     6.0
+    ],
+    [
+     6.0,
+     6.0
+    ],
+    [
+     6.25,
+     5.75
+    ],
+    [
+     6.5,
+     5.75
+    ],
+    [
+     6.75,
+     5.5
+    ],
+    [
+     7.0,
+     5.5
+    ]
+   ],
+   [
+    [
+     7.0,
+     5.5
+    ],
+    [
+     5.75,
+     4.25
+    ],
+    [
+     4.5,
+     4.25
+    ],
+    [
+     4.5,
+     2.75
+    ],
+    [
+     5.75,
+     1.5
+    ],
+    [
+     5.75,
+     1.0
+    ],
+    [
+     6.0,
+     0.75
+    ],
+    [
+     6.0,
+     0.0
+    ],
+    [
+     6.75,
+     -0.75
+    ],
+    [
+     6.75,
+     -1.25
+    ],
+    [
+     7.0,
+     -1.5
+    ]
+   ],
+   [
+    [
+     7.0,
+     -1.5
+    ],
+    [
+     5.75,
+     -2.75
+    ],
+    [
+     4.5,
+     -2.75
+    ],
+    [
+     4.5,
+     -4.25
+    ],
+    [
+     5.75,
+     -5.5
+    ],
+    [
+     5.75,
+     -6.0
+    ],
+    [
+     6.0,
+     -6.25
+    ],
+    [
+     6.0,
+     -7.0
+    ],
+    [
+     6.75,
+     -7.75
+    ],
+    [
+     6.75,
+     -8.25
+    ],
+    [
+     7.0,
+     -8.5
+    ]
+   ],
+   [
+    [
+     7.0,
+     -8.5
+    ],
+    [
+     7.0,
+     -7.75
+    ],
+    [
+     7.75,
+     -7.0
+    ],
+    [
+     7.75,
+     -6.5
+    ],
+    [
+     9.75,
+     -4.5
+    ],
+    [
+     9.75,
+     11.5
+    ],
+    [
+     9.0,
+     11.5
+    ],
+    [
+     8.75,
+     11.75
+    ],
+    [
+     8.5,
+     11.75
+    ],
+    [
+     8.25,
+     12.0
+    ],
+    [
+     8.0,
+     12.0
+    ],
+    [
+     7.75,
+     12.25
+    ],
+    [
+     7.25,
+     12.25
+    ],
+    [
+     7.0,
+     12.5
+    ]
+   ]
+  ],
+  "speed": 0.8,
+  "stopSeconds": 12
+ }
+}

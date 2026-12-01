@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SafeBuild 장면 명세",
+  "description": "출제 에이전트(B) → 3D 클라이언트(A)로 전달되는 시험지. A·B의 유일한 접점",
+  "type": "object",
+  "required": ["seed", "template", "hazards", "decoys"],
+  "properties": {
+    "seed": { "type": "integer", "description": "같은 시드 = 같은 시험지 (재현·이의제기용)" },
+    "template": { "type": "string", "examples": ["factory_01"] },
+    "difficulty": { "type": "number", "minimum": 0, "maximum": 1 },
+    "time_limit_sec": { "type": "integer", "default": 600 },
+    "hazards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "slot", "state", "fix", "sif"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^H-[A-Z]+-\\d{2}$" },
+          "slot": { "type": "string", "pattern": "^slot_[a-z_]+_\\d{2}$" },
+          "state": {
+            "type": "object",
+            "description": "노드 이름 → 표시 여부 (비안전 초기 상태)",
+            "additionalProperties": { "type": "boolean" }
+          },
+          "fix": {
+            "type": "array",
+            "description": "정답 조치. ordered=true면 배열 순서대로 해야 절차 점수 인정 (LOTO 등)",
+            "items": {
+              "type": "object",
+              "required": ["node", "to"],
+              "properties": {
+                "node": { "type": "string" },
+                "to": { "type": "boolean" },
+                "action": { "enum": ["install", "remove", "replace", "power_off", "lock", "tag", "instruct_worker"] },
+                "alt": {
+                  "type": "array",
+                  "description": "대안 조치. 이 중 하나만 해도 이 정답 조치를 한 것으로 인정 (예: 인화성 물질 제거 대신 방화포 설치)",
+                  "items": { "type": "object", "required": ["node", "to", "action"] }
+                },
+                "also": {
+                  "type": "object",
+                  "description": "이 조치와 함께 바뀌는 다른 노드 (예: 잠금 → 열린 문 숨김 + 닫힌 문 표시)",
+                  "additionalProperties": { "type": "boolean" }
+                }
+              }
+            }
+          },
+          "ordered": { "type": "boolean", "default": false },
+          "sif": { "type": "boolean", "description": "사망사고급. 미발견 시 과락" },
+          "case_id": { "type": "string", "description": "근거 사고사례 ID (자체 DB)" },
+          "law_ref": { "type": "string", "description": "근거 조문 ID (법령 API 조회 결과)" }
+        }
+      }
+    },
+    "decoys": { "type": "array", "items": { "type": "string" }, "description": "미끼를 둘 슬롯 이름" }
+  }
+}

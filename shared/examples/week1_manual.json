@@ -1,0 +1,69 @@
+{
+  "seed": 4821,
+  "template": "factory_01",
+  "difficulty": 0.4,
+  "time_limit_sec": 600,
+  "hazards": [
+    {
+      "id": "H-FALL-01",
+      "slot": "slot_floor_opening_01",
+      "state": { "cover": false, "sign": false },
+      "fix": [
+        { "node": "cover", "to": true, "action": "install" },
+        { "node": "sign", "to": true, "action": "tag" }
+      ],
+      "ordered": true,
+      "sif": true,
+      "case_id": "TBD",
+      "law_ref": "TBD"
+    },
+    {
+      "id": "H-CAUGHT-01",
+      "slot": "slot_machine_01",
+      "state": { "guard": false, "guard_removed": true, "blocking_box": false },
+      "fix": [{ "node": "guard", "to": true, "action": "install", "also": { "guard_removed": false } }],
+      "sif": true,
+      "case_id": "TBD",
+      "law_ref": "TBD"
+    },
+    {
+      "id": "H-ELEC-01",
+      "slot": "slot_panel_01",
+      "state": { "door": true, "door_closed": false, "lock": false, "puddle": true },
+      "fix": [
+        { "node": "lock", "to": true, "action": "lock", "also": { "door": false, "door_closed": true } },
+        { "node": "puddle", "to": false, "action": "remove" }
+      ],
+      "sif": true,
+      "case_id": "TBD",
+      "law_ref": "TBD"
+    },
+    {
+      "id": "H-CAUGHT-02",
+      "slot": "slot_machine_02",
+      "state": { "maintenance": true, "power_on": true, "power_off": false, "lock": false, "tag": false },
+      "fix": [
+        { "node": "power_off", "to": true, "action": "power_off", "also": { "power_on": false } },
+        { "node": "lock", "to": true, "action": "lock" },
+        { "node": "tag", "to": true, "action": "tag" }
+      ],
+      "ordered": true,
+      "sif": true,
+      "case_id": "TBD",
+      "law_ref": "TBD"
+    },
+    {
+      "id": "H-HIT-01",
+      "slot": "slot_aisle_01",
+      "state": { "walkway_line": false, "fence": false },
+      "fix": [
+        { "node": "walkway_line", "to": true, "action": "tag" },
+        { "node": "fence", "to": true, "action": "install" }
+      ],
+      "sif": true,
+      "case_id": "TBD",
+      "law_ref": "TBD"
+    }
+  ],
+  "decoys": ["slot_panel_02"]
+}
