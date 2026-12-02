@@ -39,6 +39,6 @@ export function attachAfter(attach = [], mode) {
       return { ...rest, model: 'characters/worker.glb', anim: 'inspect', badge }
     }
     const { task, operation, ...rest } = a
-    return { ...rest, model: 'characters/worker.glb', anim: 'inspect', pos: [a.pos[0], 0, +(a.pos[2] + STEP_BACK).toFixed(3)], badge }
+    return { ...rest, model: 'characters/worker.glb', anim: 'inspect', standing:true, pos: [a.pos[0], 0, +(a.pos[2] + STEP_BACK).toFixed(3)], badge }
   })
 }

@@ -87,7 +87,7 @@ function useModel(url, nodes, animate = false, detailed = true) {
 
 function AttachModel({ spec, detailed }) {
   // 문제 물체에 딸린 사람: 실사 작업자를 자세에 맞는 한 순간에 멈춘 모습으로
-  if (isCharacter(spec.model)) return <RealWorker spec={spec} nodes={spec.nodes} frozen={!spec.operation && !spec.path?.length} detailed={detailed} />
+  if (isCharacter(spec.model)) return <RealWorker spec={spec} nodes={spec.nodes} standing={!!spec.standing} frozen={spec.standing||!spec.operation && !spec.path?.length} detailed={detailed} />
   return <AttachMesh spec={spec} detailed={detailed} />
 }
 
@@ -153,7 +153,7 @@ function WorkerObject({ spec, nodes, ring, showLabel, onSelect, onHover, detaile
   )
 }
 
-function ModelObject({ spec, nodes, ring, showLabel, onSelect, onHover, animate, detailed, attach, flash }) {
+function ModelObject({ spec, nodes, ring, showLabel, onSelect, onHover, onWitness, animate, detailed, attach, flash, stopped }) {
   const people = attach ?? spec.attach
   const url = `/models/${spec.model}`
   const { model, box } = useModel(url, nodes, animate, detailed)
@@ -165,7 +165,7 @@ function ModelObject({ spec, nodes, ring, showLabel, onSelect, onHover, animate,
   }, [model,spec])
   const groupRef = useRef()
   const shakeRef = useRef()
-  useAnimated(groupRef, model, spec, nodes, url, !spec.cinematic)
+  useAnimated(groupRef, model, spec, nodes, url, !spec.cinematic && !stopped)
   // 틀린 조치: 잠깐 좌우로 흔들림
   useFrame(() => {
     const g = shakeRef.current
@@ -183,7 +183,7 @@ function ModelObject({ spec, nodes, ring, showLabel, onSelect, onHover, animate,
         onPointerOut={onSelect ? () => onHover(false) : undefined}
       >
         <primitive object={model} />
-        {people?.map((a, i) => <AttachModel key={`${i}-${a.model}-${a.pos.join()}`} spec={a} detailed={detailed} />)}
+        {people?.map((a, i) => <group key={i} onClick={onWitness && isCharacter(a.model) ? e=>{e.stopPropagation();onWitness()} : undefined}><AttachModel spec={a} detailed={detailed} /></group>)}
       </group>
       {people?.map((a, i) => a.badge && <Badge key={`b${i}`} {...a.badge} x={a.pos[0]} z={a.pos[2]} y={a.pos[1] + 2.2} />)}
       {(ring || flash) && (

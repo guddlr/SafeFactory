@@ -1,0 +1,146 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Html } from '@react-three/drei'
+import { useFrame, useThree } from '@react-three/fiber'
+import { Vector3 } from 'three'
+import { hintsFor, cluesForTarget, investigationTargets, observation, safetyTasks, taskBlock } from './scenarioHints.js'
+import { buildRecordStation, buildWorkPlatform, buildDamagedCable, buildSlingTag, buildSafetyLock, disposeHintObject } from './hintProps.js'
+import RealWorker from './RealWorker.jsx'
+import './investigation.css'
+
+const TYPE={dialogue:'대화',document:'기록',comparison:'비교',sound:'소리',status:'상태',physical:'관찰'}
+
+function RecordStation({sc,target,complete,onSelect}){
+  const model=useMemo(()=>buildRecordStation(sc,complete),[sc.id,complete])
+  useEffect(()=>()=>disposeHintObject(model),[model])
+  return <group position={target.base} rotation-y={target.yaw} ><primitive object={model}/></group>
+}
+export function InvestigationScene({sc,round,onSelect,enabled}){
+  const targets=useMemo(()=>investigationTargets(sc,round),[sc,round.instructed,round.nodes.outrigger])
+  if(!enabled)return null
+  return <group name="scenario_investigation">
+    <EvidenceHardware sc={sc} round={round} onSelect={onSelect}/>
+    {targets.map(t=><group key={t.id}>
+      {t.id==='records'&&<RecordStation sc={sc} target={t} complete={!!round.completedAt} onSelect={onSelect}/>}
+
+    </group>)}
+  </group>
+}
+
+function EvidenceHardware({sc,round,onSelect}){
+  const repaired=!!(round.nodes.repaired||round.nodes.cable_ok),safeSling=!!round.nodes.sling_safe
+  const cable=useMemo(()=>sc.id==='s22'?buildDamagedCable(repaired):null,[sc.id,repaired])
+  const tag=useMemo(()=>sc.id==='s17'?buildSlingTag(safeSling):null,[sc.id,safeSling])
+  const locked=!!(round.nodes.locked||round.nodes.isolated)
+  const lock=useMemo(()=>sc.hazard.program&&locked?buildSafetyLock(true):null,[sc.hazard.program,locked])
+  useEffect(()=>()=>{[cable,tag,lock].filter(Boolean).forEach(disposeHintObject)},[cable,tag,lock])
+  return <group position={sc.hazard.pos} rotation-y={sc.hazard.yaw*Math.PI/180} >
+    {cable&&<group position={[1.8,.025,.9]}><primitive object={cable}/></group>}
+    {tag&&<group position={round.investigation?.checks?.lower?[.6,.66,.45]:[.1,2.6,.05]}><primitive object={tag}/></group>}
+    {lock&&<group position={[1.85,.91,-.39]}><primitive object={lock}/></group>}
+  </group>
+}
+export function PlatformReplacement({spec,onSelect,onWitness,detailed}){
+  const model=useMemo(()=>buildWorkPlatform(),[])
+  useEffect(()=>()=>disposeHintObject(model),[model])
+  return <group position={spec.pos} rotation-y={spec.yaw*Math.PI/180}>
+    <group onClick={onSelect?e=>{e.stopPropagation();onSelect()}:undefined}><primitive object={model}/></group>
+    <group position={[-1.25,0,1]} onClick={onWitness?e=>{e.stopPropagation();onWitness()}:undefined}><RealWorker spec={{model:'characters/worker.glb',pos:[0,0,0],yaw:0,nodes:{helmet:true,hair:false}}} frozen detailed={detailed}/></group>
+  </group>
+}
+
+export function InspectionFocus({sc,round,focus}){
+  const {camera,controls}=useThree()
+  useEffect(()=>{
+    if(!focus||!controls)return
+    const t=investigationTargets(sc,round).find(x=>x.id===focus.target)
+    if(!t)return
+    const target=new Vector3(...t.pos)
+    const dir=new Vector3(...sc.camera.pos).sub(target).normalize()
+    const distance=focus.target==='records'?1.6:focus.target==='witness'?3:5
+    camera.position.copy(target).addScaledVector(dir,distance)
+    camera.position.y=Math.max(.5,camera.position.y)
+    controls.target.copy(target);controls.update()
+  },[focus,sc,camera,controls])
+  return null
+}
+
+export {default as HintPanel} from './RecordSheet.jsx'
+
+// Only the closest source within reach can initiate an interaction.
+export function ProximityInteraction({sc,round,enabled,onNearby,onInteract}){
+  const {camera}=useThree(), nearest=useRef(null)
+  useFrame(()=>{
+    let found=null,best=2.6*2.6
+    if(enabled)for(const t of investigationTargets(sc,round)){
+      const d=camera.position.distanceToSquared(new Vector3(...t.pos))
+      if(d<best){best=d;found=t.id}
+    }
+    if(nearest.current!==found){nearest.current=found;onNearby(found)}
+  })
+  useEffect(()=>{
+    const down=e=>{
+      if(!enabled||e.repeat||e.code!=='KeyE'||e.target?.closest?.('input,textarea,select,button'))return
+      if(nearest.current){e.preventDefault();onInteract(nearest.current)}
+    }
+    window.addEventListener('keydown',down)
+    return()=>window.removeEventListener('keydown',down)
+  },[enabled,onInteract])
+  return null
+}
+export function DialogueCamera({sc,round,active,targetId='witness'}){
+  const {camera,controls,scene}=useThree()
+  useEffect(()=>{
+    if(!active||!controls)return
+    const position=camera.position.clone(),target=controls.target.clone(),quaternion=camera.quaternion.clone()
+    const person=new Vector3(...investigationTargets(sc,round).find(t=>t.id===targetId).pos)
+    let worker=null,best=Infinity
+    scene.updateMatrixWorld(true)
+    scene.traverse(o=>{if(o.userData.dialogueWorker){const head=o.localToWorld(new Vector3(0,1.6,0)),d=head.distanceToSquared(person);if(d<best){best=d;worker=o}}})
+    const facing=worker?.quaternion.clone()
+    if(worker)worker.userData.talking=true
+    const direction=position.clone().sub(person);direction.y=0
+    if(direction.lengthSq()<.01)direction.set(0,0,1)
+    direction.normalize()
+    camera.position.copy(person).addScaledVector(direction,1.9)
+    camera.position.y=person.y-.12
+    controls.target.copy(person).add(new Vector3(0,-.18,0));camera.lookAt(controls.target)
+    return()=>{if(worker){worker.userData.talking=false;worker.quaternion.copy(facing)}camera.position.copy(position);controls.target.copy(target);camera.quaternion.copy(quaternion)}
+  },[active,sc,controls,camera,scene,round.instructed,targetId])
+  return null
+}
+export function Dialogue({sc,round,onRead,onTask,onClose}){
+  const clues=cluesForTarget(sc,'witness'),[index,setIndex]=useState(0)
+  const clue=clues[index]
+  useEffect(()=>{if(clue)onRead(clue.id)},[clue?.id])
+  const raw=clue?observation(sc,clue,round):'안전 상태를 함께 확인해 주세요.'
+  const quotes=[...raw.matchAll(/[“「]([^”」]+)[”」]/g)].map(m=>m[1])
+  const line=quotes.length?quotes.join('\n'):raw
+  const next=()=>{if(index<clues.length-1)setIndex(index+1);else onClose()}
+  useEffect(()=>{
+    const down=e=>{if(e.repeat||e.target?.closest?.('button'))return;if(e.code==='KeyE'||e.code==='Space'){e.preventDefault();next()}else if(e.code==='Escape')onClose()}
+    window.addEventListener('keydown',down);return()=>window.removeEventListener('keydown',down)
+  },[index,onClose])
+  return <section className="dialogue-screen" aria-label="작업자와 대화">
+    <div className="dialogue-top">작업자와 대화 중 <button onClick={onClose}>대화 종료 · Esc</button></div>
+    <div className="dialogue-subtitles"><small>현장 작업자</small><p aria-live="polite">{line}</p>
+    <div className="dialogue-actions">{safetyTasks(sc).filter(t=>t.stage!=='after').map(t=>{
+      const done=round.investigation?.checks?.[t.id]||t.id==='stop'&&round.instructed,reason=taskBlock(sc,round,t)
+      return <div key={t.id}><button data-task={t.id} disabled={!!done||!!round.pending||!!reason} onClick={()=>onTask(t.id)}>{done?'✓ ':''}{t.label}</button>{!done&&reason&&<small className="dialogue-task-reason">{reason}</small>}</div>
+    })}<button onClick={next}><kbd>E</kbd> {index<clues.length-1?'다음 대사':'대화 마치기'}</button></div></div>
+  </section>
+}
+
+export function ForemanDialogue({sc,round,onTask,onClose}){
+  const task=safetyTasks(sc).find(t=>t.id==='verify'),reason=taskBlock(sc,round,task)
+  useEffect(()=>{
+    const down=e=>{if(e.code==='Escape'){e.preventDefault();onClose()}}
+    window.addEventListener('keydown',down)
+    return()=>window.removeEventListener('keydown',down)
+  },[onClose])
+  return <section className="dialogue-screen" aria-label="작업반장과 대화">
+    <div className="dialogue-top">작업반장 · 최종 확인<button onClick={onClose}>대화 종료 · Esc</button></div>
+    <div className="dialogue-subtitles"><small>작업반장</small><p>{reason?'먼저 현장 작업과 설비 조치를 마쳐 주세요. '+reason:'설비 조치를 마쳤군요. 작업 조건과 점검 결과를 최종 확인하겠습니다.'}</p>
+      <div className="dialogue-actions"><button data-task="verify" disabled={!!reason||!!round.pending} onClick={()=>onTask('verify')}>최종 확인 요청 · 체험 완료</button></div>
+    </div>
+  </section>
+}

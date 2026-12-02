@@ -2,8 +2,9 @@
   "name": "safebuild",
   "private": true,
   "scripts": {
-    "setup": "npm --prefix client install && python -m pip install -r agent/requirements.txt",
-    "dev": "concurrently -k -n 3D,AGENT -c cyan,green \"npm --prefix client run dev\" \"python -m uvicorn app.main:app --app-dir agent --reload --reload-dir agent --port 8000\""
+    "setup": "npm --prefix client install && node tools/python.mjs -m pip install --only-binary=:all: -r agent/requirements.txt",
+    "dev": "concurrently -k -n 3D,AGENT -c cyan,green \"npm --prefix client run dev\" \"node tools/python.mjs -m uvicorn app.main:app --app-dir agent --reload --reload-dir agent --port 8000\"",
+    "test:review": "node --test client/src/endingReview.test.js && node tools/python.mjs -m unittest discover -s agent/tests"
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.1.1",

@@ -17,10 +17,15 @@ export function caseMotionAt(kind,t){
  const hit=smooth((t-CASE_HIT)/.35),fall=smooth((t-11.9)/1.35),cycle=Math.sin(Math.min(t,9)*2.6),fine=Math.sin(Math.min(t,9)*5)
  const s={kind,t,hit,fall,position:[0,0,.95],yaw:Math.PI,rotation:[0,Math.PI,0],right:[.18,1.15,.48],left:[-.18,1.15,.48],tool:[0,1.15,.48],toolRotation:[0,0,0],held:true,walkDistance:0,lean:.05,load:[0,1.65,0],loadAngle:0,carZ:0,panelDrop:0,rotor:Math.min(t,CASE_HIT)*4,flow:0,effect:0,stage:t<CASE_HIT?'work':'accident'}
  if(kind==='lathe'){
-  const pull=smooth((t-CASE_HIT)/.65),brace=smooth((t-11.65)/.65)
-  s.position=[-.12*pull,-.10*brace,.65-.04*pull];s.lean=.22+.28*pull
-  s.tool=[.12*cycle,1.245,.035];s.right=[s.tool[0]+.15,1.26-.065*pull,.065+.025*pull];s.left=[s.tool[0]-.15,1.26,.065+.20*brace]
-  s.held=true;s.rotor=Math.min(t,11.8)*4;s.wrap=pull
+  const pull=smooth((t-CASE_HIT)/.55),brace=smooth((t-11.55)/.55)
+  const strain=Math.sin(Math.max(0,t-12.1)*11)*.025*brace
+  s.position=[-.10*pull,-.09*brace,.65-.08*pull];s.lean=.22+.38*pull+strain
+  s.tool=[.12*cycle,1.245,.035]
+  // The caught hand follows the shaft surface, then stays pinned while the free hand braces.
+  const angle=1.65*pull
+  s.right=[s.tool[0]+.15,1.17+.09*Math.cos(angle),.09*Math.sin(angle)+.065*(1-pull)]
+  s.left=[s.tool[0]-.15-.12*brace,1.26-.20*brace,.065+.27*brace]
+  s.held=true;s.rotor=Math.min(t,12.15)*4;s.wrap=pull
  }
  if(kind==='roller'){
   const feed=smooth((t-9)/2.2),pull=smooth((t-CASE_HIT)/.65),brace=smooth((t-11.65)/.65)

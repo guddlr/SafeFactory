@@ -12,5 +12,5 @@ export default defineConfig({
     main: fileURLToPath(new URL('./index.html', import.meta.url)),
     review: fileURLToPath(new URL('./review.html', import.meta.url)),
   } } },
-  server: { fs: { allow: ['..'] } },
+  server: { fs: { allow: ['..'] }, proxy: { '/api': 'http://127.0.0.1:8000' } },
 })

@@ -13,6 +13,12 @@ if not exist client\node_modules (
   call npm run setup || goto :fail
 )
 
+rem Python dependencies may have failed even when client/node_modules exists.
+node tools/python.mjs -c "import fastapi, uvicorn, httpx, dotenv; from pydantic import BaseModel" >nul 2>&1
+if errorlevel 1 (
+  node tools/python.mjs -m pip install --only-binary=:all: -r agent/requirements.txt || goto :fail
+)
+
 echo.
 echo [SafeBuild] 3D 화면: http://localhost:5173
 echo [SafeBuild] 서버 API: http://localhost:8000/docs

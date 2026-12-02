@@ -1,5 +1,10 @@
 import './experience.css'
 import AdminScenarios from './AdminScenarios.jsx'
+import EndingReview from './EndingReview.jsx'
+import HintNotebook from './HintNotebook.jsx'
+import { HintPanel, InvestigationScene, InspectionFocus, PlatformReplacement, ProximityInteraction, DialogueCamera, Dialogue, ForemanDialogue } from './Investigation.jsx'
+import { freshInvestigation, hintsFor, canSelectTarget, clueTarget, safetyTasks, taskBlock, actionBlock, investigationComplete, foremanFor, foremanLocation } from './scenarioHints.js'
+import { retryState } from './endingReview.js'
 import ConveyorLine from './ConveyorLine.jsx'
 import Housekeeping from './Housekeeping.jsx'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -7,7 +12,7 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import FreeControls from './FreeControls.jsx'
 import { CameraStart, Factory, MapObject, Zones } from './Scene3D.jsx'
-import { ACTIONS, POINTS_PER_SCENARIO, PASS_SCORE, actionsFor, applyFix, isInteractive, finalResult, isFixed, judge, scenarioScore } from './exam.js'
+import { ACTIONS, POINTS_PER_SCENARIO, PASS_SCORE, equipmentActionsFor, applyFix, finalResult, isFixed, judge, scenarioScore } from './exam.js'
 import { actionLabel } from './actionLabels.js'
 import { ACTION_DURATION_MS } from './actionMotion.js'
 import { applyCaseVariant, radius } from './caseVariant.js'
@@ -92,6 +97,7 @@ function newRound(sc) {
     selected: null, // 'hazard' | 'p0'...
     pending: null,
     completedAt: null,
+    investigation: freshInvestigation(),
     startedAt: Date.now(),
   }
 }
@@ -163,7 +169,7 @@ function DevExpose() {
   return null
 }
 
-function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine }) {
+function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, interactive }) {
   // cine: 사고 장면 중 { clock, fx, run } — 위험 설비를 기울일 수 있게 감싸고, run 이면 프레스를 가동 상태로
   const [hovered, setHovered] = useState(null)
   // 딸린 사람: 지시하면 물러서 멈추고, 조치가 끝나면 안전 확인 (reactions.js)
@@ -171,7 +177,7 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine }) {
   const hazardPeople = useMemo(() => attachAfter(sc.hazard.attach, hazardMode), [sc, hazardMode])
   const objects = useMemo(() => [
     { key: 'hazard', spec: sc.hazard },
-    ...(DEV_REVIEW || sc.hazard.program==='roof' ? [] : sc.props).map((p, i) => ({ key: `p${i}`, spec: p })),
+    ...(DEV_REVIEW || sc.hazard.program==='roof' ? [foremanFor(sc)] : sc.props.some(p=>p.foreman)?sc.props:[...sc.props,foremanFor(sc)]).map((p, i) => ({ key: `p${i}`, spec: p })),
   ], [sc])
   return (
     <>
@@ -197,6 +203,7 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine }) {
           )
         }
         const nodes = key === 'hazard' ? round.nodes : spec.nodes
+        if(key==='hazard'&&sc.id==='s06'&&nodes.outrigger&&!cine)return <PlatformReplacement key={key} spec={spec}  detailed={detailed}/>
         const ring = key === 'hazard' && round.completedAt ? '#42b883' : round.selected === key ? '#f5c518' : round.marked[key] ? '#8fa3b8' : null
         return (
           <MapObject
@@ -206,17 +213,21 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine }) {
             animate={key === 'hazard' && motionEnabled}
             detailed={detailed}
             ring={ring}
-            showLabel={hovered === key || round.selected === key}
-            onSelect={isInteractive(spec) ? () => setSelected(key) : undefined}
+            showLabel={false}
+            
+            
+            safetyChecks={key === 'hazard' ? round.investigation?.checks : undefined}
             attach={key === 'hazard' ? hazardPeople : round.stopped[key] && spec.attach ? attachAfter(spec.attach, 'stopped') : undefined}
-            stopped={round.stopped[key]}
+            stopped={round.stopped[key] || sc.id==='s03' && round.instructed && spec.model.endsWith('/forklift.glb')}
             workStopped={key==='hazard'&&round.instructed}
             badge={round.stopped[key] && spec.model.startsWith('characters/') ? { text: '작업 중지', color: '#d97706' } : undefined}
             flash={round.flash?.key === key ? round.flash.at : null}
-            onHover={(on) => setHovered((h) => (on ? key : h === key ? null : h))}
+            onHover={interactive && key === 'hazard' ? (on) => setHovered((h) => (on ? key : h === key ? null : h)) : undefined}
           />
         )
       })}
+      <InvestigationScene sc={sc} round={round} onSelect={setSelected} enabled={interactive && !cine} />
+      {interactive && <InspectionFocus sc={sc} round={round} focus={round.investigation?.focus} />}
       {!cine && <CameraStart pos={(CAM_OVERRIDE ?? sc.camera).pos} target={(CAM_OVERRIDE ?? sc.camera).target} />}
     </>
   )
@@ -238,9 +249,12 @@ export default function App() {
   const cineClock = useCallback(() => DEV_CINE ?? (cineStart.current == null ? 0 : (performance.now() - cineStart.current) / 1000), [])
   const [idx, setIdx] = useState(START_AT)
   const [round, setRound] = useState(() => newRound(SCENARIOS[START_AT]))
+  const [showInvestigation, setShowInvestigation] = useState(false)
+  const [showNotebook,setShowNotebook]=useState(false)
+  const [nearby, setNearby] = useState(null)
   const [results, setResults] = useState([])
-  const [motionEnabled, setMotionEnabled] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [detailed, setDetailed] = useState(() => new URLSearchParams(location.search).get('graphics') !== 'basic')
+  const motionEnabled = true
+  const detailed = true
   useEffect(() => {
     if (phase !== 'select'&&phase!=='admin') return
     let i = 0
@@ -260,23 +274,68 @@ export default function App() {
     [idx, mode, accCase],
   )
   const lastResult = results[results.length - 1]
+  useEffect(()=>{setShowNotebook(false)},[sc.id,phase])
+  useEffect(()=>{
+    if(phase!=='play')return
+    const down=e=>{
+      if(e.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return
+      if(e.code==='KeyH'||showNotebook&&e.code==='Escape'){
+        e.preventDefault();e.stopImmediatePropagation()
+        if(!e.repeat)setShowNotebook(open=>e.code==='Escape'?false:!open)
+      }else if(showNotebook&&['KeyE','Space'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation()}
+      else if(e.code==='Escape'&&showInvestigation&&round.selected==='hazard'){e.preventDefault();setShowInvestigation(false);setSelected(null)}
+    }
+    window.addEventListener('keydown',down,true)
+    return()=>window.removeEventListener('keydown',down,true)
+  },[phase,showNotebook,showInvestigation,round.selected])
 
-  const setSelected = (key) => phase === 'play' && !busy.current && setRound((r) => ({ ...r, selected: key }))
+  const setSelected = (key) => {
+    if (phase !== 'play' || key && (busy.current || !canSelectTarget(sc,key))) return
+    const recordClues=key==='records'?(hintsFor(sc)?.clues.filter(c=>clueTarget(c)==='records')??[]):[]
+    setRound(r => ({ ...r, selected:key, investigation:{...(r.investigation??freshInvestigation()),activeClue:null,seen:{...r.investigation?.seen,...Object.fromEntries(recordClues.map(c=>[c.id,Date.now()]))}} }))
+    if(key)setShowInvestigation(true)
+  }
+  const readClue = id => {
+    const clue=hintsFor(sc)?.clues.find(c=>c.id===id)
+    if(!clue || phase!=='play')return
+    setRound(r=>({...r,selected:clueTarget(clue),investigation:{...(r.investigation??freshInvestigation()),activeClue:id,seen:{...r.investigation?.seen,[id]:Date.now()}}}))
+  }
+  const requestTask = id => {
+    if(phase!=='play'||busy.current||round.completedAt)return
+    if(id==='verify'&&(!showInvestigation||round.selected!=='foreman'))return
+    const task=safetyTasks(sc).find(t=>t.id===id)
+    if(!task||taskBlock(sc,round,task))return
+    const r=round
+      const next={...r,message:task.message,instructed:r.instructed||id==='stop',investigation:{...(r.investigation??freshInvestigation()),checks:{...r.investigation?.checks,[id]:Date.now()}}}
+      // The scored stop action remains a real action in cases which require it.
+      if(id==='stop'){
+        const v=judge({kind:'hazard'},'instruct_worker',sc.hazard,r.nodes)
+        if(v.fix){next.nodes=applyFix(r.nodes,v.fix);next.log=[...r.log,{t:Date.now(),target:'hazard',action:'instruct_worker',label:actionLabel(sc.hazard,'instruct_worker',r.nodes),result:v.result,penalty:0}]}
+      }
+      if(investigationComplete(sc,next))next.completedAt=Date.now()
+      setRound(next)
+      if(id==='verify'&&next.completedAt){setShowInvestigation(false);finish(true,next)}
+  }
 
   const finish = (solved, r) => {
     if (submitted.current || busy.current) return
     submitted.current = true
     const res = {
+      attemptId: crypto.randomUUID(), caseId: accCase?.id ?? sc.explain.case?.id ?? sc.explain.case?.boardno,
       id: sc.id, title: sc.title, sif: sc.hazard.sif, solved,
       penalties: r.penalties, score: scenarioScore(r.penalties, solved),
       seconds: Math.round(((r.completedAt ?? Date.now()) - r.startedAt) / 1000), log: r.log,
+      investigation: r.investigation,
     }
     setResults((rs) => [...rs, res])
     setPhase('solved')
   }
 
   const act = (actionId) => {
-    if (phase !== 'play' || busy.current || submitted.current || round.completedAt || !round.selected) return
+    if (phase !== 'play' || busy.current || submitted.current || round.completedAt || round.selected !== 'hazard') return
+    if(!equipmentActionsFor(sc.hazard,round.nodes).some(a=>a.id===actionId))return
+    const blocked=actionBlock(sc,round,actionId)
+    if(blocked){setRound(r=>({...r,message:blocked}));return}
     const key = round.selected
     const target = key === 'hazard' ? { kind: 'hazard' } : { kind: 'prop' }
     const spec = key === 'hazard' ? sc.hazard : sc.props[+key.slice(1)]
@@ -296,6 +355,7 @@ export default function App() {
       else if (spec.model.startsWith('characters/') || spec.attach?.some((a) => a.model?.startsWith('characters/'))) next.stopped = { ...round.stopped, [key]: true }
     }
     if (['wrong', 'order', 'dismissed'].includes(result)) {
+      if(result==='wrong'||result==='dismissed')next.message=`${MSG[result]} ${hintsFor(sc).wrong}`
       const at = performance.now()
       next.flash = { key, at }
       setTimeout(() => setRound((r) => (r.flash?.at === at ? { ...r, flash: null } : r)), FLASH_MS)
@@ -311,10 +371,10 @@ export default function App() {
           setRound((r) => ({
             ...r, pending: null,
             message: MSG.ok(label),
-            completedAt: isFixed(sc.hazard, r.nodes) ? Date.now() : null,
+            completedAt: investigationComplete(sc, r) ? Date.now() : null,
           }))
         }, ACTION_DURATION_MS)
-      } else if (isFixed(sc.hazard, next.nodes)) next.completedAt = Date.now()
+      } else if (investigationComplete(sc, next)) next.completedAt = Date.now()
     }
     setRound(next)
   }
@@ -332,6 +392,11 @@ export default function App() {
   const restart = () => {
     clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
     setResults([]); setIdx(0); setRound(newRound(SCENARIOS[0])); setPhase('play')
+  }
+
+  const retryCase = () => {
+    clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
+    setRound({...retryState(sc),investigation:freshInvestigation()}); setShowInvestigation(false); setPhase('play')
   }
 
   // 사고 유형 체험: 유형을 고르면 그 유형의 실제 사례 1건을 무작위로 뽑아 연결된 맵을 연다
@@ -401,11 +466,11 @@ export default function App() {
     : sc.explain.case
 
   const totalSoFar = results.reduce((s, r) => s + r.score, 0)
-  const selSpec = round.selected === 'hazard' ? sc.hazard : round.selected ? sc.props[+round.selected.slice(1)] : null
+  const selSpec = round.selected === 'hazard' ? sc.hazard : null
 
   return (
     <>
-      <Canvas frameloop={phase==='admin'?'demand':'always'} shadows dpr={[1, 1.5]} gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1 }} camera={{ position: sc.camera.pos, fov: 60 }} onPointerMissed={() => setSelected(null)}>
+      <Canvas frameloop={phase==='admin'?'demand':'always'} shadows dpr={[1, 1.5]} gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1 }} camera={{ position: sc.camera.pos, fov: 60 }} >
         <color attach="background" args={[sc.hazard.program==='roof' ? '#b9d6e4' : sc.night ? '#20272b' : '#dfe4e0']} />
         <NightMode on={!!sc.night} />
         {sc.hazard.program==='roof'?<><hemisphereLight args={['#e5f2ff','#a4a28d',2.1]}/><directionalLight position={[-7,14,9]} intensity={2.4} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={18} shadow-camera-bottom={-18}/></>:detailed ? <WorkshopLighting /> : <>
@@ -414,13 +479,24 @@ export default function App() {
             shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={22} shadow-camera-bottom={-22} />
         </>}
         <Suspense fallback={null}>
-          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed}
+          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'}
             cine={phase === 'cutscene' ? { clock: cineClock, fx: script?.fx, run: script?.fx === 'run' && vt >= CUT.moment } : null} />
           <Ready key={`ready-${sc.id}-${sc.variant?.caseId ?? 'base'}`} onReady={onMapReady} />
         </Suspense>
         <DevExpose />
-        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} />}
+        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!showInvestigation&&!showNotebook&&!round.pending} onNearby={setNearby} onInteract={setSelected}/>
+        <DialogueCamera sc={sc} round={round} active={phase==='play'&&showInvestigation&&['witness','foreman'].includes(round.selected)} targetId={round.selected==='foreman'?'foreman':'witness'}/>
+
+        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(showInvestigation||showNotebook))} />}
       </Canvas>
+      {phase==='play'&&!showInvestigation&&!showNotebook&&nearby&&<button className="interaction-prompt" onClick={()=>setSelected(nearby)}><kbd>E</kbd><span>상호작용</span><small>{nearby==='witness'?'작업자와 대화':nearby==='foreman'?'작업반장과 대화':nearby==='records'?'기록·점검표 확인':'설비 조작'}</small></button>}
+      {phase==='play'&&showNotebook&&<HintNotebook sc={sc} round={round} onClose={()=>setShowNotebook(false)} onHelp={()=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),helpLevel:Math.min(3,(r.investigation?.helpLevel??0)+1)}}))}/>}
+      {phase==='play'&&showInvestigation&&round.selected==='foreman'&&<ForemanDialogue sc={sc} round={round} onTask={requestTask} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
+      {phase==='play'&&showInvestigation&&round.selected==='witness'&&<Dialogue key={sc.id} sc={sc} round={round} onRead={readClue} onTask={requestTask} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
+      {phase==='play'&&showInvestigation&&round.selected==='records'&&<HintPanel sc={sc} round={round} onSelect={setSelected} onRead={readClue} onTask={requestTask}
+        onClose={()=>{setShowInvestigation(false);setSelected(null)}}
+        onFocus={target=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),focus:{target,at:Date.now()}}}))}
+        onHelp={()=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),helpLevel:Math.min(3,(r.investigation?.helpLevel??0)+1)}}))}/>}
       {phase==='admin'&&<AdminScenarios types={ACCIDENT_TYPES} scenarios={SCENARIOS} onOpen={openAdminCase} onClose={()=>{setAdminMode(false);toSelect()}}/>}
       {adminMode&&phase!=='admin'&&<nav className="admin-toolbar" aria-label="관리자 이동"><b>{sc.id.toUpperCase()} · {sc.title}</b><button onClick={openAdmin}>24개 목록</button><button onClick={()=>startCutscene(false)}>영상 다시 보기</button>{phase!=='play'&&<button onClick={()=>{exitFullscreen();setRound(newRound(sc));setPhase('play')}}>현장 체험</button>}</nav>}
 
@@ -509,6 +585,8 @@ export default function App() {
             {isCase ? `${accType.label} · 실제 사례 기반` : `상황 ${idx + 1} / ${EXAM_COUNT} · 누적 ${totalSoFar}점`}
           </div>
           <div className="field-title">{sc.title}</div>
+          <p className="interaction-instructions">이동 WASD · 높이 Q/R · 단서 {Object.keys(round.investigation?.seen??{}).length}/6</p>
+          <button className="notebook-launch" onClick={()=>setShowNotebook(true)}><kbd>H</kbd> 힌트 다시보기</button>
           {isCase ? (
             <div style={{ fontSize: 13, color: '#444', marginTop: 4 }}>
               <span style={{ color: '#c0392b' }}>사례: {accCase.title}</span>
@@ -528,13 +606,17 @@ export default function App() {
           ) : selSpec ? (
             <div style={{ marginTop: 10 }}>
               <b>{selSpec.name}</b>
+              <button className="equipment-close" onClick={()=>{setShowInvestigation(false);setSelected(null)}}>조작 종료 · Esc</button>
+              <p style={{fontSize:13,lineHeight:1.6,margin:'6px 0'}}>필요한 설비 조치만 표시됩니다. {sc.hazard.ordered?'올바른 순서로 하나씩 선택하세요.':'남은 조치를 하나씩 완료하세요.'} 완료한 조치는 목록에서 사라집니다.</p>
+              <small>남은 설비 조치 {equipmentActionsFor(selSpec,round.nodes).length}개 · 작업자 지시는 대화에서 진행</small>
               <div style={grid}>
-                {actionsFor(selSpec,round.selected==='hazard'?round.nodes:selSpec.nodes).map((a) => <button key={a.id} disabled={!!round.pending} style={{ ...btn, ...(round.pending ? disabledBtn : {}) }} onClick={() => act(a.id)}>{a.label}</button>)}
+                {equipmentActionsFor(selSpec,round.nodes).map((a) => <button key={a.id} data-action={a.id} disabled={!!round.pending} style={{ ...btn, ...(round.pending ? disabledBtn : {}) }} onClick={() => act(a.id)}>{a.label}</button>)}
               </div>
             </div>
           ) : (
-            <div style={{ marginTop: 10, color: '#888', fontSize: 13 }}>물체를 클릭해서 조치를 고르세요.</div>
+            <div style={{ marginTop: 10, color: '#607267', fontSize: 13 }}>표시된 작업자·기록·설비를 조사하세요. 배경 소품은 선택되지 않습니다.</div>
           )}
+          {!round.completedAt&&isFixed(sc.hazard,round.nodes)&&<div className="hint-pending">설비 조치를 완료했습니다. {foremanLocation(sc)}에게 다가가 E키로 대화하고 최종 확인을 요청하세요. 노란 안전모를 찾아보세요.</div>}
           {round.message && <div role="status" aria-live="polite" style={msg}>
             {round.message}
             {round.pending && <div style={progressTrack}><div key={round.log.length} style={{ ...progressBar, animation: `action-progress ${ACTION_DURATION_MS}ms linear forwards` }} /></div>}
@@ -552,12 +634,8 @@ export default function App() {
           <div className="field-controls">
             WASD·방향키 이동 (Shift 빠르게, Q/E 아래·위) · 드래그 둘러보기 · 오른쪽 드래그 이동 · 휠 다가가기
           </div>
-          <label className="field-option">
-            <input type="checkbox" checked={motionEnabled} disabled={!!round.pending} onChange={(e) => setMotionEnabled(e.target.checked)} />조치 애니메이션
-          </label>
-          <label className="field-option">
-            <input type="checkbox" checked={detailed} disabled={!!round.pending} onChange={(e) => setDetailed(e.target.checked)} />고품질 그래픽
-          </label>
+          
+          
           {!round.completedAt && <button disabled={!!round.pending} style={{ ...btn, marginTop: 8, fontSize: 12, ...(round.pending ? disabledBtn : {}) }} onClick={skip}>이 구역 포기 (0점)</button>}
         </div>
       )}
@@ -575,6 +653,8 @@ export default function App() {
               {sc.explain.unsafe} <span style={{ color: '#888' }}>({sc.explain.type}{sc.explain.sif ? ' · 사망사고급' : ''})</span>
             </Section>
             <Section title="올바른 조치">{sc.explain.fix}</Section>
+            <Section title="관찰에서 해결까지">{hintsFor(sc).deduction}<p>{hintsFor(sc).solution}</p><small>확인한 단서 {Object.keys(lastResult.investigation?.seen??{}).length}/6 · 도움말 {lastResult.investigation?.helpLevel??0}단계 사용</small></Section>
+            <EndingReview key={lastResult.attemptId} sc={sc} result={lastResult} />
             {sc.explain.law?.length > 0 && (
               <Section title="근거 법령">
                 {sc.explain.law.map((l, i) => (
@@ -595,6 +675,7 @@ export default function App() {
             {isCase ? (
               <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
                 <button style={{ ...btn, flex: 1 }} onClick={toSelect}>사고 유형 다시 고르기</button>
+                <button style={{ ...btnPrimary, flex: 1 }} onClick={retryCase}>같은 사례 재도전</button>
                 <button style={{ ...btnPrimary, flex: 1 }} onClick={() => pickCase(accType)}>{accType.label} 다른 사례 →</button>
               </div>
             ) : (

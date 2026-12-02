@@ -1,11 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { OBJECT_ACTIONS, actionsFor, isInteractive, judge, applyFix, isFixed } from './exam.js'
+import { OBJECT_ACTIONS, actionsFor, equipmentActionsFor, isInteractive, judge, applyFix, isFixed } from './exam.js'
 
 const dir = new URL('../../shared/scenarios/', import.meta.url)
 const scenarios = readdirSync(dir).map((f) => JSON.parse(readFileSync(new URL(f, dir), 'utf8')))
 const ids = (spec) => actionsFor(spec).map((a) => a.id)
+
+test('equipment-only choices solve all 24 cases after dialogue without distractors or repeated work',()=>{
+  for(const sc of scenarios){
+    const h=sc.hazard
+    let nodes={...h.state}
+    const stop=judge({kind:'hazard'},'instruct_worker',h,nodes)
+    if(stop.fix)nodes=applyFix(nodes,stop.fix)
+    for(const f of h.fix.filter(f=>f.action!=='instruct_worker')){
+      const choices=equipmentActionsFor(h,nodes).map(a=>a.id)
+      assert.ok(choices.includes(f.action),`${sc.id}: required repair is reachable`)
+      assert.ok(!choices.includes('instruct_worker')&&!choices.includes('not_hazard'))
+      assert.ok(choices.every(id=>h.fix.some(f=>f.action===id)),`${sc.id}: no distractors`)
+      if(h.ordered){
+        const later=choices.find(id=>id!==f.action)
+        if(later)assert.equal(judge({kind:'hazard'},later,h,nodes).result,'order')
+      }
+      const v=judge({kind:'hazard'},f.action,h,nodes)
+      assert.equal(v.result,'ok',sc.id);nodes=applyFix(nodes,v.fix)
+    }
+    assert.ok(isFixed(h,nodes),sc.id)
+    assert.deepEqual(equipmentActionsFor(h,nodes),[],`${sc.id}: completed repairs disappear`)
+  }
+})
 
 test('action buttons name the object and instruction, including successive installations',()=>{
   const fence=scenarios.find(s=>s.hazard.id==='H-HIT-01').hazard

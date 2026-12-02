@@ -3,24 +3,27 @@ import {anatomicalPalm} from './anatomicalArm.js'
 import {lookAtWorkTarget} from './workerPose.js'
 
 export function caughtHands(id,t){
- const caught=Math.max(0,Math.min(1,(t-13)/.35))
- const work=Math.sin(Math.min(t,13)*2.2)*.025*(1-caught)
+ const start=id==='H-CAUGHT-01'?11.6:13
+ const caught=Math.max(0,Math.min(1,(t-start)/.35))
+ const work=Math.sin(Math.min(t,start)*2.2)*.025*(1-caught)
  return id==='H-CAUGHT-02'
   ? {right:[.10,1.015,.34+work*(1-caught)],left:[-.08,1.16,.50],caught}
-  : {right:[1.38,.82,.40+work],left:[1.13,.88,.46],caught}
+  : {right:[1.38+.045*caught,.82-.075*caught,.40+work-.10*caught],left:[1.13-.12*caught,.88+.08*caught,.46+.09*caught],caught}
 }
 export function applyCaughtWork(bones,frame,root,id,t){
  const state=caughtHands(id,t)
  if(id==='H-CAUGHT-01'){
-  bones.Hips.position.y-=.065
+  bones.Hips.position.y-=.065+.045*state.caught
   for(const side of ['Left','Right']){
-   bones[`${side}UpLeg`]?.rotateX(-.35)
-   bones[`${side}Leg`]?.rotateX(.70)
+   bones[`${side}UpLeg`]?.rotateX(-.35-.12*state.caught)
+   bones[`${side}Leg`]?.rotateX(.70+.24*state.caught)
   }
  }
  // Keep pelvis and feet outside the machine. Only the spine flexes slightly;
  // rotating the whole actor about the feet drove the torso through the bed.
- bones.Spine?.rotateX((id==='H-CAUGHT-02'?.66:.48)+.04*state.caught)
+ const strain=id==='H-CAUGHT-01'?Math.sin(Math.max(0,t-12.1)*12)*.025*state.caught:0
+ bones.Spine?.rotateX((id==='H-CAUGHT-02'?.66:.48)+(id==='H-CAUGHT-01'?.23:.04)*state.caught+strain)
+ if(id==='H-CAUGHT-01')bones.Spine2?.rotateZ(-.12*state.caught)
  if(id==='H-CAUGHT-02')bones.Spine1?.rotateX(.28)
  bones.Spine1?.rotateY(-.06*state.caught)
  root.updateWorldMatrix(true,true)
