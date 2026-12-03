@@ -11,6 +11,11 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Canvas, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import FreeControls from './FreeControls.jsx'
+import TargetMarker from './TargetMarker.jsx'
+import ActionPoints from './ActionPoints.jsx'
+import Stairs from './Stairs.jsx'
+import { climbFor } from './climb.js'
+import { todoList, pendingFixes } from './todoList.js'
 import { CameraStart, Factory, MapObject, Zones } from './Scene3D.jsx'
 import { ACTIONS, POINTS_PER_SCENARIO, PASS_SCORE, equipmentActionsFor, applyFix, finalResult, isFixed, judge, scenarioScore } from './exam.js'
 import { actionLabel } from './actionLabels.js'
@@ -73,6 +78,8 @@ const CAM_OVERRIDE = (() => {
   return v?.length === 6 && v.every(Number.isFinite) ? { pos: v.slice(0, 3), target: v.slice(3) } : null
 })()
 
+// 1인칭 시점 눈높이 (m)
+const EYE_HEIGHT = 1.6
 const ACTION_LABEL = Object.fromEntries(ACTIONS.map((a) => [a.id, a.label]))
 const MSG = {
   ok: (label) => `${label} 완료`,
@@ -169,9 +176,24 @@ function DevExpose() {
   return null
 }
 
-function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, interactive }) {
+function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, interactive, nearby, guide, onPoints, onPickAction, overlay = false }) {
   // cine: 사고 장면 중 { clock, fx, run } — 위험 설비를 기울일 수 있게 감싸고, run 이면 프레스를 가동 상태로
   const [hovered, setHovered] = useState(null)
+  // 기록·설비는 가까이 가서 마우스 클릭으로 연다 (대화는 E키, Investigation.jsx ProximityInteraction)
+  const hazardRef = useRef()
+  const inReach = (id) => !!nearby?.reach?.includes(id)
+  useEffect(() => { if (!nearby?.reach?.length) document.body.style.cursor = '' }, [nearby])
+  const clickToUse = (id) => ({
+    onClick: (e) => { if (!interactive || cine || !inReach(id) || e.delta > 6) return; e.stopPropagation(); setSelected(id) },
+    onPointerOver: (e) => { if (interactive && inReach(id)) { e.stopPropagation(); document.body.style.cursor = 'pointer' } },
+    onPointerOut: () => { document.body.style.cursor = '' },
+  })
+  const foreman = foremanFor(sc)
+  // 시작 위치가 정해진 현장(S16 지붕 등): 플레이가 시작되면 그 자리, 1인칭 눈높이에서 시작
+  const playView = useMemo(() => {
+    const start = interactive && climbFor(sc)?.start
+    return start ? { pos: [start.pos[0], start.feet + EYE_HEIGHT, start.pos[2]], target: start.look } : null
+  }, [sc, interactive])
   // 딸린 사람: 지시하면 물러서 멈추고, 조치가 끝나면 안전 확인 (reactions.js)
   const hazardMode = round.completedAt ? 'safe' : round.instructed ? 'stopped' : null
   const hazardPeople = useMemo(() => attachAfter(sc.hazard.attach, hazardMode), [sc, hazardMode])
@@ -203,9 +225,9 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, inter
           )
         }
         const nodes = key === 'hazard' ? round.nodes : spec.nodes
-        if(key==='hazard'&&sc.id==='s06'&&nodes.outrigger&&!cine)return <PlatformReplacement key={key} spec={spec}  detailed={detailed}/>
+        if(key==='hazard'&&sc.id==='s06'&&nodes.outrigger&&!cine)return <group key={key} ref={hazardRef}><PlatformReplacement spec={spec}  detailed={detailed}/></group>
         const ring = key === 'hazard' && round.completedAt ? '#42b883' : round.selected === key ? '#f5c518' : round.marked[key] ? '#8fa3b8' : null
-        return (
+        const object = (
           <MapObject
             key={key}
             spec={spec}
@@ -225,10 +247,15 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, inter
             onHover={interactive && key === 'hazard' ? (on) => setHovered((h) => (on ? key : h === key ? null : h)) : undefined}
           />
         )
+        return key === 'hazard' ? <group key={key} ref={hazardRef}>{object}</group> : object
       })}
-      <InvestigationScene sc={sc} round={round} onSelect={setSelected} enabled={interactive && !cine} />
+      <group {...clickToUse('records')}><InvestigationScene sc={sc} round={round} onSelect={setSelected} enabled={interactive && !cine} /></group>
+      {!cine && climbFor(sc) && <Stairs sc={sc} climb={climbFor(sc)} />}
+      {interactive && !cine && !overlay && !round.completedAt && <ActionPoints sc={sc} anchor={hazardRef} points={pendingFixes(sc, round)} reach={nearby?.reach} onPoints={onPoints} onPick={onPickAction} />}
+      {interactive && !cine && guide === 'hazard' && <TargetMarker anchor={hazardRef} x={sc.hazard.pos[0]} z={sc.hazard.pos[2]} kicker="여기를 조사하세요" label={sc.hazard.name} />}
+      {interactive && !cine && guide === 'foreman' && <TargetMarker x={foreman.pos[0]} z={foreman.pos[2]} minTop={foreman.pos[1] + 2.1} kicker="최종 확인 요청" label="작업반장" color="#f5c518" />}
       {interactive && <InspectionFocus sc={sc} round={round} focus={round.investigation?.focus} />}
-      {!cine && <CameraStart pos={(CAM_OVERRIDE ?? sc.camera).pos} target={(CAM_OVERRIDE ?? sc.camera).target} />}
+      {!cine && <CameraStart pos={playView?.pos ?? (CAM_OVERRIDE ?? sc.camera).pos} target={playView?.target ?? (CAM_OVERRIDE ?? sc.camera).target} />}
     </>
   )
 }
@@ -252,6 +279,9 @@ export default function App() {
   const [showInvestigation, setShowInvestigation] = useState(false)
   const [showNotebook,setShowNotebook]=useState(false)
   const [nearby, setNearby] = useState(null)
+  // 설비 조작 지점(ActionPoints)의 실제 위치와, 지금 확인 창에 띄운 조치
+  const [actionPoints, setActionPoints] = useState([])
+  const [confirmAction, setConfirmAction] = useState(null)
   const [results, setResults] = useState([])
   const motionEnabled = true
   const detailed = true
@@ -283,11 +313,12 @@ export default function App() {
         e.preventDefault();e.stopImmediatePropagation()
         if(!e.repeat)setShowNotebook(open=>e.code==='Escape'?false:!open)
       }else if(showNotebook&&['KeyE','Space'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation()}
+      else if(e.code==='Escape'&&confirmAction){e.preventDefault();e.stopImmediatePropagation();setConfirmAction(null)}
       else if(e.code==='Escape'&&showInvestigation&&round.selected==='hazard'){e.preventDefault();setShowInvestigation(false);setSelected(null)}
     }
     window.addEventListener('keydown',down,true)
     return()=>window.removeEventListener('keydown',down,true)
-  },[phase,showNotebook,showInvestigation,round.selected])
+  },[phase,showNotebook,showInvestigation,round.selected,confirmAction])
 
   const setSelected = (key) => {
     if (phase !== 'play' || key && (busy.current || !canSelectTarget(sc,key))) return
@@ -332,11 +363,12 @@ export default function App() {
   }
 
   const act = (actionId) => {
-    if (phase !== 'play' || busy.current || submitted.current || round.completedAt || round.selected !== 'hazard') return
+    // 설비 조작 지점을 클릭하고 확인 창에서 '예'를 누르면 들어온다 (ActionPoints → confirmAction)
+    if (phase !== 'play' || busy.current || submitted.current || round.completedAt) return
     if(!equipmentActionsFor(sc.hazard,round.nodes).some(a=>a.id===actionId))return
     const blocked=actionBlock(sc,round,actionId)
     if(blocked){setRound(r=>({...r,message:blocked}));return}
-    const key = round.selected
+    const key = 'hazard'
     const target = key === 'hazard' ? { kind: 'hazard' } : { kind: 'prop' }
     const spec = key === 'hazard' ? sc.hazard : sc.props[+key.slice(1)]
     const label=actionLabel(spec,actionId,key==='hazard'?round.nodes:spec.nodes)
@@ -479,18 +511,35 @@ export default function App() {
             shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={22} shadow-camera-bottom={-22} />
         </>}
         <Suspense fallback={null}>
-          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'}
+          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'} nearby={nearby} onPoints={setActionPoints} onPickAction={setConfirmAction} overlay={showInvestigation||showNotebook}
+            guide={phase==='play'&&!round.completedAt&&!showInvestigation&&!showNotebook?(isFixed(sc.hazard,round.nodes)?'foreman':'hazard'):null}
             cine={phase === 'cutscene' ? { clock: cineClock, fx: script?.fx, run: script?.fx === 'run' && vt >= CUT.moment } : null} />
           <Ready key={`ready-${sc.id}-${sc.variant?.caseId ?? 'base'}`} onReady={onMapReady} />
         </Suspense>
         <DevExpose />
-        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!showInvestigation&&!showNotebook&&!round.pending} onNearby={setNearby} onInteract={setSelected}/>
+        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!showInvestigation&&!showNotebook&&!confirmAction&&!round.pending} onNearby={setNearby} onInteract={setSelected} extra={round.completedAt?[]:actionPoints}/>
         <DialogueCamera sc={sc} round={round} active={phase==='play'&&showInvestigation&&['witness','foreman'].includes(round.selected)} targetId={round.selected==='foreman'?'foreman':'witness'}/>
 
-        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(showInvestigation||showNotebook))} />}
+        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(showInvestigation||showNotebook||confirmAction))} eye={phase==='play'?EYE_HEIGHT:null} floorAt={climbFor(sc)?.floorAt} start={climbFor(sc)?.start} />}
       </Canvas>
-      {phase==='play'&&!showInvestigation&&!showNotebook&&nearby&&<button className="interaction-prompt" onClick={()=>setSelected(nearby)}><kbd>E</kbd><span>상호작용</span><small>{nearby==='witness'?'작업자와 대화':nearby==='foreman'?'작업반장과 대화':nearby==='records'?'기록·점검표 확인':'설비 조작'}</small></button>}
-      {phase==='play'&&showNotebook&&<HintNotebook sc={sc} round={round} onClose={()=>setShowNotebook(false)} onHelp={()=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),helpLevel:Math.min(3,(r.investigation?.helpLevel??0)+1)}}))}/>}
+      {phase==='play'&&!showInvestigation&&!showNotebook&&!confirmAction&&nearby&&<div className="interaction-prompts">
+        {nearby.talk&&<button className="interaction-prompt" onClick={()=>setSelected(nearby.talk)}><kbd>E</kbd><span>대화</span><small>{nearby.talk==='foreman'?'작업반장과 대화':'작업자와 대화'}</small></button>}
+        {nearby.use&&(()=>{const point=actionPoints.find(p=>nearby.reach?.includes(p.id))
+          return <button className="interaction-prompt" onClick={()=>point?setConfirmAction(point.action):setSelected(nearby.use)}><kbd className="mouse">🖱 클릭</kbd><span>{point?point.label:'기록·점검표'}</span><small>{point?'주황색 표시를 클릭해 조작':'점검표를 클릭해 확인'}</small></button>})()}
+      </div>}
+      {phase==='play'&&confirmAction&&(()=>{const label=actionLabel(sc.hazard,confirmAction,round.nodes),blocked=actionBlock(sc,round,confirmAction)
+        return <div className="confirm-backdrop" onClick={e=>{if(e.target===e.currentTarget)setConfirmAction(null)}}>
+          <div className="confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+            <small>{sc.hazard.name} 조작</small>
+            <h3 id="confirm-title">{label}</h3>
+            <p>{blocked?<span className="confirm-block">{blocked}</span>:`'${label}' 조치를 하시겠습니까?`}</p>
+            <div className="confirm-actions">
+              <button className="yes" autoFocus disabled={!!blocked||!!round.pending} onClick={()=>{setConfirmAction(null);act(confirmAction)}}>예</button>
+              <button onClick={()=>setConfirmAction(null)}>아니오</button>
+            </div>
+          </div>
+        </div>})()}
+      {phase==='play'&&showNotebook&&<HintNotebook todo={todoList(sc,round)} sc={sc} round={round} onClose={()=>setShowNotebook(false)} onHelp={()=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),helpLevel:Math.min(3,(r.investigation?.helpLevel??0)+1)}}))}/>}
       {phase==='play'&&showInvestigation&&round.selected==='foreman'&&<ForemanDialogue sc={sc} round={round} onTask={requestTask} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
       {phase==='play'&&showInvestigation&&round.selected==='witness'&&<Dialogue key={sc.id} sc={sc} round={round} onRead={readClue} onTask={requestTask} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
       {phase==='play'&&showInvestigation&&round.selected==='records'&&<HintPanel sc={sc} round={round} onSelect={setSelected} onRead={readClue} onTask={requestTask}
@@ -585,8 +634,8 @@ export default function App() {
             {isCase ? `${accType.label} · 실제 사례 기반` : `상황 ${idx + 1} / ${EXAM_COUNT} · 누적 ${totalSoFar}점`}
           </div>
           <div className="field-title">{sc.title}</div>
-          <p className="interaction-instructions">이동 WASD · 높이 Q/R · 단서 {Object.keys(round.investigation?.seen??{}).length}/6</p>
-          <button className="notebook-launch" onClick={()=>setShowNotebook(true)}><kbd>H</kbd> 힌트 다시보기</button>
+          <p className="interaction-instructions">이동 WASD · 드래그로 둘러보기 · 대화 E · 기록·조작 표시 클릭 · 단서 {Object.keys(round.investigation?.seen??{}).length}/6</p>
+          <button className="notebook-launch" onClick={()=>setShowNotebook(true)}><kbd>H</kbd> 힌트 보기</button>
           {isCase ? (
             <div style={{ fontSize: 13, color: '#444', marginTop: 4 }}>
               <span style={{ color: '#c0392b' }}>사례: {accCase.title}</span>
@@ -603,36 +652,24 @@ export default function App() {
               <div style={{ marginTop: 5, lineHeight: 1.6 }}>변경된 현장을 둘러본 뒤 해설을 확인하세요.</div>
               <button style={{ ...btnPrimary, marginTop: 10, width: '100%' }} onClick={() => finish(true, round)}>해설 보기 →</button>
             </div>
-          ) : selSpec ? (
-            <div style={{ marginTop: 10 }}>
-              <b>{selSpec.name}</b>
-              <button className="equipment-close" onClick={()=>{setShowInvestigation(false);setSelected(null)}}>조작 종료 · Esc</button>
-              <p style={{fontSize:13,lineHeight:1.6,margin:'6px 0'}}>필요한 설비 조치만 표시됩니다. {sc.hazard.ordered?'올바른 순서로 하나씩 선택하세요.':'남은 조치를 하나씩 완료하세요.'} 완료한 조치는 목록에서 사라집니다.</p>
-              <small>남은 설비 조치 {equipmentActionsFor(selSpec,round.nodes).length}개 · 작업자 지시는 대화에서 진행</small>
-              <div style={grid}>
-                {equipmentActionsFor(selSpec,round.nodes).map((a) => <button key={a.id} data-action={a.id} disabled={!!round.pending} style={{ ...btn, ...(round.pending ? disabledBtn : {}) }} onClick={() => act(a.id)}>{a.label}</button>)}
-              </div>
-            </div>
           ) : (
-            <div style={{ marginTop: 10, color: '#607267', fontSize: 13 }}>표시된 작업자·기록·설비를 조사하세요. 배경 소품은 선택되지 않습니다.</div>
+            <div className="todo-block">
+              <div className="todo-title">해야 할 조치 ({todoList(sc,round).filter(t=>t.done).length}/{todoList(sc,round).length})</div>
+              <ul className="todo-list">
+                {todoList(sc,round).map(t=><li key={t.id} className={t.done?'done':''}>
+                  <input type="checkbox" checked={t.done} readOnly tabIndex={-1} aria-label={t.label}/>
+                  <div><span>{t.label}</span><small>{t.kind==='fix'?'설비의 주황색 표시 클릭':t.kind==='foreman'?'작업반장과 E키 대화':'작업자와 E키 대화'}</small></div>
+                </li>)}
+              </ul>
+            </div>
           )}
           {!round.completedAt&&isFixed(sc.hazard,round.nodes)&&<div className="hint-pending">설비 조치를 완료했습니다. {foremanLocation(sc)}에게 다가가 E키로 대화하고 최종 확인을 요청하세요. 노란 안전모를 찾아보세요.</div>}
           {round.message && <div role="status" aria-live="polite" style={msg}>
             {round.message}
             {round.pending && <div style={progressTrack}><div key={round.log.length} style={{ ...progressBar, animation: `action-progress ${ACTION_DURATION_MS}ms linear forwards` }} /></div>}
           </div>}
-          {round.log.some((l) => l.result === 'ok') && (
-            <div style={{ marginTop: 10, fontSize: 12, color: '#34634f' }}>
-              <b>완료한 조치</b>
-              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 5 }}>
-                {round.log.filter((l) => l.result === 'ok').map((l, i, actions) => (
-                  <span key={i} style={actionBadge}>{round.pending && i === actions.length - 1 ? '…' : '✓'} {l.label??ACTION_LABEL[l.action]}</span>
-                ))}
-              </div>
-            </div>
-          )}
           <div className="field-controls">
-            WASD·방향키 이동 (Shift 빠르게, Q/E 아래·위) · 드래그 둘러보기 · 오른쪽 드래그 이동 · 휠 다가가기
+            1인칭 · WASD·방향키로 걷기 (Shift 빠르게) · 드래그로 고개 돌리기 · 휠 한 걸음 앞뒤
           </div>
           
           

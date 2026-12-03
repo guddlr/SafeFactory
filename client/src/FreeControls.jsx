@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { MOUSE, Vector3 } from 'three'
 
@@ -33,10 +33,17 @@ function clampInside(p, yMin = BOUNDS.yMin) {
   p.y = clamp(p.y, yMin, BOUNDS.yMax)
 }
 
-export default function FreeControls({ target, enabled = true }) {
+// 1인칭(eye 가 숫자일 때): 눈높이를 eye(m)에 고정하고, 드래그는 제자리에서 고개 돌리기,
+// WASD 는 바닥을 걷기(걸을 때 머리가 살짝 위아래로 흔들림), 휠은 앞뒤로 한 걸음.
+const FP_PIVOT = 0.1 // 1인칭에서 바라보는 점까지 거리 (거의 0 → 제자리 회전)
+const BOB_HEIGHT = 0.035, BOB_RATE = 9
+
+export default function FreeControls({ target, enabled = true, eye = null, floorAt = null, start = null }) {
   const ref = useRef()
   const held = useRef(new Set())
   const fast = useRef(false)
+  const fpReady = useRef(false), bob = useRef(0), phase = useRef(0), feet = useRef(0)
+  useEffect(() => { fpReady.current = false }, [eye])
 
   useEffect(() => {
     const typing = (e) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName) || e.target?.closest?.('.hint-panel')
@@ -62,14 +69,60 @@ export default function FreeControls({ target, enabled = true }) {
   const right = useRef(new Vector3())
   const move = useRef(new Vector3())
 
+  // 1인칭: 휠로 한 걸음씩 앞뒤 이동
+  const { gl, camera: cam } = useThree()
+  useEffect(() => {
+    if (eye == null || !enabled) return
+    const el = gl.domElement
+    const wheel = (e) => {
+      const c = ref.current
+      if (!c) return
+      e.preventDefault()
+      const d = new Vector3(); cam.getWorldDirection(d); d.y = 0; d.normalize().multiplyScalar(e.deltaY < 0 ? 0.6 : -0.6)
+      limitAxis(d, 'x', cam.position, c.target, -BOUNDS.x, BOUNDS.x)
+      limitAxis(d, 'z', cam.position, c.target, -BOUNDS.z, BOUNDS.z)
+      cam.position.add(d); c.target.add(d)
+    }
+    el.addEventListener('wheel', wheel, { passive: false })
+    return () => el.removeEventListener('wheel', wheel)
+  }, [eye, enabled, gl, cam])
+
   useFrame(({ camera }, dt) => {
     const c = ref.current
     if (!c || !enabled) { held.current.clear(); return }
     const h = held.current
+    if (eye != null) {
+      // 처음 한 번: 눈높이로 내리고, 원래 보던 곳을 그대로 바라보게
+      if (!fpReady.current) {
+        fpReady.current = true; bob.current = 0; feet.current = 0
+        // 시작 위치가 정해진 현장(지붕 등)은 그 자리·발 높이에서 시작
+        if (start) { camera.position.set(start.pos[0], 0, start.pos[2]); feet.current = start.feet ?? 0; c.target.set(...start.look) }
+        camera.position.y = feet.current + eye
+        const look = new Vector3().subVectors(c.target, camera.position)
+        if (look.lengthSq() < 1e-6) camera.getWorldDirection(look)
+        c.target.copy(camera.position).addScaledVector(look.normalize(), FP_PIVOT)
+      }
+      // 조사·대화 화면이 카메라를 옮겨 놓았어도 보는 방향은 유지한 채 제자리 회전점으로
+      const look = move.current.subVectors(c.target, camera.position)
+      if (look.length() > FP_PIVOT + 0.01) c.target.copy(camera.position).addScaledVector(look.normalize(), FP_PIVOT)
+      h.delete('up'); h.delete('down')
+      const walking = ['f', 'b', 'l', 'r'].some((k) => h.has(k))
+      // 걷는 동안 머리가 위아래로 흔들림, 멈추면 천천히 가라앉음. 높이는 눈높이로 맞춤
+      if (walking) phase.current += dt * BOB_RATE * (fast.current ? 1.5 : 1)
+      const nextBob = walking ? Math.sin(phase.current) * BOB_HEIGHT : bob.current * Math.max(0, 1 - dt * 8)
+      // 계단·발판 위에서는 발 높이가 따라 올라감 (climb.js)
+      const ground = floorAt ? floorAt(camera.position.x, camera.position.z, feet.current) : 0
+      feet.current += (ground - feet.current) * Math.min(1, dt * 12)
+      const want = feet.current + eye + nextBob
+      const y = camera.position.y + (want - camera.position.y) * Math.min(1, walking || floorAt ? Math.max(dt * 12, walking ? 1 : 0) : dt * 6)
+      const dy = y - camera.position.y
+      camera.position.y += dy; c.target.y += dy
+      bob.current = nextBob
+    }
     if (h.size) {
       // 걷기 시작하면 바라보는 지점을 시선 방향 2.5 m 앞으로 당김 (보는 방향은 그대로, 1인칭처럼 벽 앞까지 갈 수 있게)
       const look = move.current.subVectors(c.target, camera.position)
-      if (look.length() > WALK_PIVOT + 0.01) c.target.copy(camera.position).addScaledVector(look.normalize(), WALK_PIVOT)
+      if (eye == null && look.length() > WALK_PIVOT + 0.01) c.target.copy(camera.position).addScaledVector(look.normalize(), WALK_PIVOT)
       camera.getWorldDirection(fwd.current)
       fwd.current.y = 0
       fwd.current.normalize()
@@ -105,9 +158,12 @@ export default function FreeControls({ target, enabled = true }) {
       target={target}
       enableDamping
       dampingFactor={0.12}
+      enableZoom={eye == null}
+      enablePan={eye == null}
+      rotateSpeed={eye == null ? 1 : 0.45}
       screenSpacePanning={false}
       zoomToCursor
-      minDistance={0.3}
+      minDistance={eye == null ? 0.3 : 0.01}
       maxDistance={45}
       maxPolarAngle={Math.PI - 0.05}
       panSpeed={1.2}
