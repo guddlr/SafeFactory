@@ -9,7 +9,7 @@ import CinematicFire from './CinematicFire.jsx'
 import {ELECTRIC_EFFECT,electricEffectAt} from './electricEffect.js'
 const WELDER={model:'characters/worker_weld.glb',pos:[0,0,.25],yaw:180,nodes:{helmet:true,hair:false},anim:'weld',task:'welding_seam'}
 const WORKER={model:'characters/worker.glb',pos:[0,0,0],yaw:0,nodes:{helmet:true,hair:false},anim:'inspect'}
-export default function CaseWorkplace({spec,nodes=spec.state??{},clock:externalClock,cinematic=false,onSelect,onHover,ring,showLabel,workStopped=false,detailed=true}){
+export default function CaseWorkplace({spec,nodes=spec.state??{},clock:externalClock,cinematic=false,onSelect,onHover,onWitness,safetyChecks,ring,showLabel,workStopped=false,detailed=true}){
  const frame=useRef(),actor=useRef(),time=useRef(0),flow=useRef(),spark=useRef(),light=useRef()
  const model=useMemo(()=>buildCaseMachine(spec.program),[spec.program])
  const stopped=workStopped||nodes.power_on===false||nodes.stopped||nodes.isolated||nodes.fuel_removed
@@ -18,10 +18,12 @@ export default function CaseWorkplace({spec,nodes=spec.state??{},clock:externalC
  useFrame((_,dt)=>{
   if(!externalClock&&!stopped)time.current+=Math.min(dt,.1)
   const t=clock(),s=updateCaseMachine(model,spec.program,t)
+  if(workStopped&&!cinematic&&model.userData.parts.tool)model.userData.parts.tool.visible=false
+  if(!cinematic&&safetyChecks?.lower&&model.userData.parts?.load){model.userData.parts.load.position.set(0,.58,0);model.userData.parts.load.rotation.set(0,0,0);if(model.userData.parts.slings)model.userData.parts.slings.visible=false}
   if(actor.current){actor.current.position.set(...s.position);actor.current.rotation.set(...s.rotation)}
   if(flow.current){
    const leak=cinematic&&t>=CASE_HIT,working=['washer','silo','stove','filling'].includes(spec.program)
-   flow.current.visible=!!s.flow&&(leak||working)
+   flow.current.visible=!!s.flow&&(leak||working&&!stopped)
    flow.current.children.forEach((m,i)=>{const age=(t*1.3+i*.071)%1,a=i*2.399
     const source=spec.program==='washer'?new Vector3(0,.045,-.52).applyEuler(new Euler(...s.toolRotation)).add(new Vector3(...s.tool)).toArray():spec.program==='co2bank'?[0,1.5,.1]:spec.program==='condensate'?[0,.85,.5]:s.tool
     m.position.set(source[0]+Math.sin(a)*age*.3,source[1]-(spec.program==='silo'?-.2:1)*age*.6,source[2]+(leak?1:-1)*age*.7)
@@ -33,10 +35,10 @@ export default function CaseWorkplace({spec,nodes=spec.state??{},clock:externalC
   if(light.current){light.current.intensity=electric*ELECTRIC_EFFECT.intensity;light.current.position.set(...s.tool)}
  },-1)
  const fire=cinematic&&['silo','stove','solvent'].includes(spec.program)
- return <group ref={frame} position={spec.pos} rotation-y={spec.yaw*Math.PI/180} onClick={e=>{if(onSelect){e.stopPropagation();onSelect()}}} onPointerOver={e=>{e.stopPropagation();onHover?.(true)}} onPointerOut={()=>onHover?.(false)}>
+ return <group ref={frame} position={spec.pos} rotation-y={spec.yaw*Math.PI/180} onClick={onSelect?e=>{e.stopPropagation();onSelect()}:undefined} onPointerOver={onSelect?e=>{e.stopPropagation();onHover?.(true)}:undefined} onPointerOut={onSelect?()=>onHover?.(false):undefined}>
   <primitive object={model}/>
   {spec.program==='solvent'&&<group position={[1.7,0,-.6]}><RealWorker spec={WELDER} frozen detailed={detailed}/></group>}
-  <group ref={actor}><RealWorker spec={WORKER} nodes={WORKER.nodes} frozen cinePose={cinePose} detailed={detailed}/></group>
+  {workStopped&&!cinematic?<group position={spec.program==='roof'?[2.5,2.26,1]:spec.program==='grating'?[1.2,2.1,1.2]:[-2.5,0,2]} onClick={onWitness?e=>{e.stopPropagation();onWitness()}:undefined}><RealWorker spec={WORKER} nodes={WORKER.nodes} frozen standing detailed={detailed}/></group>:<group ref={actor} onClick={onWitness?e=>{e.stopPropagation();onWitness()}:undefined}><RealWorker spec={WORKER} nodes={WORKER.nodes} frozen cinePose={cinePose} detailed={detailed}/></group>}
   <group ref={flow}>{Array.from({length:32},(_,i)=><mesh key={i}><sphereGeometry args={[spec.program==='co2bank'?.035:.012,5,5]}/><meshStandardMaterial color={spec.program==='silo'?'#c6b89d':'#c5e1e8'} transparent opacity={.25} depthWrite={false}/></mesh>)}</group>
   {fire&&<CinematicFire position={spec.program==='silo'?[0,1.3,.5]:[0,.9,.1]} clock={()=>clock()-(spec.program==='solvent'?.7:2.2)} fx="fire"/>}
   <pointLight ref={light} color={ELECTRIC_EFFECT.lightColor} intensity={0} distance={3}/>

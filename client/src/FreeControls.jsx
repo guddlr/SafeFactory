@@ -5,7 +5,7 @@ import { MOUSE, Vector3 } from 'three'
 
 // 공장 안 어디든 다닐 수 있는 카메라 조작
 //  - 왼쪽 드래그: 둘러보기 / 오른쪽 드래그: 바닥을 따라 이동 / 휠: 가리키는 곳으로 다가가기
-//  - WASD·방향키: 걷듯이 이동 (Shift 빠르게), Q/E: 아래/위
+//  - WASD·방향키: 걷듯이 이동 (Shift 빠르게), Q/R: 아래/위
 //  - 공장 벽·지붕 밖으로는 나가지 않음 (BOUNDS)
 
 const BOUNDS = { x: 11.4, z: 19.4, yMin: 0.3, yMax: 8.0 }
@@ -14,7 +14,7 @@ const WALK_PIVOT = 2.5 // 걸을 때 바라보는 지점까지 거리 (m)
 const KEYS = {
   KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b',
   KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r',
-  KeyQ: 'down', KeyE: 'up',
+  KeyQ: 'down', KeyR: 'up',
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -33,15 +33,15 @@ function clampInside(p, yMin = BOUNDS.yMin) {
   p.y = clamp(p.y, yMin, BOUNDS.yMax)
 }
 
-export default function FreeControls({ target }) {
+export default function FreeControls({ target, enabled = true }) {
   const ref = useRef()
   const held = useRef(new Set())
   const fast = useRef(false)
 
   useEffect(() => {
-    const typing = (e) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)
+    const typing = (e) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName) || e.target?.closest?.('.hint-panel')
     const down = (e) => {
-      if (typing(e)) return
+      if (!enabled || typing(e)) return
       fast.current = e.shiftKey
       const k = KEYS[e.code]
       if (k) { held.current.add(k); e.preventDefault() }
@@ -56,7 +56,7 @@ export default function FreeControls({ target }) {
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', clear)
     }
-  }, [])
+  }, [enabled])
 
   const fwd = useRef(new Vector3())
   const right = useRef(new Vector3())
@@ -64,7 +64,7 @@ export default function FreeControls({ target }) {
 
   useFrame(({ camera }, dt) => {
     const c = ref.current
-    if (!c) return
+    if (!c || !enabled) { held.current.clear(); return }
     const h = held.current
     if (h.size) {
       // 걷기 시작하면 바라보는 지점을 시선 방향 2.5 m 앞으로 당김 (보는 방향은 그대로, 1인칭처럼 벽 앞까지 갈 수 있게)
@@ -100,6 +100,7 @@ export default function FreeControls({ target }) {
   return (
     <OrbitControls
       ref={ref}
+      enabled={enabled}
       makeDefault
       target={target}
       enableDamping

@@ -6,7 +6,7 @@ import RealWorker from './RealWorker.jsx'
 const BEFORE_CUT=()=>0
 const WORKER={model:'characters/worker_weld.glb',pos:[1.3,0,1.93],yaw:180,anim:'weld',task:'co2_hole'}
 // The interactive exercise and accident movie share the same welder/drum model.
-export default function Co2Workplace({spec,nodes={},onSelect,onHover,ring,showLabel,flash,detailed,workStopped}) {
+export default function Co2Workplace({spec,nodes={},onSelect,onHover,onWitness,ring,showLabel,flash,detailed,workStopped}) {
   const frame=useRef(),actor=useRef()
   const stopped=nodes.power_on===false
   const clock=useCallback(()=>stopped||workStopped?11.5:0,[stopped,workStopped])
@@ -16,8 +16,8 @@ export default function Co2Workplace({spec,nodes={},onSelect,onHover,ring,showLa
     onPointerOver={onSelect?e=>{e.stopPropagation();onHover?.(true)}:undefined}
     onPointerOut={onSelect?()=>onHover?.(false):undefined}>
     <Co2CuttingStation clock={BEFORE_CUT} powered={!stopped}/>
-    <group ref={actor}><RealWorker spec={WORKER} frozen detailed={detailed}
-      cinePose={{hazardId:'H-FIRE-02',fx:'tilt-fire',clock,workFrame:frame,root:actor,floor:spec.pos[1]}}/></group>
+    <group ref={actor} onClick={onWitness?e=>{e.stopPropagation();onWitness()}:undefined}><RealWorker spec={workStopped?{model:'characters/worker.glb',pos:[-1.8,0,2],yaw:0}:WORKER} frozen standing={!!workStopped} detailed={detailed}
+      cinePose={workStopped?undefined:{hazardId:'H-FIRE-02',fx:'tilt-fire',clock,workFrame:frame,root:actor,floor:spec.pos[1]}}/></group>
     <Text position={[1.3,.48,1.306]} fontSize={.035} color="#fff2c4" maxWidth={.34} textAlign="center">신나 사용 용기</Text>
     {nodes.cleaned&&<group position={[.75,.12,.8]}><mesh><cylinderGeometry args={[.12,.10,.24,24,1,true]}/><meshStandardMaterial color="#b9c8cc" metalness={.6} roughness={.35}/></mesh></group>}
     {nodes.gas_checked&&<group position={[.82,.2,1.15]}>

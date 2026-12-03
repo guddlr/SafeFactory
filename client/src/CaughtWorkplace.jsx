@@ -17,6 +17,6 @@ export default function CaughtWorkplace({spec,nodes={},workStopped,...props}){
  return <group ref={frame} position={spec.pos} rotation-y={spec.yaw*Math.PI/180}>
   <MapObject {...props} attach={[]} spec={{...spec,id:undefined,pos:[0,0,0],yaw:0,attach:[],conveyorLine:undefined}} nodes={nodes}/>
   <ConveyorScrap clock={()=>time.current}/>
-  <group position={[1.2,0,.72]} rotation-y={Math.PI}><group ref={root}><RealWorker spec={WORKER} frozen detailed={props.detailed} cinePose={{hazardId:spec.id,clock:()=>time.current,root,workFrame:frame,floor:spec.pos[1]}}/></group></group>
+  <group position={workStopped?[2.2,0,1.8]:[1.2,0,.72]} rotation-y={Math.PI} onClick={props.onWitness?e=>{e.stopPropagation();props.onWitness()}:undefined}><group ref={root}><RealWorker spec={WORKER} frozen standing={!!workStopped} detailed={props.detailed} cinePose={workStopped?undefined:{hazardId:spec.id,clock:()=>time.current,root,workFrame:frame,floor:spec.pos[1]}}/></group></group>
  </group>
 }

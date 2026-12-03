@@ -222,7 +222,7 @@ const SCALE = (r) => 0.96 + r * 0.08 // 작업자 키 ±4 %
 
 // 운반 받침대 위치 (월드 좌표): 공급대 = 출발점에서 집는 방향으로 '집는 순간 손 거리'만큼 앞,
 // 적재대 = 도착점에서 마지막 진행 방향으로 '놓는 순간 손 거리'만큼 앞. 높이는 그 순간 손 높이 - 박스 절반.
-export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHover, ring, label, detailed = true, cinePose }) {
+export default function RealWorker({ spec, nodes, frozen = false, standing = false, onSelect, onHover, ring, label, detailed = true, cinePose }) {
   const worldScene = useThree(s => s.scene)
   const { scene } = useGLTF(CHAR_URL)
   const animGltfs = useGLTF(CLIP_URLS)
@@ -281,6 +281,9 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
   const mixer = useMemo(() => new AnimationMixer(model), [model])
   const st = useRef({ step: 0, t: 0, action: null, clipId: null, carrying: !!spec.carry, fired: false, yaw: (spec.yaw * Math.PI) / 180 })
   const group = useRef()
+  const dialogueData = useMemo(()=>({dialogueWorker:true}),[])
+  const dialoguePose = useRef(null)
+  const retreat = useRef({from:null,time:0})
   const inspectionTools = useMemo(() => spec.task === 'shipping_inspection' ? createInspectionTools() : null, [spec.task])
   const inspectionPose = useRef(null)
   const proceduralPose = useRef(null)
@@ -324,7 +327,7 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
         fallNeutralPose.current = captureBonePose(bones)
         idle.stop()
       }
-      const [id, t] = (cinePose?.fx === 'impact' || cinePose?.hazardId === 'H-CHEM-01') ? ['walk',0] : FROZEN[spec.model] ?? ['idle', 0]
+      const [id, t] = standing ? ['idle',0] : (cinePose?.fx === 'impact' || cinePose?.hazardId === 'H-CHEM-01') ? ['walk',0] : FROZEN[spec.model] ?? ['idle', 0]
       const c = clips[id]
       if (c) {
         const a = mixer.clipAction(c.clip)
@@ -345,7 +348,7 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
         // 조명 교체 대상은 멈춘 자세의 손끝에 맞춰 한 번 배치한다.
         // 발 높이 보정·작업자 키·사다리 및 작업자 회전을 모두 적용한 좌표를 사용.
         const fingertip = bones.RightHandIndex4 ?? bones.RightHandIndex3 ?? bones.RightHand
-        if (spec.task === 'ceiling_light' && parent && fingertip) {
+        if (!standing && spec.task === 'ceiling_light' && parent && fingertip) {
           parent.updateWorldMatrix(true, true)
           // Author the fixture relative to the standing worker, not to a bent
           // finger in the imported ladder clip. Both palms support its underside.
@@ -386,9 +389,50 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
       st.current.action = null
       st.current.clipId = null
     }
-  }, [frozen, mixer, clips, spec.model, spec.task, r])
+  }, [frozen, standing, mixer, clips, spec.model, spec.task, r])
 
-  useFrame(({ clock }, dt) => {
+  useFrame(()=>{
+    if(!standing&&group.current){retreat.current.from=group.current.getWorldPosition(new Vector3());retreat.current.time=0}
+  },-.5)
+
+  useFrame(({ clock, camera }, dt) => {
+    if(standing&&group.current){
+      dialoguePose.current=null
+      restoreBonePose(fallNeutralPose.current)
+      const state=retreat.current
+      state.time+=Math.min(dt,.1)
+      const p=Math.min(1,Math.max(0,(state.time-.25)/1.4)),ease=p*p*(3-2*p)
+      group.current.position.set(...spec.pos)
+      if(state.from&&p<1){
+        const target=group.current.getWorldPosition(new Vector3()),from=state.from.clone()
+        from.y=target.y
+        group.current.position.copy(group.current.parent.worldToLocal(from.lerp(target,ease)))
+        const step=Math.sin(p*Math.PI*6)*.22*Math.sin(p*Math.PI)
+        bones.LeftUpLeg?.rotateX(step);bones.RightUpLeg?.rotateX(-step)
+        bones.LeftLeg?.rotateX(Math.max(0,-step)*1.3);bones.RightLeg?.rotateX(Math.max(0,step)*1.3)
+      }
+      if(group.current.userData.talking){
+        const local=group.current.parent.worldToLocal(camera.getWorldPosition(new Vector3())).sub(group.current.position)
+        const delta=Math.atan2(Math.sin(Math.atan2(local.x,local.z)-group.current.rotation.y),Math.cos(Math.atan2(local.x,local.z)-group.current.rotation.y))
+        group.current.rotation.y+=delta*(1-Math.exp(-dt*7))
+        group.current.updateWorldMatrix(true,true)
+        lookAtWorkTarget(bones,camera.getWorldPosition(new Vector3()))
+      }
+      return
+    }
+    if(group.current?.userData.talking){
+      if(!dialoguePose.current)dialoguePose.current=captureBonePose(bones)
+      restoreBonePose(fallNeutralPose.current??dialoguePose.current)
+      const local=group.current.parent.worldToLocal(camera.getWorldPosition(new Vector3())).sub(group.current.position)
+      const desired=Math.atan2(local.x,local.z),current=group.current.rotation.y
+      const delta=Math.atan2(Math.sin(desired-current),Math.cos(desired-current))
+      if(spec.foreman)bones.Spine1?.rotateY(Math.max(-.6,Math.min(.6,delta*.5)))
+      else group.current.rotation.y=current+delta*(1-Math.exp(-dt*7))
+      group.current.updateWorldMatrix(true,true)
+      lookAtWorkTarget(bones,camera.getWorldPosition(new Vector3()))
+      return
+    }
+    if(dialoguePose.current){restoreBonePose(dialoguePose.current);dialoguePose.current=null}
     if (frozen && cinePose && cineBasePose.current) {
       restoreBonePose(cineBasePose.current)
       const t = cinePose.clock()
@@ -641,7 +685,7 @@ export default function RealWorker({ spec, nodes, frozen = false, onSelect, onHo
         </group>
       </>
     )}
-    <group ref={group} position={spec.pos} rotation-y={(spec.yaw * Math.PI) / 180}>
+    <group ref={group} userData={dialogueData} position={spec.pos} rotation-y={(spec.yaw * Math.PI) / 180}>
       <primitive object={model} />
       {workLight && (cinePose?.fx === 'tilt-fall'
         ? createPortal(<CeilingWorkLight pos={workLight.worldPos} suspension={workLight.suspension} />, worldScene)

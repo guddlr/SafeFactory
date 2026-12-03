@@ -75,6 +75,14 @@ export function remainingFixes(hazard, nodes) {
   return hazard.fix.filter((f) => !satisfied(f, nodes))
 }
 
+// Equipment practice presents only outstanding required repairs. Personnel
+// instructions are performed through dialogue; alternatives are not extra steps.
+export function equipmentActionsFor(hazard, nodes=hazard.state??{}) {
+  const required=new Set(remainingFixes(hazard,nodes).map(f=>f.action))
+  return ACTIONS.filter(a=>required.has(a.id)&&!['instruct_worker','not_hazard'].includes(a.id))
+    .map(a=>({...a,label:actionLabel(hazard,a.id,nodes)}))
+}
+
 // 정답 조치를 적용한 뒤의 노드 상태 (fix.also 로 함께 바뀌는 노드 포함)
 export function applyFix(nodes, fix) {
   return { ...nodes, ...(fix.also ?? {}), [fix.node]: fix.to }

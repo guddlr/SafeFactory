@@ -289,7 +289,7 @@
         "action": "gas_check",
         "node": "verified",
         "to": true,
-        "label": "온도·압력 제로 확인 후 분해 허가"
+        "label": "잔압 해소·안전 작업 온도 확인 후 분해 허가"
       }
     ]
   },
