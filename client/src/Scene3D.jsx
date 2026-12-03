@@ -7,6 +7,11 @@ import { useAnimated } from './anim.js'
 import { createActionMotion } from './actionMotion.js'
 import { createModelInstance } from './modelAppearance.js'
 import { refineSurfaces } from './visualMaterials.js'
+import { bevelMeshes } from './industrialDetail.js'
+import { applyFactoryLightmap } from './factoryLightmap.js'
+import { useQuality } from './quality.js'
+import { FloorWear, LightShafts } from './Atmosphere.jsx'
+import { createFactoryServices } from './factoryServices.js'
 import RealWorker, { isCharacter } from './RealWorker.jsx'
 import Co2Workplace from './Co2Workplace.jsx'
 import PipelineWorkplace from './PipelineWorkplace.jsx'
@@ -25,13 +30,29 @@ const DEG = Math.PI / 180
 
 export function Factory({ detailed = true }) {
   const { scene: source } = useGLTF(FACTORY_URL)
+  const high = useQuality() === 'high'
   const env = useMemo(() => {
     const m = source.clone(true)
     m.traverse((o) => {
       if (o.isMesh) { o.receiveShadow = true; o.castShadow = detailed && ['steel', 'window_frame'].includes(o.name) }
+      // 형광등·창은 HDR 로 밝게 → Bloom 이 잡아 빛 번짐이 생긴다 (캐시 재질은 건드리지 않게 복제)
+      if (o.isMesh && high && o.name === 'lamp_bulb' && o.material.emissive) {
+        o.material = o.material.clone()
+        o.material.emissive.set('#eef4ff'); o.material.emissiveIntensity = 6; o.material.toneMapped = true
+      }
+      if (o.isMesh && high && o.name === 'window_glass' && o.material.emissive) {
+        o.material = o.material.clone()
+        o.material.emissive.set('#fff3e0'); o.material.emissiveIntensity = 1.6
+        o.castShadow = false
+      }
     })
-    return detailed ? refineSurfaces(m) : m
-  }, [source, detailed])
+    // 철골·창틀·전등갓 모서리를 실제 판금처럼 둥글게 (벽·바닥·지붕 같은 큰 면은 제외)
+    if (detailed) bevelMeshes(m, (o) => ['steel', 'window_frame', 'lamp_shade'].includes(o.name))
+    if (!detailed) return m
+    refineSurfaces(m)
+    // 고품질: Blender 로 구운 간접광(바운스) 라이트맵
+    return high ? applyFactoryLightmap(m) : m
+  }, [source, detailed, high])
   const lamps = useMemo(() => {
     env.updateMatrixWorld(true)
     const out = []
@@ -45,10 +66,21 @@ export function Factory({ detailed = true }) {
     <>
       <primitive object={env} />
       {lamps.map((p, i) => (
-        <pointLight key={i} position={p} intensity={detailed ? 10 : 7} distance={12} decay={detailed ? 2 : 1.8} color="#fff6e8" />
+        <pointLight key={i} position={p} intensity={detailed ? (high ? 11 : 10) : 7} distance={high ? 13 : 12} decay={detailed ? 2 : 1.8} color={high ? '#eaf1ff' : '#fff6e8'} />
       ))}
+      {high && detailed && <LightShafts glass={env.getObjectByName('window_glass')} />}
+      {high && detailed && <FloorWear />}
+      {detailed && <FactoryServices />}
     </>
   )
+}
+
+// 천장·벽 설비 인프라 (스프링클러·덕트·케이블 트레이·전선관·기둥 번호·배기팬)
+function FactoryServices() {
+  const { group, fans } = useMemo(() => createFactoryServices(), [])
+  useEffect(() => () => group.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose() }), [group])
+  useFrame((_, dt) => { for (const f of fans) f.rotation.z += dt * 9 })
+  return <primitive object={group} />
 }
 
 // 바닥 구역선 (노란 테두리 사각형)

@@ -1,6 +1,6 @@
 import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, Mesh, MeshStandardMaterial, Path, Shape, TubeGeometry, Vector3 } from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { filletBox, filletCylinder } from './bevel.js'
 
 // Product references and adaptations are recorded in docs/visual-upgrade.md.
 // Keep scene envelopes and production fill groups, rather than importing a new
@@ -17,8 +17,8 @@ export function detailBuilder(parent, label) {
     if (!batches.has(m)) batches.set(m, [])
     batches.get(m).push(geometry)
   }
-  const box = (m, size, p) => add(m, (Math.min(...size) <= .003 ? new BoxGeometry(...size) : new RoundedBoxGeometry(...size, 1, Math.min(.004, Math.min(...size) / 4))).translate(...p))
-  const cyl = (m, r, length, p, rot = [0, 0, 0]) => add(m, new CylinderGeometry(r, r, length, 20).rotateX(rot[0]).rotateZ(rot[2]).translate(...p))
+  const box = (m, size, p) => add(m, filletBox(size, m).translate(...p))
+  const cyl = (m, r, length, p, rot = [0, 0, 0]) => add(m, filletCylinder(r, length, m, 20).rotateX(rot[0]).rotateZ(rot[2]).translate(...p))
   const tube = (m, points, r = .016) => add(m, new TubeGeometry(new CatmullRomCurve3(points.map(p => new Vector3(...p)), false, 'centripetal'), 32, r, 8, false))
   const finish = () => {
     for (const [m, gs] of batches) {

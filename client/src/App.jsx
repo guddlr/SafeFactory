@@ -18,9 +18,12 @@ import { ACTION_DURATION_MS } from './actionMotion.js'
 import { applyCaseVariant, radius } from './caseVariant.js'
 import { FLASH_MS, attachAfter, propWrongMessage } from './reactions.js'
 import { CineHazard, CutsceneOverlay, CutsceneRig } from './Cutscene.jsx'
-import { CUT, toWorld } from './cutscene.js'
+import { CUT, PLAY_FOV, toWorld } from './cutscene.js'
 import { playAccident } from './sfx.js'
 import CUTSCENES from '../../shared/cutscenes.json'
+import PostFX from './PostFX.jsx'
+import { DustMotes } from './Atmosphere.jsx'
+import { setQuality, useQuality } from './quality.js'
 
 // Suspense 가 풀리면(맵 모델 로딩 끝) 한 번 알림 → 사고 장면 시계 시작
 function Ready({ onReady }) {
@@ -255,6 +258,7 @@ export default function App() {
   const [results, setResults] = useState([])
   const motionEnabled = true
   const detailed = true
+  const quality = useQuality(), high = quality === 'high'
   useEffect(() => {
     if (phase !== 'select'&&phase!=='admin') return
     let i = 0
@@ -465,13 +469,16 @@ export default function App() {
     ? { title: accCase.title, summary: accCase.summary, relevance: `이 사례를 '${sc.title}' 현장으로 재구성했습니다.` }
     : sc.explain.case
 
+  const bgColor = sc.hazard.program==='roof' ? '#b9d6e4' : sc.night ? '#20272b' : '#dfe4e0'
   const totalSoFar = results.reduce((s, r) => s + r.score, 0)
   const selSpec = round.selected === 'hazard' ? sc.hazard : null
 
   return (
     <>
-      <Canvas frameloop={phase==='admin'?'demand':'always'} shadows dpr={[1, 1.5]} gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1 }} camera={{ position: sc.camera.pos, fov: 60 }} >
-        <color attach="background" args={[sc.hazard.program==='roof' ? '#b9d6e4' : sc.night ? '#20272b' : '#dfe4e0']} />
+      <Canvas frameloop={phase==='admin'?'demand':'always'} shadows={high ? 'percentage' : true} dpr={high ? [1, 1.5] : [0.85, 1]} gl={{ antialias: !high, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1, powerPreference: 'high-performance' }} camera={{ position: sc.camera.pos, fov: PLAY_FOV }} >
+        <color attach="background" args={[bgColor]} />
+        {high && <fogExp2 attach="fog" args={[sc.hazard.program==='roof' ? '#c4d9e4' : sc.night ? '#1b2124' : '#cfd4d0', sc.hazard.program==='roof' ? 0.006 : sc.night ? 0.02 : 0.013]} />}
+        {high && phase !== 'admin' && <DustMotes night={!!sc.night} />}
         <NightMode on={!!sc.night} />
         {sc.hazard.program==='roof'?<><hemisphereLight args={['#e5f2ff','#a4a28d',2.1]}/><directionalLight position={[-7,14,9]} intensity={2.4} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={18} shadow-camera-bottom={-18}/></>:detailed ? <WorkshopLighting /> : <>
           <hemisphereLight args={['#eef1ec', '#3d7a5a', 0.7]} />
@@ -488,6 +495,7 @@ export default function App() {
         <DialogueCamera sc={sc} round={round} active={phase==='play'&&showInvestigation&&['witness','foreman'].includes(round.selected)} targetId={round.selected==='foreman'?'foreman':'witness'}/>
 
         {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(showInvestigation||showNotebook))} />}
+        {high && phase !== 'admin' && <PostFX cinematic={phase === 'cutscene'} night={!!sc.night} />}
       </Canvas>
       {phase==='play'&&!showInvestigation&&!showNotebook&&nearby&&<button className="interaction-prompt" onClick={()=>setSelected(nearby)}><kbd>E</kbd><span>상호작용</span><small>{nearby==='witness'?'작업자와 대화':nearby==='foreman'?'작업반장과 대화':nearby==='records'?'기록·점검표 확인':'설비 조작'}</small></button>}
       {phase==='play'&&showNotebook&&<HintNotebook sc={sc} round={round} onClose={()=>setShowNotebook(false)} onHelp={()=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),helpLevel:Math.min(3,(r.investigation?.helpLevel??0)+1)}}))}/>}
@@ -509,6 +517,11 @@ export default function App() {
         <div className="experience-overlay">
           <main className="experience-card select-card">
             <button className="admin-entry" onClick={openAdmin}>관리자 · 24개 직접 선택 ↗</button>
+            <div className="quality-toggle" role="group" aria-label="그래픽 품질">
+              <span>그래픽</span>
+              <button className={high ? 'on' : ''} aria-pressed={high} onClick={() => { if (!high) { setQuality('high'); location.reload() } }}>고품질</button>
+              <button className={!high ? 'on' : ''} aria-pressed={!high} onClick={() => { if (high) { setQuality('low'); location.reload() } }}>저사양</button>
+            </div>
             <div className="brand"><span className="brand-mark">S</span><span>SAFEBUILD <small>안전교육</small></span><span className="brand-step">사고 유형 선택 <b>01 / 03</b></span></div>
             <div className="select-intro"><div><span className="eyebrow">LEARN FROM REAL CASES</span><h1>안전은, 알아보는 것에서<br />시작됩니다.</h1></div><p>경험할 사고 유형을 선택해 주세요.<br />실제 사례를 바탕으로 위험을 발견하고 예방합니다.</p></div>
             <div className="section-heading"><span>사고 유형</span><small>유형을 선택하면 사례가 시작됩니다</small></div>

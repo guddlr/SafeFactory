@@ -1,4 +1,5 @@
-import { DataTexture, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three'
+import { Color, DataTexture, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Vector2 } from 'three'
+import { scannedMaps } from './scannedMaps.js'
 
 // Original, deterministic surface maps. No remote fetches or image assets are required.
 const maps = new Map()
@@ -117,6 +118,48 @@ export function projectedGeometry(source, metres = 1) {
   return g
 }
 
+// 사용감: 윗면에 쌓인 먼지(밝고 거칠게) + 바닥 가까이 묻은 때(어둡게).
+// 월드 좌표 노이즈로 얼룩지게 해서 같은 물체를 여러 개 놓아도 반복이 덜 보인다.
+// 물웅덩이·기름 같은 '위험 요소로 오인될' 표현은 넣지 않는다 (무광·저대비만).
+const WEAR = {
+  paint: [0.22, 0.32], metal: [0.12, 0.28], millscale: [0.1, 0.2], checker: [0.18, 0.3],
+  plastic: [0.14, 0.18], rubber: [0.12, 0.1], wood: [0.16, 0.22], cardboard: [0.1, 0.12],
+  concrete: [0.08, 0.18], fabric: [0.08, 0.1],
+}
+const DUST = new Color('#b9b2a2')
+const WEAR_VERTEX = /* glsl */`
+vWearPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vWearN = normalize(mat3(modelMatrix) * objectNormal);`
+const WEAR_FRAGMENT = /* glsl */`
+float wearN = wearNoise(vWearPos.xz * 2.3 + vWearPos.y * 1.7) * 0.65 + wearNoise(vWearPos.xz * 9.0) * 0.35;
+float wearDust = smoothstep(0.6, 0.97, vWearN.y) * uWear.x * smoothstep(0.25, 0.75, wearN);
+float wearLow = (1.0 - smoothstep(0.02, 0.38, vWearPos.y)) * uWear.y * (0.55 + 0.45 * wearN);
+diffuseColor.rgb = mix(diffuseColor.rgb, uDust, wearDust);
+diffuseColor.rgb *= 1.0 - wearLow;`
+const WEAR_PARS = /* glsl */`
+varying vec3 vWearPos; varying vec3 vWearN; uniform vec2 uWear; uniform vec3 uDust;
+float wearHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float wearNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wearHash(i), wearHash(i + vec2(1, 0)), f.x), mix(wearHash(i + vec2(0, 1)), wearHash(i + vec2(1, 1)), f.x), f.y); }`
+
+function addWear(m, kind) {
+  const amount = WEAR[kind]
+  if (!amount) return
+  m.userData.wear = amount
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uWear = { value: new Vector2(...amount) }
+    shader.uniforms.uDust = { value: DUST }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWearPos; varying vec3 vWearN;')
+      .replace('#include <project_vertex>', `#include <project_vertex>${WEAR_VERTEX}`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>${WEAR_PARS}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>${WEAR_FRAGMENT}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 1.0, wearDust * 1.6);')
+  }
+  m.customProgramCacheKey = () => 'wear1'
+}
+
 export function refineSurfaces(model) {
   model.traverse((o) => {
     if (!o.isMesh || Array.isArray(o.material) || o.material.isMeshBasicMaterial) return
@@ -129,6 +172,7 @@ export function refineSurfaces(model) {
     else if (name === 'roof_panel') { kind = 'wall'; color = '#babdb7'; metalness = 0.1; bumpScale = 0.008 }
     else if (/press_green|press_green_dark/.test(name)) { kind = 'paint'; color = name.endsWith('_dark') ? '#5f7368' : '#879b8c'; metalness = 0.18; metres = 0.8 }
     else if (name === 'stock_millscale') { kind = 'millscale'; metalness = .65; bumpScale = .0003; metres = .4 }
+    else if (/cast_iron/.test(name)) { kind = 'metal'; color = '#5d6163'; metalness = 0.55; bumpScale = 0.0004; metres = 0.5 }
     else if (/steel|chrome|stainless|aluminum|ladder_alu|motor_metal/.test(name)) { kind = 'metal'; metalness = /dark/.test(name) ? 0.45 : 0.8; bumpScale = 0.00015; metres = 0.6 }
     else if (/wood|bench_top/.test(name)) { kind = 'wood'; metalness = 0; bumpScale = 0.001; metres = 0.7 }
     else if (/cardboard|paper/.test(name)) { kind = 'cardboard'; metalness = 0; bumpScale = 0.0005; metres = 0.4 }
@@ -145,6 +189,9 @@ export function refineSurfaces(model) {
     // receives restrained powder-coat microtexture without changing its color.
     else if (src.transparent || src.emissive?.getHex() || /label|sign|sticker|stripe|decal|ink|screen|lamp|light|glass|water|tape/.test(name)) return
     else { kind = 'paint'; metalness = Math.max(src.metalness ?? 0, 0.08); bumpScale = 0.0005; metres = 0.6 }
+    // 스캔 골강판 텍스처 한 장 ≈ 2.5 m (골 간격 약 8 cm)
+    if ((name === 'wall_panel' || name === 'roof_panel') && scannedMaps('wall')) metres = 2.5
+    if (name === 'floor_epoxy_green' && scannedMaps('floor')) metres = 7 // 넓게 깔아 반복 무늬가 덜 보이게
     if (!materials.has(src)) {
       const m = src.clone()
       Object.assign(m, surfaceMaps(kind))
@@ -153,6 +200,19 @@ export function refineSurfaces(model) {
       m.flatShading = false
       if (kind === 'wire') { m.transparent = false; m.opacity = 1; m.alphaTest = 0.5; m.depthWrite = true }
       m.envMapIntensity = kind === 'metal' ? 0.85 : 0.55
+      // 큰 면(바닥·벽·지붕·콘크리트)은 실제 스캔 텍스처로 (브라우저·고품질일 때)
+      const scanKind = name === 'roof_panel' ? 'wall' : kind
+      const scan = ['floor', 'wall', 'concrete'].includes(scanKind) ? scannedMaps(scanKind) : null
+      if (scan) {
+        Object.assign(m, scan)
+        m.bumpMap = null
+        const ns = kind === 'floor' ? 0.4 : kind === 'concrete' ? 0.8 : 0.9
+        m.normalScale = new Vector2(ns, ns)
+        // 바닥은 반무광 에폭시: 광택 얼룩이 '젖은 바닥(미끄럼 위험)'으로 오인되지 않도록 충분히 거칠게
+        m.roughness = kind === 'floor' ? 0.92 : kind === 'concrete' ? 1 : 0.85
+        if (kind === 'floor') m.color.set('#8fa396')
+      }
+      addWear(m, kind)
       materials.set(src, m)
     }
     o.material = materials.get(src)

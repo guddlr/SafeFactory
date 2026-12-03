@@ -4,7 +4,7 @@
 
 ## 실행
 
-`start.bat` 또는 프로젝트 루트에서 `npm run dev`. 프런트는 5173, FastAPI는 8000 포트를 사용한다. Vite가 `/api`를 FastAPI로 전달한다. 배포 시에도 같은 경로의 역방향 프록시가 필요하다.
+`start.bat` 또는 프로젝트 루트에서 `npm run dev`. 프런트는 5175, FastAPI는 8000 포트를 사용한다. Vite가 `/api`를 FastAPI로 전달한다. 배포 시에도 같은 경로의 역방향 프록시가 필요하다.
 
 Python 실행은 `tools/python.mjs`가 프로젝트 `.venv`를 우선한다. `agent/requirements.txt`는 Windows Python 3.14용 바이너리 설치를 확인한 버전이다. 설치는 `npm run setup`; 바이너리만 허용해 pydantic-core의 Rust/C++ 소스 빌드로 넘어가지 않는다.
 

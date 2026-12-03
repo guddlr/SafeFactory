@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo } from 'react'
 import { BoxGeometry, Mesh, MeshStandardMaterial } from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { filletBox } from './bevel.js'
 import { refineSurfaces } from './visualMaterials.js'
 import { createWorkstation } from './workstation.js'
 import { createTransferStand } from './transferStand.js'
@@ -12,7 +12,7 @@ export function workBoxAsset(mat, size, detailed = true) {
   if (!variants) { variants = new Map(); boxCache.set(mat, variants) }
   const key = `${size.join(',')}:${detailed}`
   if (!variants.has(key)) {
-    const g = detailed ? new RoundedBoxGeometry(...size, 1, Math.min(0.012, Math.min(...size) * 0.15)) : new BoxGeometry(...size)
+    const g = detailed ? filletBox(size, mat) : new BoxGeometry(...size)
     const mesh = new Mesh(g, mat)
     if (detailed) refineSurfaces(mesh)
     variants.set(key, { geometry: mesh.geometry, material: mesh.material })

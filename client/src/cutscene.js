@@ -8,6 +8,8 @@ import {pipelineFallAt,PIPE_FALL} from './pipelineFall.js'
 import { radius } from './caseVariant.js'
 import { ladderFallAt } from './ladderFall.js'
 
+// 플레이 카메라 화각: 60°는 광각 왜곡이 커서 사진같은 55°로 (컷신 각 샷은 42~55°)
+export const PLAY_FOV = 55
 export const CUT = { moment: 9, blackout: 14.5, result: 15, button: 20, sound: 9 } // sound: 효과음 시작 → 암전(blackout)에 충격음
 export const BEATS = [[0, 9, 'c1'], [9, 14.5, 'c2']] // [시작, 끝, 자막 키]
 

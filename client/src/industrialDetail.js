@@ -1,7 +1,7 @@
 import { BoxGeometry, BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Mesh, MeshStandardMaterial, Path, Quaternion, Shape, TorusGeometry, Vector3 } from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { detailedFireEquipment } from './fireEquipment.js'
+import { filletBox, filletCylinder, filletRadius } from './bevel.js'
 import { refineReferenceProps } from './referenceProps.js'
 import { refineEquipment } from './equipmentDetail.js'
 import { refineStock } from './stockDetail.js'
@@ -67,7 +67,7 @@ export function boxFrame(g) {
   return { size, center, matrix: new Matrix4().makeBasis(a, b, c).setPosition(center) }
 }
 
-function cylinderFrame(g) {
+export function cylinderFrame(g) {
   const p = g.attributes.position, ix = g.index
   if (!ix || p.count < 18 || p.count % 2 !== 0) return null
   const n = (p.count - 2) / 2
@@ -101,6 +101,31 @@ function plain(g) {
   return out
 }
 
+// 건물 골조처럼 detailedIndustrial 을 거치지 않는 메시에도 같은 모서리 규칙을 적용한다.
+// 원본 지오메트리별로 결과를 캐시 (장면을 바꿔도 다시 계산하지 않음).
+const beveledGeometry = new WeakMap()
+export function bevelMeshes(model, test, maxLength = 45) {
+  model.traverse((mesh) => {
+    if (!mesh.isMesh || mesh.isSkinnedMesh || Array.isArray(mesh.material) || !test(mesh)) return
+    const source = mesh.geometry
+    if (!beveledGeometry.has(source)) {
+      const name = mesh.material.name ?? ''
+      const parts = components(source).map((g) => {
+        const f = boxFrame(g)
+        if (f && Math.max(...f.size) < maxLength && filletRadius(f.size, name) >= 0.0008) { g.dispose(); return plain(filletBox(f.size, name).applyMatrix4(f.matrix)) }
+        const cy = f ? null : cylinderFrame(g)
+        if (cy) { g.dispose(); return plain(filletCylinder(cy.radius, cy.height, name, 24).applyMatrix4(cy.matrix)) }
+        const creased = g.index ? toCreasedNormals(g, Math.PI / 5) : g
+        if (creased !== g) g.dispose()
+        return plain(creased)
+      })
+      beveledGeometry.set(source, parts.length ? mergeGeometries(parts) : source)
+    }
+    mesh.geometry = beveledGeometry.get(source)
+  })
+  return model
+}
+
 export function detailedIndustrial(source, filename) {
   if (filename === 'fire_ext' || filename === 'hydrant') return detailedFireEquipment(source, filename)
   let variants = cache.get(source)
@@ -130,9 +155,8 @@ export function detailedIndustrial(source, filename) {
     for (const g of components(mesh.geometry)) {
       const f = boxFrame(g), cy = f ? null : cylinderFrame(g)
       let enhanced = g
-      if (f && !mat.transparent && Math.min(...f.size) > 0.009 && Math.max(...f.size) < 6) {
-        const radius = Math.min(0.012, Math.min(...f.size) * 0.13)
-        enhanced = new RoundedBoxGeometry(...f.size, 1, radius).applyMatrix4(f.matrix)
+      if (f && !mat.transparent && Math.min(...f.size) > 0.004 && Math.max(...f.size) < 6 && filletRadius(f.size, name) >= 0.0008) {
+        enhanced = filletBox(f.size, name).applyMatrix4(f.matrix)
         g.dispose(); beveled++
       } else if (cy && !mat.transparent) {
         if (name === 'machined') {
@@ -141,7 +165,7 @@ export function detailedIndustrial(source, filename) {
           for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, h = new Path(); h.absarc(Math.cos(a) * 0.057, Math.sin(a) * 0.057, 0.006, 0, Math.PI * 2, true); shape.holes.push(h) }
           enhanced = new ExtrudeGeometry(shape, { depth: cy.height - 0.001, bevelEnabled: true, bevelThickness: 0.0005, bevelSize: 0.0005, bevelSegments: 1, steps: 1, curveSegments: 16 })
           enhanced.rotateX(-Math.PI / 2).translate(0, -cy.height / 2 + 0.0005, 0).applyMatrix4(cy.matrix)
-        } else enhanced = new CylinderGeometry(cy.radius, cy.radius, cy.height, cy.radius > 0.12 ? 48 : 32).applyMatrix4(cy.matrix)
+        } else enhanced = filletCylinder(cy.radius, cy.height, name, cy.radius > 0.12 ? 48 : 32).applyMatrix4(cy.matrix)
         g.dispose(); rounded++
       } else if (g.index) {
         enhanced = toCreasedNormals(g, Math.PI / 5)
@@ -257,7 +281,7 @@ function addModelFittings(model, name) {
   if (!body) return
   const batches = new Map()
   const add = (m, g) => { if (!batches.has(m)) batches.set(m, []); batches.get(m).push(plain(g)) }
-  const box = (m, size, p) => add(m, new RoundedBoxGeometry(...size, 1, Math.min(0.008, Math.min(...size) / 4)).translate(...p))
+  const box = (m, size, p) => add(m, filletBox(size, m).translate(...p))
   const screw = (x, y, z) => add(M.steel, new CylinderGeometry(0.009, 0.009, 0.004, 8).rotateX(Math.PI / 2).translate(x, y, z))
   if (name === 'sign_stand') {
     for (const z of [-0.015, 0.015]) {

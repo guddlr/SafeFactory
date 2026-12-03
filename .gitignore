@@ -25,3 +25,5 @@ output/*.bundle
 data/reviews/
 output/hint-references/
 output/hint-qa/
+output/lightmap_work/
+output/lightmap_test/

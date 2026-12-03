@@ -8,7 +8,8 @@ export function caughtHands(id,t){
  const work=Math.sin(Math.min(t,start)*2.2)*.025*(1-caught)
  return id==='H-CAUGHT-02'
   ? {right:[.10,1.015,.34+work*(1-caught)],left:[-.08,1.16,.50],caught}
-  : {right:[1.38+.045*caught,.82-.075*caught,.40+work-.10*caught],left:[1.13-.12*caught,.88+.08*caught,.46+.09*caught],caught}
+  // 끼인 뒤 왼손은 베드 가장자리를 짚고 버틴다 (몸이 숙여지며 어깨가 내려오므로 몸 쪽으로 당기면 팔이 닿지 않아 손이 뜬다)
+  : {right:[1.38+.045*caught,.82-.075*caught,.40+work-.10*caught],left:[1.13+.02*caught,.88-.02*caught,.46-.01*caught],caught}
 }
 export function applyCaughtWork(bones,frame,root,id,t){
  const state=caughtHands(id,t)

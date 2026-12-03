@@ -18,6 +18,7 @@ import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { createSafetyGlasses } from './SafetyGlasses.js'
+import { cloneCharacterMaterial, upgradeCharacterMaterials, varyCharacter } from './characterMaterials.js'
 import { createOperationTools, updateOperator, workcellCycle } from './workcellMotion.js'
 import { createWeldingTools, updateWeldingTools } from './weldingMotion.js'
 import { haulStations, transferBoxPosition, gripCarton, reachHand, TRANSFER_SECONDS, TRANSFER_EVENT } from './carryMotion.js'
@@ -234,14 +235,7 @@ export default function RealWorker({ spec, nodes, frozen = false, standing = fal
   const { model, bones, meshes } = useMemo(() => {
     // Mixamo 의 Specular/Glossiness 재질이 변환되면서 금속성 값이 들어가 검게 보이는 문제 보정:
     // 사람 피부·옷은 금속이 아니므로 metalness 0, 거칠기는 텍스처 유지
-    scene.traverse((o) => {
-      if (!o.isMesh || o.material.userData.fixed) return
-      o.material.metalness = 0
-      o.material.metalnessMap = null
-      o.material.roughness = 1
-      o.material.userData.fixed = true
-      o.material.needsUpdate = true
-    })
+    upgradeCharacterMaterials(scene)
     const m = cloneSkinned(scene)
     const bones = {}
     const meshes = {}
@@ -255,13 +249,14 @@ export default function RealWorker({ spec, nodes, frozen = false, standing = fal
         meshes[o.name] = o
       }
     })
+    varyCharacter(meshes, r)
     if (meshes.Ch17_Shirt) {
-      meshes.Ch17_Shirt.material = meshes.Ch17_Shirt.material.clone()
+      meshes.Ch17_Shirt.material = cloneCharacterMaterial(meshes.Ch17_Shirt.material)
       meshes.Ch17_Shirt.material.color.set(SHIRT_TINTS[Math.floor(r * SHIRT_TINTS.length)])
     }
     // 작업반장: 노란 안전모 (흰 텍스처에 색을 곱함)
     if (spec.foreman && meshes.Ch17_Helmet) {
-      meshes.Ch17_Helmet.material = meshes.Ch17_Helmet.material.clone()
+      meshes.Ch17_Helmet.material = cloneCharacterMaterial(meshes.Ch17_Helmet.material)
       meshes.Ch17_Helmet.material.color.set('#f5c400')
     }
     m.scale.setScalar(SCALE(r))

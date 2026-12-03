@@ -20,3 +20,8 @@
 .review-source-card { background: white; border: 1px solid #dde5df; border-radius: 8px; padding: 12px; margin-top: 10px; }
 .review-source-card small { color: #53675b; }
 .review-source-card a { color: #1f6f4a; font-size: 13px; }
+.quality-toggle{display:flex;align-items:center;gap:4px;width:fit-content;margin:-10px 0 14px auto;font-size:12px;color:#6c7c70}
+.quality-toggle span{margin-right:4px}
+.quality-toggle button{border:1px solid #ccd8cf;border-radius:999px;background:#fff;color:#54806a;padding:4px 10px;font-size:12px;cursor:pointer}
+.quality-toggle button.on{background:#2f6b4c;border-color:#2f6b4c;color:#fff}
+.quality-toggle button:focus-visible{outline:3px solid #8abda0;outline-offset:2px}

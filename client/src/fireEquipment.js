@@ -1,6 +1,6 @@
 import { CanvasTexture, CatmullRomCurve3, CylinderGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Texture, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { filletBox } from './bevel.js'
 
 // Geometry references and source links are recorded in docs/visual-upgrade.md.
 // Reference photos are not copied into the app; all meshes/labels are authored here.
@@ -43,7 +43,7 @@ export function detailedFireEquipment(source, name) {
     if (!batches.has(mat)) batches.set(mat, [])
     batches.get(mat).push(g)
   }
-  const box = (mat, size, pos, r = 0.006) => add(mat, new RoundedBoxGeometry(...size, 1, Math.min(r, Math.min(...size) / 3)), pos)
+  const box = (mat, size, pos, r = 0.006) => add(mat, filletBox(size, mat, Math.min(r, Math.min(...size) / 3)), pos)
   const cyl = (mat, radius, height, pos, front = false) => add(mat, new CylinderGeometry(radius, radius, height, 32), pos, front ? [Math.PI / 2, 0, 0] : [0, 0, 0])
   const tube = (mat, points, radius) => add(mat, new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p))), 28, radius, 8, false))
   const sign = (mat, w, h, pos) => { const m = new Mesh(new PlaneGeometry(w, h), mat); m.position.set(...pos); body.add(m) }

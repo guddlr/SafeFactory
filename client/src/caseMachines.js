@@ -5,7 +5,7 @@ const PX=[0,0,Math.PI/2],PZ=[Math.PI/2,0,0]
 export function buildCaseMachine(kind){
  const root=new Group();root.name=kind
  const parts={}
- function part(name,fn,p=[0,0,0]){const g=new Group();g.name=name;g.position.set(...p);root.add(g);const b=detailBuilder(g,name),rounded=b.box;b.box=(m,size,p)=>Math.min(...size)<.035?b.add(m,new BoxGeometry(...size).translate(...p)):rounded(m,size,p);fn(b);b.finish();parts[name]=g;return g}
+ function part(name,fn,p=[0,0,0]){const g=new Group();g.name=name;g.position.set(...p);root.add(g);const b=detailBuilder(g,name);fn(b);b.finish();parts[name]=g;return g}
  function bolt(b,x,y,z,r=.012){b.add(M.steel,new CylinderGeometry(r,r,.02,6).rotateX(Math.PI/2).translate(x,y,z))}
  function ring(b,m,r,t,p,rot=0){b.add(m,new TorusGeometry(r,t,8,40).rotateY(rot).translate(...p))}
  function motor(b,p,r=.17,len=.4){const[x,y,z]=p;b.cyl(M.blue,r,len,p,PX);for(let i=0;i<12;i++){const a=i*Math.PI/6;b.box(M.blue,[len,.012,.012],[x,y+Math.sin(a)*(r+.008),z+Math.cos(a)*(r+.008)])}b.box(M.dark,[len,.05,r*1.6],[x,y-r,z]);b.box(M.dark,[.16,.1,.13],[x,y+r,z])}

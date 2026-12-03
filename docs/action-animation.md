@@ -110,7 +110,7 @@ node --input-type=module -e 'import { build } from "vite"; import config from ".
 npm --prefix client run dev
 ```
 
-표시된 로컬 주소에 접속한다. 기본 포트는 `5173`이며 `?s=숫자`로 원하는 상황부터 시작할 수 있다.
+표시된 로컬 주소에 접속한다. 기본 포트는 `5175`이며 `?s=숫자`로 원하는 상황부터 시작할 수 있다.
 
 | 확인 상황 | 조작 | 확인할 결과 |
 | --- | --- | --- |

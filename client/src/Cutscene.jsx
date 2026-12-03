@@ -13,7 +13,8 @@ import { ELECTRIC_EFFECT } from './electricEffect.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3, Quaternion, DoubleSide } from 'three'
-import { BEATS, CUT, IMPACT, VICTIM_SPAWN, buildShots, cameraAt, dustAt, fxLevel, tiltAt, toWorld, victimAt } from './cutscene.js'
+import { cineFocus } from './PostFX.jsx'
+import { BEATS, CUT, IMPACT, PLAY_FOV, VICTIM_SPAWN, buildShots, cameraAt, dustAt, fxLevel, tiltAt, toWorld, victimAt } from './cutscene.js'
 import CinematicFire, { vertexShader, fragmentShader } from './CinematicFire.jsx'
 import ChemicalSpill from './ChemicalSpill.jsx'
 import { chemicalSpillAt } from './chemicalSpill.js'
@@ -28,13 +29,19 @@ export function CutsceneRig({ sc, fx, clock }) {
   const light = useRef()
   const fireOrigin = useMemo(() => toWorld(sc.hazard, sc.hazard.id === 'H-FIRE-01' ? [-1.15, .35, .35] : sc.hazard.id === 'H-FIRE-02' ? [1.3,.8,1.25] : [0, .12, .35]), [sc])
   const center = useMemo(() => (fx === 'fire' || fx === 'tilt-fire') ? [fireOrigin[0], fireOrigin[1]+.8, fireOrigin[2]] : toWorld(sc.hazard, fx === 'spark' ? (sc.hazard.id==='H-ELEC-02'?GRANULATOR_CONTACT:LIVE_TERMINAL) : [0, 1.0, .3]), [sc, fx, fireOrigin])
-  useEffect(() => () => { camera.fov = 60; camera.updateProjectionMatrix() }, [camera])
+  useEffect(() => () => { camera.fov = PLAY_FOV; camera.updateProjectionMatrix() }, [camera])
   useFrame(() => {
     const t = clock()
     const c = cameraAt(shots, t, fx)
     camera.position.set(...c.pos)
     if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix() }
     look.set(...c.look)
+    cineFocus.copy(look)
+    // 핸드헬드: 어깨에 멘 카메라처럼 아주 작은 흔들림 (주기가 다른 사인 합 → 반복이 안 보임)
+    camera.position.x += Math.sin(t * 0.83) * 0.012 + Math.sin(t * 2.1 + 1.3) * 0.004
+    camera.position.y += Math.sin(t * 1.07 + 0.4) * 0.009 + Math.sin(t * 2.7) * 0.003
+    look.x += Math.sin(t * 0.61 + 2.0) * 0.01
+    look.y += Math.sin(t * 0.77 + 0.9) * 0.008
     camera.lookAt(look)
     const lv = fxLevel(fx, t)
     if (light.current) light.current.intensity = fx === 'spark' ? lv * ELECTRIC_EFFECT.intensity : lv * (25 + Math.sin(t * 31) * 6 + Math.sin(t * 17) * 4)

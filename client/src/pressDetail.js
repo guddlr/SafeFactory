@@ -1,5 +1,5 @@
 import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, TubeGeometry, Vector3 } from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { filletBox, filletCylinder } from './bevel.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 const cache = new WeakMap()
@@ -25,8 +25,9 @@ export function detailedPress(source) {
     if (!batches.has(material)) batches.set(material, [])
     batches.get(material).push(g)
   }
-  const box = (mat, size, pos, radius = 0.01) => add(mat, new RoundedBoxGeometry(...size, 1, Math.min(radius, Math.min(...size) / 3)), pos)
-  const cyl = (mat, radius, height, pos, rot = [0, 0, 0], segments = 32) => add(mat, new CylinderGeometry(radius, radius, height, segments), pos, rot)
+  const box = (mat, size, pos, radius = 0.01) => add(mat, filletBox(size, mat, Math.min(radius, Math.min(...size) / 3)), pos)
+  // 큰 원통(플라이휠·크랭크 하우징)만 마개 모서리를 둥글게, 볼트 같은 작은 원통은 정점 절약
+  const cyl = (mat, radius, height, pos, rot = [0, 0, 0], segments = 32) => add(mat, radius > 0.05 ? filletCylinder(radius, height, mat, segments) : new CylinderGeometry(radius, radius, height, segments), pos, rot)
   const bolt = (x, y, z, axis = 'z') => {
     const rot = axis === 'x' ? [0, 0, Math.PI / 2] : axis === 'y' ? [0, 0, 0] : [Math.PI / 2, 0, 0]
     cyl(dark, 0.024, 0.005, [x, y, z], rot, 16)
@@ -105,7 +106,7 @@ export function detailedPress(source) {
   let paintedRam
   ram?.traverse((o) => { if (o.isMesh && o.material === darkGreen) paintedRam = o })
   if (paintedRam) {
-    paintedRam.geometry = new RoundedBoxGeometry(0.4, 0.42, 0.32, 1, 0.014)
+    paintedRam.geometry = filletBox([0.4, 0.42, 0.32], paintedRam.material, 0.014)
     paintedRam.geometry.translate(0, 1.47, 0.24)
   }
   cache.set(source, model)
