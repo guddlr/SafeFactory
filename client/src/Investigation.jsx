@@ -66,16 +66,26 @@ export function InspectionFocus({sc,round,focus}){
 
 export {default as HintPanel} from './RecordSheet.jsx'
 
-// Only the closest source within reach can initiate an interaction.
-export function ProximityInteraction({sc,round,enabled,onNearby,onInteract}){
-  const {camera}=useThree(), nearest=useRef(null)
+// Input rule: people (worker, foreman) are talked to with E; things (records,
+// equipment) are used with a mouse click. So E never has two meanings.
+export const TALK_TARGETS=['witness','foreman']
+const TALK_REACH=2.6, USE_REACH=3.2
+// Reports {talk, use, reach}: closest person, closest thing, things within click reach.
+// extra: in-world control points [{id,pos}] that replace the generic 'hazard' target.
+export function ProximityInteraction({sc,round,enabled,onNearby,onInteract,extra=[]}){
+  const {camera}=useThree(), nearest=useRef(null), last=useRef('')
   useFrame(()=>{
-    let found=null,best=2.6*2.6
-    if(enabled)for(const t of investigationTargets(sc,round)){
+    let talk=null,use=null,tBest=TALK_REACH**2,uBest=Infinity
+    const reach=[]
+    if(enabled)for(const t of [...investigationTargets(sc,round).filter(t=>t.id!=='hazard'),...extra]){
       const d=camera.position.distanceToSquared(new Vector3(...t.pos))
-      if(d<best){best=d;found=t.id}
+      if(TALK_TARGETS.includes(t.id)){if(d<tBest){tBest=d;talk=t.id}continue}
+      // Things: reach is measured along the floor so a low switch or a high tag is not missed.
+      const h=(camera.position.x-t.pos[0])**2+(camera.position.z-t.pos[2])**2
+      if(h<USE_REACH**2&&Math.abs(camera.position.y-t.pos[1])<2.5){reach.push(t.id);if(d<uBest){uBest=d;use=t.id}} // 가장 가까운 것(높이 포함)을 고른다
     }
-    if(nearest.current!==found){nearest.current=found;onNearby(found)}
+    const key=`${talk}|${use}|${reach.join()}`
+    if(last.current!==key){last.current=key;nearest.current=talk;onNearby(talk||use?{talk,use,reach}:null)}
   })
   useEffect(()=>{
     const down=e=>{
@@ -97,6 +107,8 @@ export function DialogueCamera({sc,round,active,targetId='witness'}){
     scene.updateMatrixWorld(true)
     scene.traverse(o=>{if(o.userData.dialogueWorker){const head=o.localToWorld(new Vector3(0,1.6,0)),d=head.distanceToSquared(person);if(d<best){best=d;worker=o}}})
     const facing=worker?.quaternion.clone()
+    // Frame the worker's real head: some workers (e.g. S16 roof carrier) move away from the authored anchor.
+    if(worker)person.copy(worker.localToWorld(new Vector3(0,1.6,0)))
     if(worker)worker.userData.talking=true
     const direction=position.clone().sub(person);direction.y=0
     if(direction.lengthSq()<.01)direction.set(0,0,1)

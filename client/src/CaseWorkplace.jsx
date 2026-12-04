@@ -16,7 +16,9 @@ export default function CaseWorkplace({spec,nodes=spec.state??{},clock:externalC
  const clock=()=>externalClock?externalClock():caseWorkTime(spec.program,time.current)
  const cinePose=useMemo(()=>({program:spec.program,clock,root:actor,workFrame:frame,floor:spec.pos[1]}),[spec.program,externalClock,stopped])
  useFrame((_,dt)=>{
-  if(!externalClock&&!stopped)time.current+=Math.min(dt,.1)
+  // Hold the work motion while the player talks to this worker, so the dialogue camera keeps them in frame.
+  let talking=false;actor.current?.traverse(o=>{if(o.userData.talking)talking=true})
+  if(!externalClock&&!stopped&&!talking)time.current+=Math.min(dt,.1)
   const t=clock(),s=updateCaseMachine(model,spec.program,t)
   if(workStopped&&!cinematic&&model.userData.parts.tool)model.userData.parts.tool.visible=false
   if(!cinematic&&safetyChecks?.lower&&model.userData.parts?.load){model.userData.parts.load.position.set(0,.58,0);model.userData.parts.load.rotation.set(0,0,0);if(model.userData.parts.slings)model.userData.parts.slings.visible=false}

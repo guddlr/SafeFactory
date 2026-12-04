@@ -89,7 +89,7 @@ export function investigationTargets(sc, round) {
   const h=sc.hazard
   const actor=h.attach?.[0]?.pos ?? [0,0,1]
   const elevated=['roof','grating'].includes(h.program)
-  let witness=toWorld(h,[actor[0],(elevated?3:actor[1])+1.8,actor[2]])
+  let witness=toWorld(h,[actor[0],(h.program==='grating'?2.1:h.program==='roof'?2.4-.14*actor[2]:elevated?3:actor[1])+1.8,actor[2]])
   if(round?.instructed){
     const p=h.program==='roof'?[2.5,4.06,1]:h.program==='grating'?[1.2,3.9,1.2]:h.program?[-2.5,1.8,2]:sc.id==='s02'?[2.2,1.8,1.8]:sc.id==='s05'?[-2.7,1.8,2]:['s11','s12'].includes(sc.id)?[-1.8,1.8,2]:sc.id==='s06'&&round.nodes.outrigger?[-1.25,1.8,1]:[actor[0],actor[1]+1.8,actor[2]+.7]
     witness=toWorld(h,p)
