@@ -12,7 +12,7 @@ const NAMES = {
   lock: n => [n, 'lock', 'locked', 'isolated', 'power_off', 'body__switch_grey'],
   tag: n => [n, 'tag', 'sign', 'maintenance__sign_maintenance'],
 }
-const LABEL_NEAR = 7
+const LABEL_NEAR = 5 // 가까이 가야 대상 이름이 보인다
 const box = new Box3(), v = new Vector3()
 
 function named(anchor, p) {
@@ -95,7 +95,7 @@ export default function ActionPoints({ sc, anchor, points, reach, onPoints, onPi
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
       <Html position={[0, 0.2, 0]} center zIndexRange={[39, 0]} style={{ pointerEvents: 'none' }}>
-        <div ref={o => { tags.current[p.id] = o }} className="action-point-tag">🖱 {p.label}</div>
+        <div ref={o => { tags.current[p.id] = o }} className="action-point-tag">{p.target ?? p.label}</div>
       </Html>
     </group>)}
   </group>

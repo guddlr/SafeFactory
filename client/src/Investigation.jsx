@@ -75,14 +75,14 @@ const TALK_REACH=2.6, USE_REACH=3.2
 export function ProximityInteraction({sc,round,enabled,onNearby,onInteract,extra=[]}){
   const {camera}=useThree(), nearest=useRef(null), last=useRef('')
   useFrame(()=>{
-    let talk=null,use=null,tBest=TALK_REACH**2,uBest=USE_REACH**2
+    let talk=null,use=null,tBest=TALK_REACH**2,uBest=Infinity
     const reach=[]
     if(enabled)for(const t of [...investigationTargets(sc,round).filter(t=>t.id!=='hazard'),...extra]){
       const d=camera.position.distanceToSquared(new Vector3(...t.pos))
       if(TALK_TARGETS.includes(t.id)){if(d<tBest){tBest=d;talk=t.id}continue}
       // Things: reach is measured along the floor so a low switch or a high tag is not missed.
       const h=(camera.position.x-t.pos[0])**2+(camera.position.z-t.pos[2])**2
-      if(h<USE_REACH**2&&Math.abs(camera.position.y-t.pos[1])<2.5){reach.push(t.id);if(h<uBest){uBest=h;use=t.id}}
+      if(h<USE_REACH**2&&Math.abs(camera.position.y-t.pos[1])<2.5){reach.push(t.id);if(d<uBest){uBest=d;use=t.id}} // 가장 가까운 것(높이 포함)을 고른다
     }
     const key=`${talk}|${use}|${reach.join()}`
     if(last.current!==key){last.current=key;nearest.current=talk;onNearby(talk||use?{talk,use,reach}:null)}
