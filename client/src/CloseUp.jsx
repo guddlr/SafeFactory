@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { interactionFor, stageText, ITEMS, SUPPLY_NAME, josa } from './interactions.js'
+import { itemIconUrl } from './SupplyCart.jsx'
+
+// 물건 그림: 보관함·핫바와 같은 3D 모형 이미지 (아직 못 찍었으면 이모티콘)
+export const ItemPic = ({ name, size = 22 }) => itemIconUrl(name)
+  ? <img className="item-pic" src={itemIconUrl(name)} alt="" width={size} height={size} />
+  : <span>{ITEMS[name]?.icon ?? '📦'}</span>
 
 // 조작 표시를 클릭하면 대상을 크게 보여 주고, 플레이어가 직접 조작한다 (예/아니오 대신).
 // 단계(stages)를 모두 끝내면 onDone() → App 의 act() 로 실제 조치가 적용된다.
@@ -21,7 +27,9 @@ function useDrag(svg, start, onDrop) {
 
 const ItemCard = ({ name, x, y, scale = 1, ...rest }) => <g transform={`translate(${x} ${y}) scale(${scale})`} style={{ cursor: 'grab' }} {...rest}>
   <rect x={-62} y={-30} width={124} height={60} rx={10} fill="#fffdf4" stroke="#c98a22" strokeWidth={3} />
-  <text x={-36} y={9} fontSize={26} textAnchor="middle">{ITEMS[name]?.icon ?? '📦'}</text>
+  {itemIconUrl(name)
+    ? <image href={itemIconUrl(name)} x={-60} y={-27} width={54} height={54} style={{ pointerEvents: 'none' }} />
+    : <text x={-36} y={9} fontSize={26} textAnchor="middle">{ITEMS[name]?.icon ?? '📦'}</text>}
   <text x={16} y={7} fontSize={14} fontWeight={700} textAnchor="middle" fill="#3b2c10">{name.length > 6 ? name.slice(0, 6) + '…' : name}</text>
 </g>
 
@@ -263,7 +271,7 @@ export default function CloseUp({ sc, action, label, held, blocked, onDone, onCl
       </header>
       {blocked ? <p className="closeup-note block">{blocked}</p>
         : missing ? <div className="closeup-need">
-          <span className="closeup-need-icon">{ITEMS[spec.item]?.icon ?? '📦'}</span>
+          <span className="closeup-need-icon"><ItemPic name={spec.item} size={72} /></span>
           <div><b>{josa(spec.item, '이', '가')} 필요합니다.</b><p>지금 이 물건이 없어 조작할 수 없습니다. 현장의 노란색 <b>'{SUPPLY_NAME}'</b>에서 <b>{spec.item}</b>{josa(spec.item, '을', '를').slice(spec.item.length)} 찾아 클릭해 집어 온 뒤 다시 오세요.</p><small>어디 있는지 모르겠으면 H 키로 힌트를 보세요.</small></div>
         </div>
         : <>
@@ -278,7 +286,7 @@ export default function CloseUp({ sc, action, label, held, blocked, onDone, onCl
                   : Stage && <Stage key={step} {...props} />}
           </svg>
         </>}
-      {spec.item && <footer>손에 든 물건: {held.length ? held.map(n => <span key={n} className={n === spec.item ? 'match' : ''}>{ITEMS[n]?.icon} {n}</span>) : <i>없음</i>}</footer>}
+      {/* 손에 든 물건은 화면 아래 핫바(인벤토리)로 보여 준다 */}
     </section>
   </div>
 }

@@ -15,7 +15,7 @@ import FactoryAudio from './FactoryAudio.jsx'
 import TargetMarker from './TargetMarker.jsx'
 import ActionPoints from './ActionPoints.jsx'
 import CloseUp from './CloseUp.jsx'
-import SupplyCart from './SupplyCart.jsx'
+import SupplyCart, { ItemIconBaker } from './SupplyCart.jsx'
 import { interactionFor, supplyItems, supplySpot, supplyLayout, ITEMS, josa } from './interactions.js'
 import Stairs from './Stairs.jsx'
 import { climbFor } from './climb.js'
@@ -89,6 +89,7 @@ const CAM_OVERRIDE = (() => {
 
 // 1인칭 시점 눈높이 (m)
 const EYE_HEIGHT = 1.6
+const HOTBAR_SLOTS = 9 // 마인크래프트처럼 화면 아래 가운데 9칸: 집은 순서대로 채운다
 const ACTION_LABEL = Object.fromEntries(ACTIONS.map((a) => [a.id, a.label]))
 const MSG = {
   ok: (label) => `${label} 완료`,
@@ -291,6 +292,10 @@ export default function App() {
   const [showInvestigation, setShowInvestigation] = useState(false)
   const [showNotebook,setShowNotebook]=useState(false)
   const [showSettings,setShowSettings]=useState(false)
+  const [supplyMenu,setSupplyMenu]=useState(false)
+  // 핫바·고르기 목록에 쓰는 실제 물품 그림 (3D 모형을 찍은 이미지)
+  const [itemIcons,setItemIcons]=useState({})
+  const onItemIcon=useCallback((n,url)=>setItemIcons(o=>o[n]===url?o:{...o,[n]:url}),[])
   // 현장 소리는 매번 켜진 채로 시작한다(지난번에 껐어도)
   const [ambientSound, setAmbientSound] = useState(true)
   // 왼쪽 게임 안내는 접었다 펼 수 있다 (이 브라우저에 기억)
@@ -534,6 +539,21 @@ export default function App() {
   const supplySpotMemo = useMemo(() => supplySpot(sc, investigationTargets(sc).filter(t => ['records', 'foreman'].includes(t.id)).map(t => t.pos)), [sc])
   const held = round.held ?? []
   const supplyLeft = supplyLayout(supplySpotMemo, supplyItems(sc)).filter(it => !(round.taken ?? []).includes(it.name))
+  // 손 닿는 보관함 물건: '안전용품 집기' 한 줄로 묶고, 누르면 고르는 목록(숫자 키 1~n)을 연다
+  const supplyReach = phase==='play' && nearby ? supplyLeft.filter(it => (nearby.reach ?? []).includes(it.id)) : []
+  const supplyOpen = supplyMenu && supplyReach.length > 0 && !showInvestigation && !showNotebook && !confirmAction
+  useEffect(() => { if (!supplyReach.length) setSupplyMenu(false) }, [supplyReach.length])
+  useEffect(() => {
+    if (!supplyOpen) return
+    const down = e => {
+      if (e.repeat || e.target?.closest?.('input,textarea,select')) return
+      const i = /^Digit([1-9])$/.exec(e.code)?.[1] - 1
+      if (i >= 0 && supplyReach[i]) { e.preventDefault(); pickItem(supplyReach[i].name) }
+      else if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setSupplyMenu(false) }
+    }
+    window.addEventListener('keydown', down, true)
+    return () => window.removeEventListener('keydown', down, true)
+  })
   const pickItem = name => {
     if (phase !== 'play' || round.completedAt) return
     setRound(r => (r.taken ?? []).includes(name) ? r : ({ ...r, held: [...(r.held ?? []), name], taken: [...(r.taken ?? []), name], message: `${josa(name, '을', '를')} 집었습니다. ${ITEMS[name]?.use ?? ''}` }))
@@ -559,11 +579,12 @@ export default function App() {
         </>}
         {/* 관리자 목록은 화면을 가리므로 그동안 뒤의 현장을 만들지·그리지 않는다 (페이지를 열자마자 들어가면 현장 생성으로 수 초 멈췄음) */}
         {phase !== 'admin' && <Suspense fallback={null}>
-          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'} nearby={nearby} onPoints={setActionPoints} onPickAction={setConfirmAction} supply={supplyLeft.length ? { spot: supplySpotMemo, items: supplyLeft } : null} onPickItem={pickItem} overlay={showInvestigation||showNotebook||!!confirmAction}
+          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'} nearby={nearby} onPoints={setActionPoints} onPickAction={setConfirmAction} supply={supplyItems(sc).length ? { spot: supplySpotMemo, items: supplyLeft } : null} onPickItem={pickItem} overlay={showInvestigation||showNotebook||!!confirmAction}
             guide={phase==='play'&&!round.completedAt&&!showInvestigation&&!showNotebook?(isFixed(sc.hazard,round.nodes)?'foreman':'hazard'):null}
             cine={phase === 'cutscene' ? { clock: cineClock, fx: script?.fx, run: script?.fx === 'run' && vt >= CUT.moment } : null} />
           <Ready key={`ready-${sc.id}-${sc.variant?.caseId ?? 'base'}`} onReady={onMapReady} />
         </Suspense>}
+        {phase !== 'admin' && <ItemIconBaker names={supplyItems(sc)} onIcon={onItemIcon} />}
         <DevExpose />
         <FpsMeter />
         <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!showInvestigation&&!showNotebook&&!confirmAction&&!showSettings&&!round.pending} onNearby={setNearby} onInteract={setSelected} extra={round.completedAt?[]:[...actionPoints,...supplyLeft]}/>
@@ -577,16 +598,25 @@ export default function App() {
       {phase==='play'&&!showInvestigation&&!showNotebook&&!confirmAction&&nearby&&<div className="interaction-prompts">
         {nearby.talk&&<button className="interaction-prompt" onClick={()=>setSelected(nearby.talk)}><kbd>E</kbd><span>대화</span><small>{nearby.talk==='foreman'?'작업반장과 대화':'작업자와 대화'}</small></button>}
         {nearby.use&&(()=>{
-          // 손 닿는 범위의 것을 모두 보여 준다: 보관함 물건(줍기) · 조작 대상(크게 보기) · 점검표
-          const reach=nearby.reach??[],items=supplyLeft.filter(it=>reach.includes(it.id))
+          // 손 닿는 범위의 것을 모두 보여 준다: 보관함(안전용품 집기 하나로 묶음) · 조작 대상(크게 보기) · 점검표
+          const reach=nearby.reach??[],items=supplyReach
           const point=actionPoints.find(p=>p.id===nearby.use)??actionPoints.find(p=>reach.includes(p.id))
           return <>
-            {items.map(it=><button key={it.id} className="interaction-prompt" onClick={()=>pickItem(it.name)}><kbd className="mouse">🖱 클릭</kbd><span>{ITEMS[it.name]?.icon} {it.name}</span><small>클릭해서 집기</small></button>)}
+            {items.length>0&&(supplyMenu
+              ?<div className="supply-menu" role="menu" aria-label="안전용품 집기">
+                <header><b>안전용품 집기</b><button onClick={()=>setSupplyMenu(false)}>닫기</button></header>
+                {items.map((it,i)=><button key={it.id} role="menuitem" onClick={()=>pickItem(it.name)}><kbd>{i+1}</kbd><span className="supply-menu-icon">{itemIcons[it.name]?<img src={itemIcons[it.name]} alt=""/>:ITEMS[it.name]?.icon}</span><span><b>{it.name}</b><small>{ITEMS[it.name]?.use}</small></span></button>)}
+              </div>
+              :<button className="interaction-prompt" onClick={()=>setSupplyMenu(true)}><kbd className="mouse">🖱 클릭</kbd><span>안전용품 집기</span><small>보관함에서 하나씩 고르기</small></button>)}
             {point&&<button className="interaction-prompt" onClick={()=>setConfirmAction(point.action)}><kbd className="mouse">🖱 클릭</kbd><span>{point.target}</span><small>클릭해서 크게 보고 직접 조작</small></button>}
             {reach.includes('records')&&!point&&!items.length&&<button className="interaction-prompt" onClick={()=>setSelected('records')}><kbd className="mouse">🖱 클릭</kbd><span>기록·점검표</span><small>점검표를 클릭해 확인</small></button>}
           </>})()}
       </div>}
-      {phase==='play'&&held.length>0&&!confirmAction&&<div className="held-bar" aria-label="손에 든 물건"><small>손에 든 물건</small>{held.map(n=><span key={n}>{ITEMS[n]?.icon} {n}</span>)}</div>}
+      {phase==='play'&&!showInvestigation&&!showNotebook&&<div className={`hotbar${confirmAction?' over-closeup':''}`} aria-label="손에 든 물건">
+        {Array.from({length:HOTBAR_SLOTS},(_,i)=>{const n=held[i],need=confirmAction&&n&&interactionFor(sc,confirmAction).item===n;return <div key={i} className={`hotbar-slot${n?' filled':''}${need?' need':''}`} title={n?`${n} · ${ITEMS[n]?.use??''}`:'빈 칸'}>
+          <small className="hotbar-num">{i+1}</small>{n&&<><span className="hotbar-icon">{itemIcons[n]?<img src={itemIcons[n]} alt={n}/>:ITEMS[n]?.icon}</span><span className="hotbar-name">{n}</span></>}
+        </div>})}
+      </div>}
       {phase==='play'&&confirmAction&&<CloseUp key={confirmAction} sc={sc} action={confirmAction} label={actionLabel(sc.hazard,confirmAction,round.nodes)} held={held} blocked={actionBlock(sc,round,confirmAction)||(round.pending?'다른 조치를 적용하고 있습니다. 잠시 기다리세요.':null)} onDone={()=>finishCloseUp(confirmAction)} onClose={()=>setConfirmAction(null)}/>}
       {phase==='play'&&showSettings&&<div className="notebook-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowSettings(false)}}>
         <section className="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -598,7 +628,10 @@ export default function App() {
             <dt>마우스 드래그</dt><dd>고개 돌리기</dd>
             <dt>마우스 휠</dt><dd>한 걸음 앞뒤</dd>
             <dt><kbd>E</kbd></dt><dd>가까운 작업자·작업반장과 대화, 대화 넘기기</dd>
-            <dt>마우스 클릭</dt><dd>손 닿는 물건 집기 · 설비 직접 조작 · 점검표 보기</dd>
+            <dt>마우스 클릭</dt><dd>안전용품 보관함 열기 · 설비 직접 조작 · 점검표 보기</dd>
+            <dt><kbd>1</kbd>~<kbd>9</kbd></dt><dd>보관함에서 안전용품 하나씩 집기 (보관함을 연 상태)</dd>
+            <dt>끌어다 놓기</dt><dd>가까이 보기 화면에서 손에 든 물건을 놓을 자리로 옮기기 (물건 클릭 → 자리 클릭도 됨)</dd>
+            <dt>화면 아래 칸</dt><dd>손에 든 물건(인벤토리). 조치에 필요한 물건은 노랗게 빛남</dd>
             <dt><kbd>H</kbd></dt><dd>힌트 보기</dd>
             <dt><kbd>Esc</kbd></dt><dd>설정 열기 · 닫기, 열린 창 닫기</dd>
           </dl>
@@ -709,12 +742,10 @@ export default function App() {
           {!panelOpen && <div className="panel-mini">
             <span>조치 <b>{todoList(sc,round).filter(t=>t.done).length}/{todoList(sc,round).length}</b></span>
             <span>점수 <b>{scenarioScore(round.penalties, true)}</b>/{POINTS_PER_SCENARIO}</span>
-            <button onClick={()=>setShowNotebook(true)}><kbd>H</kbd> 힌트</button>
           </div>}
           {!panelOpen && round.completedAt && <button style={{ ...btnPrimary, marginTop: 10, width: '100%' }} onClick={() => finish(true, round)}>해설 보기 →</button>}
           {panelOpen && <>
-          <p className="interaction-instructions">이동 WASD · 드래그로 둘러보기 · 대화 E · 물건·조작 대상 클릭 · 단서 {Object.keys(round.investigation?.seen??{}).length}/6</p>
-          <button className="notebook-launch" onClick={()=>setShowNotebook(true)}><kbd>H</kbd> 힌트 보기</button>
+          <p className="interaction-instructions">단서 {Object.keys(round.investigation?.seen??{}).length}/6</p>
           {isCase ? (
             <div style={{ fontSize: 13, color: '#444', marginTop: 4 }}>
               <span style={{ color: '#c0392b' }}>사례: {accCase.title}</span>
@@ -747,9 +778,8 @@ export default function App() {
             {round.message}
             {round.pending && <div style={progressTrack}><div key={round.log.length} style={{ ...progressBar, animation: `action-progress ${ACTION_DURATION_MS}ms linear forwards` }} /></div>}
           </div>}
-          <div className="field-controls">
-            1인칭 · WASD·방향키로 걷기 (Shift 빠르게) · 드래그로 고개 돌리기 · 휠 한 걸음 앞뒤
-          </div>
+          {/* 키·클릭 안내는 Esc 설정 창에 모아 두고 여기서는 여는 방법만 알려 준다 */}
+          <div className="field-controls">Esc 조작 키 안내 · 설정</div>
           
           
           {!round.completedAt && <button disabled={!!round.pending} style={{ ...btn, marginTop: 8, fontSize: 12, ...(round.pending ? disabledBtn : {}) }} onClick={skip}>이 구역 포기 (0점)</button>}

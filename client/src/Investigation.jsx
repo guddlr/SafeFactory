@@ -106,7 +106,9 @@ export function DialogueCamera({sc,round,active,targetId='witness'}){
     let worker=null,best=Infinity
     scene.updateMatrixWorld(true)
     scene.traverse(o=>{if(o.userData.dialogueWorker){const head=o.localToWorld(new Vector3(0,1.6,0)),d=head.distanceToSquared(person);if(d<best){best=d;worker=o}}})
-    const facing=worker?.quaternion.clone()
+    // 방향은 오일러 각 그대로 저장·복원한다: 쿼터니언으로 되돌리면 y=π 회전이 (x=-π, y=π, z=-π) 같은 다른 표기로 바뀌어,
+    // 매 프레임 rotation.y 만 다시 쓰는 작업 동작이 몸을 반대로 돌려 팔이 등 뒤로 꺾인다
+    const facing=worker?.rotation.clone()
     // Frame the worker's real head: some workers (e.g. S16 roof carrier) move away from the authored anchor.
     if(worker)person.copy(worker.localToWorld(new Vector3(0,1.6,0)))
     if(worker)worker.userData.talking=true
@@ -116,7 +118,7 @@ export function DialogueCamera({sc,round,active,targetId='witness'}){
     camera.position.copy(person).addScaledVector(direction,1.9)
     camera.position.y=person.y-.12
     controls.target.copy(person).add(new Vector3(0,-.18,0));camera.lookAt(controls.target)
-    return()=>{if(worker){worker.userData.talking=false;worker.quaternion.copy(facing)}camera.position.copy(position);controls.target.copy(target);camera.quaternion.copy(quaternion)}
+    return()=>{if(worker){worker.userData.talking=false;worker.rotation.copy(facing)}camera.position.copy(position);controls.target.copy(target);camera.quaternion.copy(quaternion)}
   },[active,sc,controls,camera,scene,round.instructed,targetId])
   return null
 }

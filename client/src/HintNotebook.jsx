@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {hintsFor,recordChecklist} from './scenarioHints.js'
 import {ITEMS,SUPPLY_NAME} from './interactions.js'
+import {ItemPic} from './CloseUp.jsx'
 
 // 힌트 보기 = 작업 수첩. 왼쪽 쪽에는 해야 할 조치마다 탭, 오른쪽 쪽에는 고른 조치를
 // 어디서 · 어떤 물건으로 · 어떻게 하는지 메모지로 보여 준다 (todoList.js + interactions.js).
@@ -31,7 +32,7 @@ export default function HintNotebook({sc,round,todo=[],onClose,onHelp}){
         <h3>{t.done?'✓ ':''}{t.label}</h3>
         <dl className="note-facts">
           <dt>어디서</dt><dd>{sc.hazard.name} · 주황색 점 <b>'{t.target}'</b></dd>
-          <dt>필요한 물건</dt><dd>{t.item?<><b>{ITEMS[t.item]?.icon} {t.item}</b> <i>({itemState(t.item)})</i></>:'없음 (맨손으로 조작)'}</dd>
+          <dt>필요한 물건</dt><dd>{t.item?<><b><ItemPic name={t.item} size={20} /> {t.item}</b> <i>({itemState(t.item)})</i></>:'없음 (맨손으로 조작)'}</dd>
         </dl>
         <ol className="note-steps">{t.steps.map((s,k)=><li key={k}>{s}</li>)}</ol>
       </>

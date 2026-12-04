@@ -121,9 +121,7 @@ export function buildRecordStation(sc,done=false){
   clipboard.position.set(-.035,1.04,.015);clipboard.rotation.x=-.18;g.add(clipboard)
   if(['s13','s24'].includes(sc.id)){
     const detector=buildDetector(done);detector.position.set(.16,1.05,.05);g.add(detector)
-  }else if(['s01','s02','s14','s15','s21'].includes(sc.id)){
-    const lock=buildSafetyLock(done);lock.position.set(.16,1.05,.05);g.add(lock)
-  }
+  } // 자물쇠는 안전용품 보관함에서 집으므로 기록대 옆에는 두지 않는다
   return g
 }
 export function disposeHintObject(root){

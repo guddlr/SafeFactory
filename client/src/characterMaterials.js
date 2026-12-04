@@ -125,7 +125,8 @@ export function cloneCharacterMaterial(m) {
 // 작업자마다 다른 사람처럼: 피부톤·머리색·작업복 바지 색 (텍스처 색에 곱함, 흰색 = 원본)
 const SKIN_TONES = ['#ffffff', '#f3ddd0', '#e8c9b2', '#ffe9dc', '#dcb79e', '#f6e2cf']
 // 머리·수염 텍스처는 가닥이 회색으로 그려져 있다(원래 어두운 색을 곱해 쓰는 Phong 재질) → 검정~짙은 흑갈색만 곱한다
-const HAIR_TONES = ['#34302d', '#2c2926', '#3d332b', '#312c29', '#372f29']
+// 모두 검정 (갈색 기운이 보이지 않게 아주 어둡게)
+const HAIR_TONES = ['#151413', '#121110', '#171514', '#131212', '#161413']
 const PANTS_TONES = ['#ffffff', '#c9cfd8', '#a7b0bd', '#d8d0c0', '#8e959e']
 /** r: 작업자별 고정 난수(0~1). 같은 작업자는 항상 같은 모습 */
 export function varyCharacter(meshes, r) {
@@ -138,6 +139,6 @@ export function varyCharacter(meshes, r) {
   tint(meshes.Ch17_Body, pick(SKIN_TONES, 1))
   tint(meshes.Ch17_Hair, pick(HAIR_TONES, 2))
   // 반짝이는 회색 광택 대신 머리카락다운 은은한 윤기
-  if (meshes.Ch17_Hair) { meshes.Ch17_Hair.material.roughness = .62; meshes.Ch17_Hair.material.metalness = 0; meshes.Ch17_Hair.material.envMapIntensity = .5 }
+  if (meshes.Ch17_Hair) { meshes.Ch17_Hair.material.roughness = .78; meshes.Ch17_Hair.material.metalness = 0; meshes.Ch17_Hair.material.envMapIntensity = .25 }
   tint(meshes.Ch17_Pants, pick(PANTS_TONES, 3))
 }

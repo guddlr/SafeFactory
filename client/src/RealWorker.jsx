@@ -270,9 +270,10 @@ export default function RealWorker({ spec, nodes, frozen = false, standing = fal
     // allow a scenario to explicitly choose it with spec.beard.
     if (meshes.Ch17_Hair && (spec.beard ?? r < 0.5)) {
       const hair = meshes.Ch17_Hair.material
+      // 반투명으로 섞으면 뒤의 피부색이 비쳐 머리·수염이 갈색·주황 줄무늬로 보인다 → 가닥을 불투명하게 잘라 그린다
       hair.opacity = 1
-      hair.transparent = true
-      hair.alphaTest = 0.08
+      hair.transparent = false
+      hair.alphaTest = 0.4
       hair.depthWrite = true
       hair.side = DoubleSide
       hair.needsUpdate = true
