@@ -1,5 +1,4 @@
 import { Euler, Quaternion, Vector3 } from 'three'
-import { reachHand } from './carryMotion.js'
 export const STACK = {start:10.5,contact:11.34,land:12.5,settle:14.3}
 const clamp=x=>Math.max(0,Math.min(1,x))
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
@@ -38,21 +37,38 @@ export function stackBoxAt(box,t){
  p.y=Math.max(p.y,extent(q)+.008)
  return {position:p,quaternion:q,scatter,stationary:false}
 }
+// 사고 전: 작업자가 박스 하나를 들고 적재물 쪽으로 걸어와(옮기려던 중) 그 앞에 선다.
+export const STACK_CARRY={from:5,arrive:8.8,back:2,center:new Vector3(0,1.12,.32)}
+export function stackCarryAt(t){
+ const a=clamp((t-STACK_CARRY.from)/(STACK_CARRY.arrive-STACK_CARRY.from))
+ return {walking:t>=STACK_CARRY.from&&t<STACK_CARRY.arrive,walkDistance:STACK_CARRY.back*a,approach:-STACK_CARRY.back*(1-a),held:t<STACK.contact}
+}
 export function stackVictimAt(t){
  const push=smooth((t-STACK.contact)/.65),fall=smooth((t-STACK.contact-.08)/1.13)
- return {x:0,y:0,z:-.55*push || 0,rx:-Math.PI/2*fall || 0,rz:0,fall}
+ return {x:0,y:0,z:(-.55*push || 0)+stackCarryAt(t).approach,rx:-Math.PI/2*fall || 0,rz:0,fall}
 }
-export function applyStackVictimPose(bones,root,t){
- const brace=smooth((t-10.9)/.6),fall=stackVictimAt(t).fall
- bones.Spine?.rotateX(.12*brace)
+// 들고 있던 박스 (적재물 좌표): 부딪히는 순간 손에서 놓쳐 작업자 옆으로 떨어진다.
+export function heldCartonAt(t){
+ const z=stackVictimAt(Math.min(t,STACK.contact)).z,c=STACK_CARRY.center
+ const p=new Vector3(.65-c.x,c.y,1.22-(z+c.z)),q=new Quaternion()
+ const dt=Math.max(0,t-STACK.contact)
+ if(dt>0){
+  const roll=smooth(dt/.55)
+  q.setFromEuler(new Euler(.35*roll,0,-Math.PI/2*roll))
+  p.x+=.55*smooth(dt/.6);p.z+=.25*smooth(dt/.6)
+  p.y=Math.max(.15+.06*roll,c.y-4.9*dt*dt)
+ }
+ return {position:p,quaternion:q}
+}
+const ARM=/(Shoulder|Arm|Hand)/
+// 넘어지는 동안 팔은 박스를 놓고 서 있을 때처럼 몸 옆으로 내려온다 (손을 들어 올리지 않는다).
+export function applyStackVictimPose(bones,root,t,neutral){
+ const fall=stackVictimAt(t).fall,release=smooth((t-STACK.contact)/.4)
+ if(neutral&&release>0)for(const p of neutral)if(ARM.test(p.bone.name))p.bone.quaternion.slerp(p.quaternion,release)
+ bones.Spine?.rotateX(.12*release)
  bones.Head?.rotateX(.12*fall)
  bones.LeftUpLeg?.rotateX(-.28*fall);bones.RightUpLeg?.rotateX(-.16*fall)
  bones.LeftLeg?.rotateX(.62*fall);bones.RightLeg?.rotateX(.42*fall)
- for(const [side,sign] of [['Left',1],['Right',-1]]) {
-  const hand=bones[side+'Hand'],target=root.localToWorld(new Vector3(sign*.24,1.25+.12*(1-fall),.24))
-  const start=hand.getWorldPosition(new Vector3())
-  reachHand(bones,side,start.lerp(target,brace),1,root.localToWorld(new Vector3(sign*.4,1.05,.16)))
- }
 }
 export function stackBodyCapsules(bones){
  return [['Hips','Spine2',.21],['Spine2','Neck',.20],['Neck','Head',.18],['LeftArm','LeftForeArm',.095],['RightArm','RightForeArm',.095],['LeftForeArm','LeftHand',.075],['RightForeArm','RightHand',.075],['LeftUpLeg','LeftLeg',.14],['RightUpLeg','RightLeg',.14],['LeftLeg','LeftFoot',.12],['RightLeg','RightFoot',.12]].map(([a,b,r])=>[bones[a].getWorldPosition(new Vector3()),bones[b].getWorldPosition(new Vector3()),r])

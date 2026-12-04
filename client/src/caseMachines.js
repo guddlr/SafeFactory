@@ -1,7 +1,11 @@
 import {Group,Mesh,CatmullRomCurve3,TubeGeometry,Vector3,MeshStandardMaterial,DoubleSide,CylinderGeometry,TorusGeometry,SphereGeometry,BoxGeometry} from 'three'
 import {detailBuilder} from './referenceProps.js'
+import {createRag} from './rag.js'
+import {createSandStrip} from './sandStrip.js'
 const M={steel:new MeshStandardMaterial({name:'brushed_steel',side:DoubleSide,color:'#a5adb0',metalness:.8,roughness:.38}),paint:new MeshStandardMaterial({name:'machine_enamel',color:'#477a79',metalness:.35,roughness:.48}),blue:new MeshStandardMaterial({name:'motor_blue',color:'#315f8b',metalness:.3,roughness:.5}),dark:new MeshStandardMaterial({name:'cast_iron',color:'#303b40',metalness:.55,roughness:.66}),rubber:new MeshStandardMaterial({name:'rubber',color:'#24282a',roughness:.9}),yellow:new MeshStandardMaterial({name:'safety_yellow',color:'#d7a72d',metalness:.25,roughness:.46}),red:new MeshStandardMaterial({name:'red_enamel',color:'#ae3c30',metalness:.35,roughness:.5}),brass:new MeshStandardMaterial({name:'brass',color:'#ae874b',metalness:.7,roughness:.37}),white:new MeshStandardMaterial({name:'labels',color:'#e7e7db',roughness:.7}),wood:new MeshStandardMaterial({name:'wood',color:'#9a794b',roughness:.9}),glass:new MeshStandardMaterial({name:'polycarbonate',color:'#acbcc3',transparent:true,opacity:.3,roughness:.4,depthWrite:false})}
 const PX=[0,0,Math.PI/2],PZ=[Math.PI/2,0,0]
+// 선반 사포 띠의 두 끝(가공물 축 기준): 오른손이 위쪽 끝, 왼손이 아래쪽 끝을 쥔다
+export const LATHE_GRIP={upper:[0,.06,.175],lower:[0,-.065,.175]}
 export function buildCaseMachine(kind){
  const root=new Group();root.name=kind
  const parts={}
@@ -33,13 +37,15 @@ export function buildCaseMachine(kind){
    for(let i=0;i<30;i++)b.box(M.dark,[.003,.018,.002],[-.6+i*.05,.93,.17])
   })
   part('rotor',b=>{b.cyl(M.steel,.24,.15,[-.77,1.17,0],PX);b.cyl(M.steel,.065,1.4,[-.02,1.17,0],PX);for(let i=0;i<3;i++){const a=i*Math.PI*2/3;b.box(M.dark,[.10,.06,.06],[-.66,1.17+Math.sin(a)*.15,Math.cos(a)*.15])}})
-  part('tool',b=>b.box(M.wood,[.42,.006,.16],[0,0,0]))
+  // 사포 띠: 가공물 뒤쪽을 감싸고 위·아래에서 접선으로 나와 양손까지 한 장으로 이어진다(sandStrip.js)
+  part('tool',()=>{}).add(createSandStrip())
   part('wrapped_strip',b=>b.add(M.wood,new CylinderGeometry(.072,.072,.30,32,1,true,0,Math.PI*1.75).rotateZ(Math.PI/2)))
  }
  if(kind==='roller'){
-  part('body',b=>{b.box(M.blue,[2.6,.18,1.15],[.25,.12,-.1]);for(const x of [-.85,.85]){b.box(M.blue,[.27,1.1,.75],[x,.7,-.13]);for(const z of [-.28,.12]){b.cyl(M.dark,.21,.29,[x,1.12,z],PX);b.cyl(M.steel,.12,.31,[x,1.12,z],PX)}}motor(b,[1.25,.5,-.2],.23,.55);cabinet(b,1.08,1.42,.23);b.box(M.yellow,[1.65,.09,.06],[0,.4,.53]);b.box(M.steel,[1.6,.025,.65],[0,.25,.05])})
+  part('body',b=>{b.box(M.blue,[2.6,.18,.93],[.25,.12,-.215]);for(const x of [-.85,.85]){b.box(M.blue,[.27,1.1,.75],[x,.7,-.13]);for(const z of [-.28,.12]){b.cyl(M.dark,.21,.29,[x,1.12,z],PX);b.cyl(M.steel,.12,.31,[x,1.12,z],PX)}}motor(b,[1.25,.5,-.2],.23,.55);cabinet(b,1.08,1.42,.23);b.box(M.yellow,[1.65,.09,.06],[0,.4,.26]);b.box(M.steel,[1.6,.025,.55],[0,.25,-.025])})
   for(const [name,z]of [['rotor',.12],['rotor2',-.28]])part(name,b=>{b.cyl(M.steel,.195,1.45,[0,1.12,z],PX);for(let i=0;i<3;i++)b.box(M.dark,[1.45,.003,.01],[0,1.315,z+(i-1)*.045])})
-  part('tool',b=>b.box(M.white,[.38,.012,.18],[0,0,0]))
+  // 면걸레: 판이 아니라 늘어지고 주름지는 천(rag.js)
+  part('tool',()=>{}).add(createRag())
  }
  if(kind==='roof'){
   const roofMetal=new MeshStandardMaterial({name:'weathered_roof_sheet',color:'#a9b2b1',metalness:.65,roughness:.6})
@@ -99,7 +105,7 @@ export function buildCaseMachine(kind){
  }
  if(['silo','condensate','argon'].includes(kind)){
   part('body',b=>{if(kind==='argon'){
-   b.add(M.steel,new CylinderGeometry(1,1,2.6,56,1,true).rotateX(Math.PI/2).translate(0,1,-.7));for(const z of [-1.95,.6]){ring(b,M.steel,1.02,.045,[0,1,z]);for(let i=0;i<16;i++){const a=i*Math.PI/8;bolt(b,Math.cos(a)*1.05,1+Math.sin(a)*1.05,z+.03)}}for(const z of [-1.6,.2])b.box(M.dark,[1.5,.2,.16],[0,.12,z]);b.cyl(M.blue,.16,1.1,[1.3,.6,-1.6]);valve(b,1.3,1.23,-1.6);hose(b,[[1.3,1.2,-1.6],[1.1,.2,-1],[.7,.2,-.8]])
+   b.add(M.steel,new CylinderGeometry(1,1,2.6,56,1,true).rotateX(Math.PI/2).translate(0,1,-.7));for(const z of [-1.95,.6]){ring(b,M.steel,1.02,.045,[0,1,z]);for(let i=0;i<16;i++){const a=i*Math.PI/8;bolt(b,Math.cos(a)*1.05,1+Math.sin(a)*1.05,z+.03)}}b.cyl(M.blue,.16,1.1,[1.3,.6,-1.6]);valve(b,1.3,1.23,-1.6);hose(b,[[1.3,1.2,-1.6],[1.1,.2,-1],[.7,.2,-.8]])
   }else{
    vessel(b,0,1.8,-.65,.65,2.4);b.add(M.steel,new CylinderGeometry(.65,.22,.5,48).translate(0,.35,-.65));for(const y of [.65,1.8,2.85]){b.cyl(M.dark,.66,.012,[0,y,-.65])}b.cyl(M.steel,.21,.6,[0,kind==='silo'?1.3:.85,.1],PZ);flange(b,[0,kind==='silo'?1.3:.85,.42],.26);b.cyl(M.dark,.20,.005,[0,kind==='silo'?1.3:.85,.47],PZ);for(const x of [-.8,.8])b.box(M.dark,[.07,3.1,.07],[x,1.55,-.7]);if(kind==='silo'){motor(b,[.6,3,-.65],.13,.3);b.tube(M.steel,[[.5,2.6,-.7],[1.3,2.6,-.7],[1.3,.4,-.7]],.09)}else{b.tube(M.steel,[[0,.5,-.65],[.85,.5,-.65],[.85,.5,-.1]],.08);valve(b,.85,.55,-.1);b.cyl(M.white,.08,.03,[.5,1.5,-.05],PZ);b.box(M.dark,[.005,.055,.005],[.5,1.52,-.025])}}
   })

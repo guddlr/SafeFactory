@@ -7,6 +7,7 @@ import {pipelineFallAt,applyPipelineWork,PIPE_FALL} from './pipelineFall.js'
 import {granulatorAt,applyGranulatorPose,GRANULATOR_CONTACT} from './granulatorMotion.js'
 import {STACK,STACK_BOXES,stackBoxAt,stackVictimAt,applyStackVictimPose,stackBodyCapsules,separateStackBox,clearStackWorker} from './stackCollapse.js'
 import {applyElectricContact,electricContactAt,ELECTRIC,LIVE_TERMINAL} from './electricContact.js'
+import {SLIP} from './footSlip.js'
 import {CHEMICAL,chemicalSpillAt,gripChemicalContainer} from './chemicalSpill.js'
 import {Euler} from 'three'
 import test from 'node:test'
@@ -75,12 +76,22 @@ test('pipeline work grips the flange tool, walks to the gap and drops vertically
   }
  }
  for(let t=PIPE_FALL.walkStart;t<PIPE_FALL.drop;t+=.02)assert.equal(pipelineFallAt(t).position[1],PIPE_FALL.height)
- const edge=pipelineFallAt(PIPE_FALL.drop),fall=pipelineFallAt(PIPE_FALL.drop+.6)
- assert.ok(edge.position[0]>-.7&&edge.position[0]<.7,'fall begins over the opening')
- assert.ok(edge.position[1]-fall.position[1]>1.8,'unsupported body drops under gravity')
- assert.ok(Math.abs(fall.position[0]-edge.position[0])<.15,'no sideways flight')
- assert.ok(Math.abs(fall.rx)<.1&&Math.abs(fall.rz)<.1,'does not lie down before falling')
+ // 가장자리 앞 발판에 멈춰 선 뒤, 오른발이 먼저 구멍에 빠지고 왼발은 발판에 붙어 있다가 미끄러진다
+ const edge=pipelineFallAt(PIPE_FALL.drop),sink=pipelineFallAt(PIPE_FALL.drop+SLIP.sink-.05),fall=pipelineFallAt(PIPE_FALL.drop+SLIP.sink+.6)
+ assert.ok(edge.position[0]<-.7,'stops on the deck before the opening')
+ assert.ok(edge.position[1]-fall.position[1]>1.1&&fall.position[1]>=0,'drops to the floor below, not through it')
+ assert.ok(Math.abs(fall.position[0]-edge.position[0])<.45,'no sideways flight')
+ assert.ok(sink.rx<.4,'does not lie down before the rear foot slips')
  assert.ok(pipelineFallAt(PIPE_FALL.drop-1e-6).position.every((v,i)=>Math.abs(v-edge.position[i])<.00001),'no position teleport at the edge')
+ for(const u of [.3,.5,.7]){
+  restoreBonePose(pose);const t=PIPE_FALL.drop+u,s=pipelineFallAt(t);root.position.set(...s.position);root.rotation.set(...s.rotation);frame.updateMatrixWorld(true)
+  applyPipelineWork(bones,frame,t);frame.updateMatrixWorld(true)
+  const left=frame.worldToLocal(bones.LeftFoot.getWorldPosition(new Vector3())),right=frame.worldToLocal(bones.RightFoot.getWorldPosition(new Vector3()))
+  const knee=frame.worldToLocal(bones.LeftLeg.getWorldPosition(new Vector3()))
+  assert.ok(Math.abs(left.y-PIPE_FALL.height-.09)<.03&&left.x<-.7,`rear foot stays on the deck at u=${u}: ${left.x.toFixed(2)},${left.y.toFixed(2)}`)
+  assert.ok(knee.y>PIPE_FALL.height-.02||knee.x>-.7,`rear knee must not sink into the deck at u=${u}: ${knee.x.toFixed(2)},${knee.y.toFixed(2)}`)
+  if(u>=.5)assert.ok(right.y<PIPE_FALL.height-.2&&right.x>-.7,`front foot is down in the opening at u=${u}: ${right.x.toFixed(2)},${right.y.toFixed(2)}`)
+ }
 })
 
 test('granulator feed keeps both palms on stock and contacts housing before shock',async()=>{
@@ -528,8 +539,15 @@ test('washer and welder cables remain connected above the floor through tool rel
   }
  }
 })
-test('grating and fire victims finish face down with separate limb recovery',()=>{
- for(const kind of ['grating','stove']){
+test('silo and stove victims back away before falling and finish lying down',()=>{
+ for(const kind of ['silo','stove']){
+  const up=new Vector3(0,1,0).applyEuler(new Euler(...caseMotionAt(kind,14.2).rotation))
+  assert.ok(Math.abs(up.y)<.2,`${kind} must finish lying`)
+  assert.ok(caseMotionAt(kind,12.3).walkDistance>.4&&caseMotionAt(kind,12.3).backward,`${kind} must step back first`)
+ }
+})
+test('grating victims finish face down with separate limb recovery',()=>{
+ for(const kind of ['grating']){
   const pose=caseMotionAt(kind,13.6),forward=new Vector3(0,0,1).applyEuler(new Euler(...pose.rotation))
   assert.ok(forward.y<-.99,`${kind} must finish prone`)
   assert.notDeepEqual(caseMotionAt(kind,11.7).rotation,caseMotionAt(kind,12.4).rotation)

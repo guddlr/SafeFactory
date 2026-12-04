@@ -8,7 +8,8 @@ export function forkliftCollisionAt(t) {
     person:[3.55-2.3*approach+.5*fall, .20*fall+.035*Math.sin(settle*Math.PI), -2.3-.65*fall],
     rotation:[.18*fall,0,-Math.PI/2*fall],
     walking:t>=9 && t<FORKLIFT_HIT,
-    walkTime:Math.max(0,Math.min(t,FORKLIFT_HIT)-9)*.48,
+    // 실제로 걸어간 거리(m): 걷기 동작을 이 거리에 맞춰 반복해야 발이 미끄러지지 않는다
+    walkDistance:2.3*Math.min(1,Math.max(0,(Math.min(t,FORKLIFT_HIT)-9)/3.8)),
     fall,
   }
 }

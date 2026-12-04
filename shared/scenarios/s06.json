@@ -363,7 +363,7 @@
   {
    "model": "characters/worker.glb",
    "pos": [
-    -4,
+    -4.6,
     0.0,
     -5
    ],
@@ -375,7 +375,7 @@
    },
    "name": "조명 작업 보조",
    "anim": "inspect",
-   "task": "machine_monitor"
+   "task": "toolbox_assist"
   },
   {
    "model": "props/workbench.glb",

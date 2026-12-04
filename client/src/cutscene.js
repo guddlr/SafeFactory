@@ -1,16 +1,18 @@
 import {STACK,stackAngleAt,stackVictimAt} from './stackCollapse.js'
 import { electricContactAt } from './electricContact.js'
 import {pipelineFallAt,PIPE_FALL} from './pipelineFall.js'
-// 사고 장면(20초 컷신) 카메라 컷 계산 — 모든 상황 맵 공통
+// 사고 장면(컷신) 카메라 컷 계산 — 모든 상황 맵 공통
 // 위험 설비의 위치·방향(사례별 변형 후)으로 컷을 만든다:
-//  0~9초 상황(전경 → 클로즈업 → 옆 전경) / 9~14.5초 사고 순간(낮은 컷 → 반대편 → 긴장·흔들림) / 14.5초 암전 / 15초 결과 / 20초 버튼
+//  재생은 CINE_START(1.5초)부터 → 암전까지 13초. 대본 시각 기준: 0~9초 상황(전경 → 클로즈업 → 옆 전경) / 9~14.5초 사고 순간(낮은 컷 → 반대편 → 긴장·흔들림) / 14.5초 암전 / 15초 결과 / 20초 버튼
 // 대본(자막·연출 종류)은 shared/cutscenes.json (위험요소 id 별)
 import { radius } from './caseVariant.js'
-import { ladderFallAt } from './ladderFall.js'
+import { ladderFallAt, ladderTiltAt } from './ladderFall.js'
 
 // 플레이 카메라 화각: 60°는 광각 왜곡이 커서 사진같은 55°로 (컷신 각 샷은 42~55°)
 export const PLAY_FOV = 55
 export const CUT = { moment: 9, blackout: 14.5, result: 15, button: 20, sound: 9 } // sound: 효과음 시작 → 암전(blackout)에 충격음
+// 영상은 START 초부터 재생한다(앞 1.5초의 설정 컷을 덜어 암전까지 13초)
+export const CINE_START = 1.5
 export const BEATS = [[0, 9, 'c1'], [9, 14.5, 'c2']] // [시작, 끝, 자막 키]
 
 // 바라볼 높이 (사람이 높은 곳에 있는 설비는 위로)
@@ -58,6 +60,8 @@ export function buildShots(sc, fx) {
       shot(11.6,12.2,[1.2,6,2],[1,5.8,1.8],[0,1.8,0]),
       shot(12.2,14.9,[3,1.2,6.5],[2.6,1.1,6.2],[.6,.55,.65]),
     ]
+    // 뒷걸음질 후 쓰러지는 장면: 마지막 컷은 물러난 자리(뒤쪽 바닥)를 비춘다
+    if(['silo','stove'].includes(h.program))return [shot(0,4,[4.6,y+2.1,5.2],[4.2,y+1.8,5],[0,y,0]),shot(4,9,[2.6,y+1,3.5],[2.4,y+.8,3.4],[0,y,.2]),shot(9,11.6,[2.4,y+.8,3.4],[3.2,y+1.3,4.2],[0,y,.4]),shot(11.6,14.9,[3.2,y+1.3,4.2],[3.6,y+1.9,3.9],[0,.4,1.6])]
     return [shot(0,4,[4.6,y+2.1,5.2],[4.2,y+1.8,5],[0,y,0]),shot(4,9,[2.6,y+1,3.5],[2.4,y+.8,3.4],[0,y,.2]),shot(9,11.6,[2.4,y+.8,3.4],[3.4,y+1.4,4.8],[0,y,.25]),shot(11.6,14.9,[3.4,y+1.4,4.8],high?[4.4,1.8,4.5]:[3.6,y+1.5,5.3],[high?.6:0,high?.55:.7,.65])]
   }
   const fy = FOCUS_Y[stem(h.model)] ?? 1.0
@@ -152,8 +156,9 @@ export function buildShots(sc, fx) {
       shot(3.5,6.5,[2.7,3.4,-2.8],[2.5,3.3,-2.7],[0,2.6,0],[0,2.6,0],46),
       shot(6.5,9,[4.6,2.8,-4],[4.3,2.8,-4],[0,1.7,-.4],[0,1.7,-.4]),
       shot(9,12.35,[4.3,2.8,-4],[4.1,2.7,-4],[0,1.7,-.5],[0,1.7,-.5]),
-      shot(12.35,13.5,[4.1,2.7,-4],[4,2.2,-4.2],[0,1.7,-.5],[-.3,.8,-1.4]),
-      shot(13.5,14.9,[4,2.2,-4.2],[3.8,2,-4.4],[-.3,.8,-1.4],[-.5,.5,-1.6]),
+      // 사다리와 함께 뒤(+z)로 넘어가므로 옆으로 돌아 들어가며 쓰러지는 모습과 바닥에 누운 모습을 본다
+      shot(12.35,13.5,[4.1,2.7,-4],[4.5,2.3,-1.2],[0,1.6,-.2],[.4,.7,1.1]),
+      shot(13.5,14.9,[4.5,2.3,-1.2],[4.2,2,-.8],[.4,.7,1.1],[.5,.35,1.4]),
     ]
   }
   return [
@@ -193,9 +198,7 @@ export function tiltAt(fx, t) {
   if (fx === 'tilt') return stackAngleAt(t)
   if (!fx?.startsWith('tilt')) return 0
   if (fx === 'tilt-fall') {
-    const rock = ease(t,12.35,.4)*.16
-    const fall = ease(t,12.75,.95)
-    return rock + (1.48-.16)*fall
+    return ladderTiltAt(t)
   }
   const d = Math.min(1, Math.max(0, (t - 12.9) / 1.4))
   return d * d * (fx === 'tilt' ? 0.55 : 0.45)
@@ -228,7 +231,7 @@ const ease = (t, a, d) => { const x = Math.min(1, Math.max(0, (t - a) / d)); ret
  */
 export function victimAt(fx, hazardId, t, y0 = 0) {
   const o = { x: 0, y: 0, z: 0, rx: 0, rz: 0 }
-  if(hazardId==='H-FALL-01'){const s=pipelineFallAt(t);return {x:s.position[0]-PIPE_FALL.startX,y:s.position[1]-PIPE_FALL.height,z:0,rx:s.rx,rz:s.rz}}
+  if(hazardId==='H-FALL-01'){if(t<PIPE_FALL.drop)return o;const s=pipelineFallAt(t),e=pipelineFallAt(PIPE_FALL.drop);return {x:s.position[0]-e.position[0],y:s.position[1]-PIPE_FALL.height,z:0,rx:s.rx,rz:s.rz}}
   if(hazardId === 'H-FIRE-02'){o.z=-.65*ease(t,11.1,1.4) || 0;return o}
   if (hazardId === 'H-COLL-01') {const {fall,...pose}=stackVictimAt(t);return pose}
   if (fx === 'fire') { o.z=-(.75*ease(t,11.6,1.6)) || 0;return o }

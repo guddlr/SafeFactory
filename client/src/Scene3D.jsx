@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { configureConveyorLine } from './conveyorMotion.js'
 import { configureBenchTools } from './machineDetail.js'
 import { addStockLift } from './productionMotion.js'
@@ -28,7 +28,9 @@ const FACTORY_URL = '/models/env/factory_01.glb'
 useGLTF.preload(FACTORY_URL)
 const DEG = Math.PI / 180
 
-export function Factory({ detailed = true }) {
+// 컷신 시계(0.1초마다 App 상태 갱신)로 부모가 자주 다시 렌더돼도 공장 건물은 props 가 같으면 건너뛴다
+export const Factory = memo(FactoryImpl)
+function FactoryImpl({ detailed = true }) {
   const { scene: source } = useGLTF(FACTORY_URL)
   const high = useQuality() === 'high'
   const env = useMemo(() => {
@@ -65,14 +67,49 @@ export function Factory({ detailed = true }) {
   return (
     <>
       <primitive object={env} />
-      {lamps.map((p, i) => (
-        <pointLight key={i} position={p} intensity={detailed ? (high ? 11 : 10) : 7} distance={high ? 13 : 12} decay={detailed ? 2 : 1.8} color={high ? '#eaf1ff' : '#fff6e8'} />
-      ))}
+      <NearestLamps lamps={lamps} intensity={detailed ? (high ? 11 : 10) : 7} distance={high ? 13 : 12} decay={detailed ? 2 : 1.8} color={high ? '#eaf1ff' : '#fff6e8'} />
       {high && detailed && <LightShafts glass={env.getObjectByName('window_glass')} />}
       {high && detailed && <FloorWear />}
       {detailed && <FactoryServices />}
     </>
   )
+}
+
+// 천장등 18개를 모두 실시간 광원으로 두면 모든 픽셀이 18번 조명 계산을 한다.
+// 카메라가 보는 곳에 가까운 몇 개만 실제 광원으로 옮겨 다니게 하고, 나머지는 라이트맵·발광 전구·Bloom 이 맡는다.
+// 광원 개수는 고정 (개수가 바뀌면 셰이더가 다시 컴파일되어 끊김).
+const LIVE_LAMPS = 6
+const _fwd = new Vector3(), _focus = new Vector3()
+function NearestLamps({ lamps, intensity, ...props }) {
+  const refs = useRef([])
+  const count = Math.min(LIVE_LAMPS, lamps.length)
+  // 매 프레임 배열을 새로 만들지 않도록 미리 잡아 둔 버퍼 (가비지 수집으로 인한 끊김 방지)
+  const work = useMemo(() => ({ dist: new Float64Array(lamps.length), order: Array.from(lamps, (_, i) => i) }), [lamps])
+  useFrame(({ camera }) => {
+    // 시선 앞쪽 8 m 지점 기준 (수평 거리)
+    camera.getWorldDirection(_fwd)
+    _focus.copy(camera.position).addScaledVector(_fwd, 8)
+    const { dist, order } = work
+    for (let i = 0; i < lamps.length; i++) dist[i] = Math.hypot(lamps[i].x - _focus.x, lamps[i].z - _focus.z)
+    // 18개뿐이라 삽입 정렬이 가장 싸다 (이전 프레임 순서가 거의 그대로라 사실상 한 번 훑기)
+    for (let i = 1; i < order.length; i++) {
+      const k = order[i]; let j = i - 1
+      while (j >= 0 && dist[order[j]] > dist[k]) { order[j + 1] = order[j]; j-- }
+      order[j + 1] = k
+    }
+    const cut = count < order.length ? dist[order[count]] : Infinity
+    for (let i = 0; i < count; i++) {
+      const l = refs.current[i]
+      if (!l) continue
+      const p = lamps[order[i]], d = dist[order[i]]
+      l.position.copy(p)
+      // 순위 경계에 가까울수록 서서히 어두워져서 광원이 바뀔 때 튀지 않는다
+      l.intensity = intensity * Math.min(1, Math.max(0, (cut - d) / 2))
+    }
+  })
+  return Array.from({ length: count }, (_, i) => (
+    <pointLight key={i} ref={(l) => { refs.current[i] = l }} position={lamps[i]} intensity={intensity} {...props} />
+  ))
 }
 
 // 천장·벽 설비 인프라 (스프링클러·덕트·케이블 트레이·전선관·기둥 번호·배기팬)

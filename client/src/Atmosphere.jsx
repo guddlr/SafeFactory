@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, MultiplyBlending,
@@ -27,7 +27,9 @@ function softDot() {
 }
 
 /** 공중 먼지: 아주 작고 느리게 떠다님. 빛줄기·조명 아래에서만 눈에 띄는 밝기 */
-export function DustMotes({ count = 900, bounds = [22, 5, 38], night = false }) {
+// 기본값 배열은 모듈 상수로: 매 렌더 새 배열이면 useMemo 가 매번 다시 만들어 버벅이고 메모리가 샌다
+const DUST_BOUNDS = [22, 5, 38]
+export function DustMotes({ count = 900, bounds = DUST_BOUNDS, night = false }) {
   const points = useRef()
   const { geometry, seeds } = useMemo(() => {
     const rnd = seeded(77)
@@ -40,10 +42,11 @@ export function DustMotes({ count = 900, bounds = [22, 5, 38], night = false }) 
     }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3))
     return { geometry: g, seeds }
-  }, [count, bounds])
+  }, [count, bounds[0], bounds[1], bounds[2]])
   const map = useMemo(softDot, [])
-  useFrame((_, dt) => {
-    const p = geometry.attributes.position, a = p.array, t = performance.now() * 0.001
+  useFrame((state, dt) => {
+    // R3F 시계를 쓴다: 사고영상 녹화(프레임 단위)에서도 먼지가 실제 속도로 떠다니게
+    const p = geometry.attributes.position, a = p.array, t = state.clock.elapsedTime
     const step = Math.min(dt, 0.05)
     for (let i = 0; i < count; i++) {
       const s = seeds[i]
@@ -178,9 +181,12 @@ function wearCanvas(w, d, pxPerM = 40) {
   return t
 }
 
+const FLOOR_SIZE = [24, 40]
 /** 바닥 전체에 곱해지는 사용 흔적 (흰색 = 변화 없음). 구역선·표지 위에도 옅게만 얹힌다 */
-export function FloorWear({ size = [24, 40], y = 0.004 }) {
-  const map = useMemo(() => wearCanvas(size[0], size[1]), [size])
+export function FloorWear({ size = FLOOR_SIZE, y = 0.004 }) {
+  const [w, d] = size
+  const map = useMemo(() => wearCanvas(w, d), [w, d])
+  useEffect(() => () => map.dispose(), [map])
   return (
     <mesh rotation-x={-Math.PI / 2} position={[0, y, 0]} renderOrder={1} raycast={() => {}}>
       <planeGeometry args={size} />

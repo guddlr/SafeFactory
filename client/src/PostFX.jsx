@@ -56,7 +56,7 @@ export default function PostFX({ cinematic = false, night = false }) {
     <EffectComposer key={cinematic ? 'cine' : 'play'} multisampling={0} enableNormalPass={false}>
       {cinematic && <MotionBlur />}
       {cinematic && <CinematicDOF />}
-      <N8AO aoRadius={1.1} distanceFalloff={0.9} intensity={night ? 1.6 : 2.4} aoSamples={12} denoiseSamples={6} halfRes screenSpaceRadius={false} />
+      <N8AO aoRadius={1.1} distanceFalloff={0.9} intensity={night ? 1.6 : 2.4} aoSamples={8} denoiseSamples={4} halfRes screenSpaceRadius={false} />
       <Bloom luminanceThreshold={1} luminanceSmoothing={0.25} intensity={night ? 0.9 : 0.55} mipmapBlur radius={0.7} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <Grade />

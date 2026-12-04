@@ -1,15 +1,41 @@
+import {LATHE_GRIP} from './caseMachines.js'
 import {Vector3,Euler} from 'three'
 import {gripTool,curlFingers} from './handGrip.js'
 import {reachHand} from './carryMotion.js'
 import {lookAtWorkTarget} from './workerPose.js'
 import {cableGeometry} from './caseMachines.js'
 import {anatomicalPalm} from './anatomicalArm.js'
+import {PRONE} from './ladderFall.js'
+import {footSlipAt,applyFootSlip,SLIP} from './footSlip.js'
+import {Quaternion} from 'three'
 export const CASE_HIT=11.2
 export function caseWorkTime(kind,time){
  if(kind==='filling')return Math.min(time,8)
  if(kind==='grating'){const phase=time%12;return phase<=6?phase:12-phase}
+ // 지붕 자재 운반: 현장 체험 중에는 사고 지점 전까지 자재를 들고 왕복한다. 음수 시간으로 구분(사고 연출 시계는 항상 0 이상)
+ if(kind==='roof')return -1-(time%ROOF_PATROL.period)
  return time%7
 }
+// 왕복 구간: 지붕 왼쪽(x -4)에서 사고 출발점(x -1.35, 바로 앞이 채광판)까지. 끝에서 제자리 회전
+const ROOF_A=-4,ROOF_B=-1.35,ROOF_SPEED=.6,ROOF_TURN=.8,ROOF_LEG=(ROOF_B-ROOF_A)/ROOF_SPEED
+export const ROOF_PATROL={from:ROOF_A,to:ROOF_B,period:2*(ROOF_LEG+ROOF_TURN)}
+function roofPatrol(s,u){
+ const leg=ROOF_LEG,len=ROOF_B-ROOF_A
+ let x,yaw,dist
+ if(u<leg){x=ROOF_A+len*u/leg;yaw=Math.PI/2;dist=len*u/leg}
+ else if(u<leg+ROOF_TURN){x=ROOF_B;yaw=Math.PI/2+Math.PI*smooth((u-leg)/ROOF_TURN);dist=len}
+ else if(u<2*leg+ROOF_TURN){const k=(u-leg-ROOF_TURN)/leg;x=ROOF_B-len*k;yaw=-Math.PI/2;dist=len*(1+k)}
+ else{x=ROOF_A;yaw=-Math.PI/2+Math.PI*smooth((u-2*leg-ROOF_TURN)/ROOF_TURN);dist=2*len}
+ const dx=Math.sin(yaw),dz=Math.cos(yaw) // 앞 방향
+ const rx=-dz,rz=dx // 오른쪽 (앞에서 -90°)
+ s.position=[x,2.42,0];s.yaw=yaw;s.walkDistance=dist+.001;s.held=true;s.panelDrop=0
+ s.tool=[x+.46*dx,3.65,.46*dz];s.toolRotation=[0,Math.PI/2,0]
+ s.right=[x+.24*dx+.22*rx,3.65,.24*dz+.22*rz];s.left=[x+.24*dx-.22*rx,3.65,.24*dz-.22*rz]
+}
+// [시작 위치 z, 뒷걸음질 거리] — 고정 카메라 화면 안에 쓰러지도록 장면마다 거리를 맞춘다
+const RETREAT={solvent:[.68,.78],silo:[.80,.45],stove:[.85,.5],argon:[-.15,.35],coil:[.95,.22]}
+// 넘어진 코일: 작업자 쪽 테두리가 다리 위에 걸려 살짝 들린 채 멈춘다(중심 높이·위치, 기울기)
+const COIL_LAND=[0,.34,1.12],COIL_REST=Math.PI/2-.15
 export const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 export const CASE_KINDS=['lathe','roller','roof','hoist','coil','silo','stove','welder','washer','condensate','co2bank','grating','solvent','filling','argon']
 export function caseMotionAt(kind,t){
@@ -17,14 +43,23 @@ export function caseMotionAt(kind,t){
  const hit=smooth((t-CASE_HIT)/.35),fall=smooth((t-11.9)/1.35),cycle=Math.sin(Math.min(t,9)*2.6),fine=Math.sin(Math.min(t,9)*5)
  const s={kind,t,hit,fall,position:[0,0,.95],yaw:Math.PI,rotation:[0,Math.PI,0],right:[.18,1.15,.48],left:[-.18,1.15,.48],tool:[0,1.15,.48],toolRotation:[0,0,0],held:true,walkDistance:0,lean:.05,load:[0,1.65,0],loadAngle:0,carZ:0,panelDrop:0,rotor:Math.min(t,CASE_HIT)*4,flow:0,effect:0,stage:t<CASE_HIT?'work':'accident'}
  if(kind==='lathe'){
-  const pull=smooth((t-CASE_HIT)/.55),brace=smooth((t-11.55)/.55)
-  const strain=Math.sin(Math.max(0,t-12.1)*11)*.025*brace
-  s.position=[-.10*pull,-.09*brace,.65-.08*pull];s.lean=.22+.38*pull+strain
-  s.tool=[.12*cycle,1.245,.035]
-  // The caught hand follows the shaft surface, then stays pinned while the free hand braces.
-  const angle=1.65*pull
-  s.right=[s.tool[0]+.15,1.17+.09*Math.cos(angle),.09*Math.sin(angle)+.065*(1-pull)]
-  s.left=[s.tool[0]-.15-.12*brace,1.26-.20*brace,.065+.27*brace]
+  const pull=smooth((t-CASE_HIT)/.5),brace=smooth((t-11.5)/.5)
+  const strain=Math.sin(Math.max(0,t-12.0)*11)*.03*brace
+  // 축이 띠를 감아 당기면 몸이 기계 쪽으로 끌려가 축 위로 고꾸라진다
+  s.position=[-.08*pull,-.07*brace,.65-.13*pull];s.lean=.22+.5*pull+strain
+  // 사포 띠를 가공물 뒤로 감고 두 끝을 양손으로 쥐어, 구두 닦듯 번갈아 당기며(tug) 천천히 축을 따라 옮겨 간다
+  const w=Math.min(t,CASE_HIT),tug=.028*Math.sin(w*6.2)*(1-pull),bob=.006*Math.sin(w*12.4)*(1-pull)
+  s.tool=[.11*Math.sin(w*.75+2.6),1.17,0]
+  s.lean+=.012*Math.sin(w*6.2)*(1-pull)
+  // 회전하는 축 앞면은 아래로 내려가므로, 아래쪽 끝을 쥔 왼손이 띠와 함께 축 밑으로 말려 든다
+  const angle=Math.atan2(LATHE_GRIP.lower[2],LATHE_GRIP.lower[1])+1.25*pull,radius=Math.hypot(LATHE_GRIP.lower[1],LATHE_GRIP.lower[2])*(1-pull)+.09*pull
+  const lower=[radius*Math.cos(angle)+strain*.3+bob,radius*Math.sin(angle)-tug]
+  s.left=[s.tool[0]-.02,1.17+lower[0],lower[1]]
+  // 오른손은 위쪽 끝을 놓치고 기계 앞 모서리를 짚어 빠져나오려 버틴다(놓친 끝은 축에 감겨 들어간다)
+  const upper=[s.tool[0]+.02,1.17+LATHE_GRIP.upper[1]-bob,LATHE_GRIP.upper[2]+tug]
+  const RB=[.15,0,.15];s.right=[upper[0]+RB[0]*brace,upper[1]+RB[1]*brace,upper[2]+RB[2]*brace]
+  const wind=smooth((t-11.45)/.4)
+  s.strip={upper:[(upper[1]-1.17)*(1-wind)+.07*wind,upper[2]*(1-wind)+.02*wind],lower}
   s.held=true;s.rotor=Math.min(t,12.15)*4;s.wrap=pull
  }
  if(kind==='roller'){
@@ -34,18 +69,22 @@ export function caseMotionAt(kind,t){
   s.right=[s.tool[0]+.13,1.38-.08*feed-.075*pull,.18-.26*feed];s.left=[s.tool[0]-.13,1.38-.08*feed+.05*brace,.18-.26*feed+.25*brace]
   s.held=true;s.rotor=Math.min(t,11.85)*3;s.drawIn=pull
  }
- if(kind==='roof'){
+ if(kind==='roof'&&t<0)roofPatrol(s,-1-t)
+ else if(kind==='roof'){
   const travel=smooth(t/2)*.25+Math.max(0,Math.min(1,(t-2)/9.2))*.90,air=Math.max(0,t-CASE_HIT)
-  s.position=[-1.35+travel,Math.max(0,2.42-4.9*air*air),0];s.yaw=Math.PI/2;s.walkDistance=travel;s.panelDrop=Math.min(2.35,4.9*air*air);s.rotation[2]=-Math.PI/2*smooth((air-.55)/.75);s.held=t<CASE_HIT;s.tool=[s.position[0]+.46,3.65,0];s.toolRotation=[0,Math.PI/2,0];s.right=[s.position[0]+.24,3.65,.22];s.left=[s.position[0]+.24,3.65,-.22]
+  const tip=smooth((air-.12)/.7)
+  s.position=[-1.35+travel,Math.max(.12*tip,2.42-4.9*air*air),0];s.yaw=Math.PI/2;s.walkDistance=travel;s.panelDrop=Math.min(2.35,4.9*air*air);if(air>0){s.pitch=(Math.PI/2-.08)*tip;s.roll=.18*Math.sin(Math.PI*tip)};s.held=t<CASE_HIT;s.tool=[s.position[0]+.46,3.65,0];s.toolRotation=[0,Math.PI/2,0];s.right=[s.position[0]+.24,3.65,.22];s.left=[s.position[0]+.24,3.65,-.22]
  }
  if(kind==='grating'){
-  const lift=smooth(t/3),slip=smooth((t-10)/1.2),air=Math.max(0,t-CASE_HIT)
-  s.position=[-1.05+.85*slip,Math.max(0,2.12-4.9*air*air),.30];s.yaw=Math.PI/2
+  // 구멍 가장자리(x -.6) 앞(-.8)에 멈춰 선 뒤 오른발을 구멍 위로 내딛어 빠지고(sink),
+  // 발판에 남은 왼발이 미끄러지면 자유 낙하(air)해 아래층 바닥에 엎어진다
+  const lift=smooth(t/3),slip=smooth((t-9.8)/1.2),foot=footSlipAt(t-CASE_HIT),air=foot.air
+  s.position=[-1.05+.25*slip+foot.forward+.18*smooth(air/.5),Math.max(0,2.12-foot.drop-4.9*air*air),.30];s.yaw=Math.PI/2;s.walkWeight=1-smooth((t-10.9)/.3)
   s.lean=.65*(1-lift)+.12*lift;s.crouch=.18*(1-lift)
-  s.tool=[s.position[0]+.45,2.75+.42*lift,.30];s.toolRotation=[0,Math.PI/2,0]
-  s.right=[s.position[0]+.25,s.tool[1],.55];s.left=[s.position[0]+.25,s.tool[1],.05]
-  s.walkDistance=.85*slip;s.pitch=Math.PI/2*smooth((air-.30)/.80);s.position[0]+=.12*smooth(air/.8);s.panelDrop=0;s.held=t<CASE_HIT
-  s.lean*=1-smooth(air/.6)
+  s.tool=[-1.05+.25*slip+.45,2.75+.42*lift,.30];s.toolRotation=[0,Math.PI/2,0]
+  s.right=[s.tool[0]-.2,s.tool[1],.55];s.left=[s.tool[0]-.2,s.tool[1],.05]
+  s.walkDistance=.25*slip;s.pitch=foot.pitch+(Math.PI/2-.32)*smooth((air-.04)/.56);s.panelDrop=0;s.held=t<CASE_HIT
+  s.lean*=1-smooth((t-CASE_HIT)/.5)
  }
  if(kind==='hoist'){
   s.position=[.75,0,1.0];s.right=[.65,1.17,.62];s.left=[.55,1.30,.6];s.tool=[.65,1.17,.62];s.load=[.45*smooth(t/8),.50+1.15*smooth(t/5)-Math.min(1.07,4.9*Math.max(0,t-CASE_HIT)**2),.48*smooth((t-7)/4)];s.loadAngle=.05*Math.sin(t*1.1);s.held=t<CASE_HIT
@@ -57,7 +96,14 @@ export function caseMotionAt(kind,t){
   s.yaw=Math.PI+.25*land;s.pitch=-.20*buckle-(1.30*land);s.roll=.32*land+.08*settle
  }
  if(kind==='coil'){
-  s.position=[.90,0,1.12];s.tool=[.85,1.13,.72];s.right=[.87,1.13,.72];s.left=[.70,1.22,.72];s.carZ=-.65*smooth(t/10);const tip=smooth((t-CASE_HIT)/.9);s.load=[0,.83-.60*tip,s.carZ];s.loadAngle=Math.PI/2*tip;s.position[0]+=.8*fall;s.position[2]+=.4*fall;s.position[1]-=.25*fall;s.rotation[2]=-Math.PI/2*fall;s.held=t<CASE_HIT
+  // 코일카 앞에서 펜던트 스위치로 이송하던 작업자. 코일이 흔들리다 작업자 쪽(+z)으로 넘어져 대차에서 굴러떨어지고,
+  // 뒷걸음치다 뒤로 넘어진 작업자의 다리 위로 덮친다(깔림). 코일 그룹 원점 기준 코일 중심은 (0,.65,0).
+  s.position=[0,0,.95];s.tool=[-.05,1.13,.6];s.right=[-.03,1.13,.6];s.left=[-.2,1.22,.6];s.carZ=-.65*smooth(t/10)
+  const rock=.07*Math.sin(Math.max(0,t-CASE_HIT)*9)*smooth((t-CASE_HIT)/.3)*(1-smooth((t-12.0)/.2))
+  const u=Math.max(0,Math.min(1,(t-12.1)/.7)),drop=u*u,bounce=t>12.8?.05*Math.sin((t-12.8)*20)*Math.exp(-(t-12.8)*6):0
+  const angle=rock*(1-u)+COIL_REST*Math.min(1,u*1.15)-bounce
+  const center=[0,1.48+(COIL_LAND[1]-1.48)*drop,s.carZ+(COIL_LAND[2]-s.carZ)*smooth(u)+bounce*.2]
+  s.load=[0,center[1]-.65*Math.cos(angle),center[2]-.65*Math.sin(angle)];s.loadAngle=angle;s.held=t<CASE_HIT
  }
  if(kind==='silo'){s.position=[0,0,.80];s.tool=[.08+.08*cycle,1.32,.65];s.right=[s.tool[0],1.27,.65];s.left=[s.tool[0],1.36,.43];s.toolRotation=[.1*cycle,0,0];s.flow=t<CASE_HIT?1:0;s.effect=hit;s.held=t<11.6}
  if(kind==='stove'){
@@ -76,8 +122,26 @@ export function caseMotionAt(kind,t){
 
  if(kind==='welder'){s.position=[0,0,.94];s.right=[.12,1.11,.51];s.left=[-.12-.09*smooth((t-8.8)/2.4),1.04+.08*smooth((t-8.8)/2.4),.49+.13*smooth((t-8.8)/2.4)];s.tool=[.12,1.12,.51];s.toolRotation=[0,.3*fine,0];s.effect=hit;s.held=t<CASE_HIT}
  if(kind==='washer'){s.position=[0,0,.77];s.tool=[.10*cycle,1.19,.64];s.right=[s.tool[0],1.17,.64];s.left=[s.tool[0],1.25,.43];s.toolRotation=[.12*cycle,0,0];s.flow=t<CASE_HIT?1:0;s.effect=hit;s.held=t<12}
- if(kind==='condensate'){s.position=[0,0,.98];s.lean=.25;s.tool=[.12,.98,.54];s.toolRotation=[0,0,.25*cycle];s.right=[.12,1.0,.54];s.left=[-.13,1.02,.51];s.flow=hit;s.effect=hit;s.held=t<11.7}
- if(kind==='co2bank'){s.position=[0,0,.48];s.tool=[.08,1.55,.06];s.toolRotation=[0,0,.2*cycle];s.right=[.08,1.46,.06];s.left=[-.09,1.55,.06];s.flow=hit;s.effect=hit;s.held=t<11.7}
+ if(kind==='condensate'){
+  // 맨홀 덮개 볼트를 렌치로 푼다: 손잡이를 끝까지 당겨 돌리고(0.7) → 렌치를 되돌려 다시 물린다(0.3), 두 번마다 다음 볼트로
+  const w=Math.min(t,CASE_HIT),k=w*.85,phase=k-Math.floor(k),swing=phase<.7?smooth(phase/.7):1-smooth((phase-.7)/.3)
+  const bolt=[.55,.95,.25][Math.floor(k/2)%3],B=[.21*Math.cos(bolt),.85+.21*Math.sin(bolt),.54]
+  const handle=1.15+.55*swing
+  s.position=[.06+.03*Math.sin(w*.4),0,.98];s.lean=.25+.05*swing
+  s.toolRotation=[0,0,handle+Math.PI/2]
+  s.tool=[B[0]-.06*Math.cos(handle+Math.PI),B[1]-.06*Math.sin(handle+Math.PI),B[2]]
+  s.right=[B[0]+.15*Math.cos(handle),B[1]+.15*Math.sin(handle),.55]
+  // 왼손은 덮개 테두리를 짚어 버티고, 당길 때마다 조금 힘이 들어간다
+  s.left=[-.15,1.0+.012*swing,.51-.01*swing]
+  s.flow=hit;s.effect=hit;s.held=t<11.7
+ }
+ if(kind==='co2bank'){
+  // 렌치로 호스 커플링을 돌린다: 오른손은 렌치 손잡이 끝(피벗 아래 0.18 m)을 잡고 같이 돌고, 왼손은 커플링을 받친다
+  const turn=Math.sin(Math.min(t,11.5)*2.2),a=.4*turn // 사고 직전까지 계속 돌린다
+  s.position=[0,0,.48];s.tool=[.08,1.55,.06];s.toolRotation=[0,0,a]
+  s.right=[.08+.18*Math.sin(a),1.55-.18*Math.cos(a),.08];s.left=[-.09,1.55+.015*turn,.06]
+  s.lean=.05+.035*turn;s.flow=hit;s.effect=hit;s.held=t<11.7
+ }
  if(kind==='solvent'){s.position=[0,0,.68];s.tool=[.12*cycle,1.20,.30];s.right=[s.tool[0],1.20,.30];s.left=[-.22,1.2,.3];s.lean=.10;s.effect=hit;s.held=t<11.6}
  if(kind==='filling'){
   const place=smooth(t/2),press=smooth((t-2.2)/.65)*(1-smooth((t-3.2)/.65)),rest=smooth((t-3.8)/1)
@@ -90,49 +154,57 @@ export function caseMotionAt(kind,t){
   s.left=s.left.map((v,i)=>v+([-.29,.92,.70][i]-v)*rest)
   s.controlPress=press;s.relaxed=rest;s.flow=t>3.2?1:0;s.effect=hit;s.held=false
  }
- if(kind==='argon'){const enter=smooth((t-2)/6);s.position=[0,0,1.3-enter*.85];s.lean=.4*enter;s.tool=[.1,1.2,.95-enter*.85];s.right=[.1,1.2,.95-enter*.85];s.left=[-.18,1.2,.95-enter*.85];s.walkDistance=enter*.85;s.effect=hit;s.held=t<11.8}
+ if(kind==='argon'){
+  // 배관 안으로 1.45 m 걸어 들어가(받침틀 앞까지) 내시경을 좌우·위아래로 비추며 검사한다
+  const enter=smooth((t-2)/6),z=1.3-enter*1.45,scan=smooth((t-7.6)/.8)
+  const sx=.14*Math.sin(Math.min(t,11.2)*1.3)*scan,sy=.10*Math.sin(Math.min(t,11.2)*.9+1)*scan
+  s.position=[0,0,z];s.lean=.18+.12*enter;s.walkDistance=enter*1.45;s.walkWeight=1-smooth((t-7.7)/.5)
+  s.tool=[.05+sx,1.25+sy,z-.42];s.right=[.08+sx,1.22+sy,z-.40];s.left=[-.12+sx*.6,1.2+sy*.6,z-.36]
+  s.toolRotation=[.25*sy,-.6*sx,0];s.effect=hit;s.held=t<11.5
+ }
  const recoil=['silo','stove','solvent','filling','condensate'],shock=['welder','washer'],gas=['argon','co2bank']
  if(recoil.includes(kind)||shock.includes(kind)||gas.includes(kind)){
   const delayed=shock.includes(kind)?smooth((t-12)/1.25):gas.includes(kind)?smooth((t-12)/1.4):fall
   const tremor=shock.includes(kind)&&t>=CASE_HIT&&t<12?Math.sin((t-CASE_HIT)*25)*.012:0
   s.position[2]+=.75*delayed;s.position[1]-=.18*delayed;s.rotation[0]=(Math.PI/2)*delayed;s.rotation[2]=tremor;s.lean*=1-delayed
  }
- if(kind==='stove'&&t>=CASE_HIT){
-  const retreat=smooth((t-CASE_HIT)/.75),kneel=smooth((t-11.65)/.65),land=smooth((t-12.15)/.85)
-  s.position[2]= (kind==='stove'?.85:.68)+.62*retreat+.22*land
-  s.position[1]=-.32*kneel*(1-land)
-  s.yaw=Math.PI*(1-smooth((t-11.85)/.9));s.pitch=.30*kneel+(Math.PI/2-.30)*land
-  s.rotation[0]=0;s.rotation[2]=0;s.lean=.20*kneel*(1-land)
- }
- if(kind==='solvent'&&t>=CASE_HIT){
+ // 뒷걸음질 치다가 다리가 꺾이며 뒤로 넘어짐 (용제·분말 사일로·목재 연마실 난로)
+ if(RETREAT[kind]!==undefined&&t>=CASE_HIT){
   const retreat=smooth((t-11.45)/.95),buckle=smooth((t-12.35)/.35),land=smooth((t-12.60)/.72)
-  s.position=[0,-.16*buckle*(1-land),.68+.78*retreat+.35*land]
-  s.walkDistance=.78*retreat;s.backStepWeight=smooth((t-11.45)/.18)*(1-smooth((t-12.35)/.30))
-  s.backward=true;s.yaw=Math.PI;s.pitch=-.18*buckle-1.37*land
+  s.position=[s.position[0]*(kind==='stove'?1:0),-.16*buckle*(1-land),RETREAT[kind][0]+RETREAT[kind][1]*retreat+(kind==='coil'?.06:.3)*land]
+  s.walkDistance=RETREAT[kind][1]*retreat;s.backStepWeight=smooth((t-11.45)/.18)*(1-smooth((t-12.35)/.30))
+  s.backward=true;s.walkWeight=undefined;s.yaw=Math.PI;s.pitch=-.18*buckle-1.37*land
   s.rotation[0]=0;s.rotation[2]=0;s.lean=.10*(1-retreat)-.08*buckle*(1-land)
  }
  s.rotation[1]=s.yaw
  if(s.pitch!==undefined)s.rotation=new Euler(s.pitch,s.yaw,s.roll??0,'YXZ').reorder('XYZ').toArray().slice(0,3)
  return s
 }
-export function toolRelease(kind){return ({lathe:Infinity,roller:Infinity,silo:11.6,stove:11.7,washer:12,condensate:11.7,co2bank:11.7,solvent:11.6,argon:11.8,filling:Infinity})[kind]??CASE_HIT}
+export function toolRelease(kind){return ({lathe:Infinity,roller:Infinity,silo:11.6,stove:11.7,washer:12,condensate:11.7,co2bank:11.7,solvent:11.6,argon:11.5,filling:Infinity})[kind]??CASE_HIT}
+const ARMS_UP=['grating','roof']
+const ARM_CHAIN=['Left','Right'].flatMap(side=>['Shoulder','Arm','ForeArm','Hand'].map(n=>side+n)),_rest=new Quaternion(),_offset=new Quaternion(),_euler=new Euler()
 export function applyCaseWorker(bones,frame,root,kind,t){
  const s=caseMotionAt(kind,t)
+ const armBase=ARM_CHAIN.filter(n=>bones[n]).map(n=>[n,bones[n].quaternion.clone()])
  if(s.crouch){bones.Hips.position.y-=s.crouch;for(const side of ['Left','Right']){bones[`${side}UpLeg`]?.rotateX(-.65*(s.crouch/.18));bones[`${side}Leg`]?.rotateX(1.3*(s.crouch/.18))}}
  bones.Spine?.rotateX(s.lean)
- const fallStart=kind==='solvent'?12.35:CASE_HIT,settleStart=kind==='grating'?12.05:kind==='solvent'?13.15:12.7
- const articulatedFall=['grating','solvent','stove','hoist'].includes(kind)&&t>=fallStart
+ if(kind==='grating')applyFootSlip(bones,t-CASE_HIT,root.parent,{x:-.8,y:2.12})
+ const retreatFall=RETREAT[kind]!==undefined,fallStart=retreatFall?12.35:kind==='grating'?CASE_HIT+SLIP.sink:CASE_HIT,settleStart=kind==='grating'?CASE_HIT+SLIP.sink+.58:kind==='roof'?11.95:retreatFall?13.15:['argon','co2bank'].includes(kind)?13.0:12.7
+ // 감전(welder·washer: 몸이 굳음)과 끼임(lathe·roller)을 뺀 모든 사고는 관절이 풀리며 넘어진다
+ const articulatedFall=(['grating','hoist','roof','filling','condensate','argon','co2bank'].includes(kind)||retreatFall)&&t>=fallStart
  if(articulatedFall){
   const air=smooth((t-fallStart)/.35),settle=smooth((t-settleStart)/.65)
+  if(kind!=='grating'){ // grating 다리는 footSlip이 한 발씩 따로 움직인다
   bones.LeftUpLeg?.rotateX(-.58*air*(1-settle));bones.RightUpLeg?.rotateX(-.32*air*(1-settle))
   bones.LeftLeg?.rotateX(air*(1.12-.98*settle));bones.RightLeg?.rotateX(air*(.74-.65*settle))
+  }
   bones.Spine1?.rotateZ(.09*air*(1-settle));bones.Head?.rotateY(.5*settle)
-  if(['hoist','solvent'].includes(kind)){
+  if(kind==='hoist'||retreatFall){
    bones.LeftUpLeg?.rotateX(-.18*settle);bones.RightUpLeg?.rotateX(-.38*settle)
    bones.LeftLeg?.rotateX(.36*settle);bones.RightLeg?.rotateX(.58*settle)
    bones.Spine2?.rotateY(-.13*air*(1-settle))
   }
- }else if(t>CASE_HIT&&kind!=='solvent'){const p=smooth((t-CASE_HIT)/.7);bones.LeftUpLeg?.rotateX(-.25*p);bones.RightUpLeg?.rotateX(-.3*p);bones.LeftLeg?.rotateX(.5*p);bones.RightLeg?.rotateX(.55*p)}
+ }else if(t>CASE_HIT&&!retreatFall&&kind!=='grating'){const p=smooth((t-CASE_HIT)/.7);bones.LeftUpLeg?.rotateX(-.25*p);bones.RightUpLeg?.rotateX(-.3*p);bones.LeftLeg?.rotateX(.5*p);bones.RightLeg?.rotateX(.55*p)}
  root.updateWorldMatrix(true,true)
  if(s.held||['lathe','roller','filling'].includes(kind)&&t<CASE_HIT+.4){
   lookAtWorkTarget(bones,frame.localToWorld(new Vector3(...s.tool)))
@@ -151,17 +223,25 @@ export function applyCaseWorker(bones,frame,root,kind,t){
    }
    const chain=['Arm','ForeArm','Hand'].map(name=>bones[side+name]),prior=chain.map(b=>b.quaternion.clone())
    const settle=articulatedFall?smooth((t-settleStart)/.65):0
-   const flail=articulatedFall?Math.sin(Math.min(1,Math.max(0,(t-(kind==='solvent'?fallStart:release))/.8))*Math.PI):0
-   const protective=['hoist','solvent'].includes(kind)
-    ?new Vector3(sign*(.28+.14*flail+.10*settle),1.4-(side==='Left'?.40:.30)*settle,.30+.10*flail-.22*settle)
-    :new Vector3(sign*(.24+.16*flail+.08*settle),1.4-.12*settle+(side==='Left'?.08*flail:-.10*flail),.30+.12*flail-.22*settle)
-   reachHand(bones,side,root.localToWorld(protective),1,root.localToWorld(new Vector3(sign*.25,.8,.04)))
+   const flail=articulatedFall?Math.sin(Math.min(1,Math.max(0,(t-(retreatFall?fallStart:release))/.8))*Math.PI):0
+   // 높은 곳에서 떨어지는 사고(분쇄선별기 발판·지붕)는 떨어지는 동안과 엎어진 뒤에도 팔을 머리 위로 든다
+   const protective=ARMS_UP.includes(kind)
+    ?new Vector3(sign*(.26+.12*flail+.04*settle),1.55+.15*settle,.32-.1*settle)
+    :(kind==='hoist'||retreatFall)
+    ?new Vector3(sign*(.28+.14*flail+.06*settle),1.4-(side==='Left'?.40:.36)*settle,.30+.10*flail-.22*settle)
+    :new Vector3(sign*(.24+.16*flail+.10*settle),1.4-.38*settle+(side==='Left'?.08*flail:-.10*flail),.30+.12*flail-.22*settle)
+   reachHand(bones,side,root.localToWorld(protective),1,root.localToWorld(new Vector3(sign*.8,1.2,-.35)))
    bones[`${side}Hand`].quaternion.identity();curlFingers(bones,side,'open')
    chain.forEach((b,i)=>b.quaternion.copy(prior[i].slerp(b.quaternion,blend)))
    root.updateWorldMatrix(true,true)
   }
  }
-
+ // 바닥에 누운 뒤에는 팔을 든 채 굳어 있지 않고 몸 옆으로 힘없이 내려놓는다
+if(articulatedFall&&!ARMS_UP.includes(kind)){
+  const w=smooth((t-settleStart)/.65)
+  if(w>0)for(const [n,q0]of armBase){_rest.copy(q0);if(PRONE[n])_rest.multiply(_offset.setFromEuler(_euler.set(...PRONE[n])));bones[n].quaternion.slerp(_rest,w)}
+  if(w>0)root.updateWorldMatrix(true,true)
+ }
  return s
 }
 export function updateCaseMachine(model,kind,t){
@@ -188,8 +268,9 @@ export function updateCaseMachine(model,kind,t){
   p.service_hose.geometry.dispose();p.service_hose.geometry=cableGeometry(points);p.service_hose.userData.time=t
  }
  if(p.sanding){p.sanding.visible=true;p.sanding.position.set(...caseMotionAt('stove',Math.min(t,2.999)).tool)}
- if(p.wrapped_strip){p.wrapped_strip.visible=s.wrap>0;p.wrapped_strip.position.set(s.tool[0],1.17,0);p.wrapped_strip.rotation.x=-s.wrap*4;p.wrapped_strip.scale.x=Math.max(.01,s.wrap);p.tool.scale.z=1-.9*s.wrap}
- if(kind==='roller')p.tool.scale.z=1-.8*s.drawIn
+ if(p.wrapped_strip){p.wrapped_strip.visible=s.wrap>0;p.wrapped_strip.position.set(s.tool[0],1.17,0);p.wrapped_strip.rotation.x=-s.wrap*4;p.wrapped_strip.scale.x=Math.max(.01,s.wrap)}
+ if(kind==='lathe'&&s.strip){p.tool.rotation.set(0,0,0);p.tool.getObjectByName('sand_strip')?.userData.update(s.strip.upper,s.strip.lower)}
+ if(kind==='roller'){p.tool.scale.z=1-.5*s.drawIn;p.tool.getObjectByName('rag')?.userData.update(t,s.drawIn)}
  if(kind==='lathe'&&p.rotor){p.rotor.rotation.x=s.rotor;p.rotor.position.set(0,1.17*(1-Math.cos(s.rotor)), -1.17*Math.sin(s.rotor))}
  if(kind==='roller')for(const [name,z,sign]of [['rotor',.12,1],['rotor2',-.28,-1]]){const a=sign*s.rotor;p[name].rotation.x=a;p[name].position.set(0,1.12-1.12*Math.cos(a)+z*Math.sin(a),z-1.12*Math.sin(a)-z*Math.cos(a))}
  if(p.load){p.load.position.set(...s.load);p.load.rotation.set(kind==='coil'?s.loadAngle:0,0,kind==='hoist'?s.loadAngle:0)}

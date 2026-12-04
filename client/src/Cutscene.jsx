@@ -4,11 +4,12 @@ import CaseWorkplace from './CaseWorkplace.jsx'
 import GranulatorStation from './GranulatorStation.jsx'
 import PipelineWorksite from './PipelineWorksite.jsx'
 import {pipelineFallAt} from './pipelineFall.js'
+import {ladderTiltOffset} from './ladderFall.js'
 import { GRANULATOR_CONTACT } from './granulatorMotion.js'
 import CollapsingStack from './CollapsingStack.jsx'
 import { ELECTRIC, LIVE_TERMINAL } from './electricContact.js'
 import { ELECTRIC_EFFECT } from './electricEffect.js'
-// 사고 장면(20초 컷신) — 모든 상황 맵 공통. 동영상 파일이 아니라 지금 뽑힌 맵을 대본대로 찍는 실시간 장면.
+// 사고 장면(컷신, 시작 → 암전 13초) — 모든 상황 맵 공통. 동영상 파일이 아니라 지금 뽑힌 맵을 대본대로 찍는 실시간 장면.
 // 카메라 컷·연출 시간은 cutscene.js, 대본(자막·연출 종류)은 shared/cutscenes.json.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -85,7 +86,12 @@ function LegacyCineHazard({ hazard, nodes, fx, clock, detailed = true }) {
     return a.length ? a : VICTIM_SPAWN[hazard.id] ? [{ ...VICTIM_SPAWN[hazard.id], nodes: SAFE, name: '작업자' }] : []
   }, [hazard])
   useFrame(() => {
-    if (tilt.current) tilt.current.rotation.x = hazard.id === 'H-COLL-01' ? 0 : tiltAt(fx, clock())
+    if (tilt.current) {
+      const a = hazard.id === 'H-COLL-01' ? 0 : tiltAt(fx, clock())
+      tilt.current.rotation.x = a
+      // 사다리는 작업자 등 쪽 앞발을 축으로 넘어져 바닥에 파묻히지 않는다
+      if (fx === 'tilt-fall') tilt.current.position.set(...ladderTiltOffset(a))
+    }
     if(tilt.current&&hazard.id==='H-CAUGHT-02'){
       const slide=tilt.current.getObjectByName('slide')
       if(slide)slide.position.y=-.11*Math.max(0,Math.min(1,(clock()-12.9)/.3))
@@ -110,7 +116,7 @@ function LegacyCineHazard({ hazard, nodes, fx, clock, detailed = true }) {
       {victims}
       {hazard.id==='H-CAUGHT-01'&&<ConveyorScrap clock={clock}/>}
       {hazard.id === 'H-COLL-01' && <CollapsingStack clock={clock} body={body} frame={workFrame}/>}
-      {hazard.id!=='H-FALL-01' && dustAt(fx) != null && <Dust at={dustAt(fx)} clock={clock} pos={fx === 'tilt' ? [0, 0.1, 0.9] : people[0] ? [people[0].pos[0], 0.1, people[0].pos[2] + (fx === 'tilt-fall' ? -2 : fx === 'fall' ? 0.9 : 0)] : [0, 0.1, 0.8]} />}
+      {hazard.id!=='H-FALL-01' && dustAt(fx) != null && <Dust at={dustAt(fx)} clock={clock} pos={fx === 'tilt' ? [0, 0.1, 0.9] : people[0] ? [people[0].pos[0], 0.1, people[0].pos[2] + (fx === 'tilt-fall' ? 1.1 : fx === 'fall' ? 0.9 : 0)] : [0, 0.1, 0.8]} />}
       {fx === 'spark' && <Sparks clock={clock} origin={hazard.id==='H-ELEC-02'?GRANULATOR_CONTACT:LIVE_TERMINAL} />}
     </group>
   )
@@ -122,7 +128,7 @@ function Victim({ spec, fx, hazardId, floor, workFrame, body, clock, detailed })
   const local = useMemo(() => ({ ...spec, pos: [0, 0, 0], yaw: fx === 'impact' ? -90 : 0, path: undefined, operation: undefined }), [spec, fx])
   useFrame(() => {
     if(hazardId==='H-FALL-01'&&ref.current){
-      const s=pipelineFallAt(clock());ref.current.position.set(...s.position);ref.current.rotation.set(s.rx,s.yaw,s.rz);return
+      const s=pipelineFallAt(clock());ref.current.position.set(...s.position);ref.current.rotation.set(...s.rotation);return
     }
     if (hazardId === 'H-CHEM-01' && ref.current) {
       const state=chemicalSpillAt(clock())

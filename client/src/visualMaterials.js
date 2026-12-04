@@ -11,12 +11,13 @@ const hash = (x, y) => {
   n = Math.imul(n ^ (n >>> 13), 1274126177)
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295
 }
+// 픽셀마다 수십만 번 불리므로 클로저·배열을 만들지 않는다 (예전 구현과 결과는 같음)
 function noise(x, y, period) {
   const ix = Math.floor(x), iy = Math.floor(y)
   const fx = x - ix, fy = y - iy
   const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy)
-  const n = (dx, dy) => hash((ix + dx) % period, (iy + dy) % period)
-  return (n(0, 0) * (1 - u) + n(1, 0) * u) * (1 - v) + (n(0, 1) * (1 - u) + n(1, 1) * u) * v
+  const x0 = ix % period, x1 = (ix + 1) % period, y0 = iy % period, y1 = (iy + 1) % period
+  return (hash(x0, y0) * (1 - u) + hash(x1, y0) * u) * (1 - v) + (hash(x0, y1) * (1 - u) + hash(x1, y1) * u) * v
 }
 
 export function surfaceMaps(kind) {
@@ -79,9 +80,10 @@ export function surfaceMaps(kind) {
       c = 250; r = 70 + noise(u * 4, v * 128, 128) * 50; h = 128 + Math.sin(v * Math.PI * 80) * 15
     }
     const at = (y * size + x) * 4
-    for (const [data, value] of [[color, c], [rough, r], [bump, h]]) {
-      data[at] = data[at + 1] = data[at + 2] = clamp(value); data[at + 3] = 255
-    }
+    const cc = clamp(c), rr = clamp(r), hh = clamp(h)
+    color[at] = color[at + 1] = color[at + 2] = cc; color[at + 3] = 255
+    rough[at] = rough[at + 1] = rough[at + 2] = rr; rough[at + 3] = 255
+    bump[at] = bump[at + 1] = bump[at + 2] = hh; bump[at + 3] = 255
     if (kind === 'wire') color[at + 3] = x % 32 < 3 || y % 32 < 3 ? 255 : 0
   }
   const texture = (data, srgb = false) => {
@@ -96,6 +98,24 @@ export function surfaceMaps(kind) {
   const out = { map: texture(color, true), roughnessMap: texture(rough), bumpMap: texture(bump) }
   maps.set(kind, out)
   return out
+}
+
+const SURFACE_KINDS = ['paint', 'metal', 'rubber', 'plastic', 'wood', 'cardboard', 'fabric', 'millscale', 'checker', 'wire', 'concrete', 'wall', 'curtain', 'wrap', 'floor']
+
+/** 선택 화면처럼 한가할 때 질감을 한 종류씩 미리 만들어 둔다 → 현장 진입 시 멈춤이 줄어든다. 반환값: 중단 함수 */
+export function warmSurfaceMaps() {
+  let i = 0, id = null, stopped = false
+  const idle = typeof requestIdleCallback === 'function' ? requestIdleCallback : (fn) => setTimeout(fn, 60)
+  const cancel = typeof cancelIdleCallback === 'function' ? cancelIdleCallback : clearTimeout
+  const step = () => {
+    if (stopped) return
+    while (i < SURFACE_KINDS.length && maps.has(SURFACE_KINDS[i])) i++
+    if (i >= SURFACE_KINDS.length) return
+    surfaceMaps(SURFACE_KINDS[i++])
+    id = idle(step)
+  }
+  id = idle(step)
+  return () => { stopped = true; if (id != null) cancel(id) }
 }
 
 // Imported procedural GLBs have no surface UVs. Project by face direction in metres

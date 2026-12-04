@@ -11,6 +11,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Canvas, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import FreeControls from './FreeControls.jsx'
+import FactoryAudio from './FactoryAudio.jsx'
 import { CameraStart, Factory, MapObject, Zones } from './Scene3D.jsx'
 import { ACTIONS, POINTS_PER_SCENARIO, PASS_SCORE, equipmentActionsFor, applyFix, finalResult, isFixed, judge, scenarioScore } from './exam.js'
 import { actionLabel } from './actionLabels.js'
@@ -18,11 +19,13 @@ import { ACTION_DURATION_MS } from './actionMotion.js'
 import { applyCaseVariant, radius } from './caseVariant.js'
 import { FLASH_MS, attachAfter, propWrongMessage } from './reactions.js'
 import { CineHazard, CutsceneOverlay, CutsceneRig } from './Cutscene.jsx'
-import { CUT, PLAY_FOV, toWorld } from './cutscene.js'
+import { CUT, CINE_START, PLAY_FOV, toWorld } from './cutscene.js'
 import { playAccident } from './sfx.js'
 import CUTSCENES from '../../shared/cutscenes.json'
 import PostFX from './PostFX.jsx'
 import { DustMotes } from './Atmosphere.jsx'
+import { warmSurfaceMaps } from './visualMaterials.js'
+import FpsMeter from './FpsMeter.jsx'
 import { setQuality, useQuality } from './quality.js'
 
 // Suspense 가 풀리면(맵 모델 로딩 끝) 한 번 알림 → 사고 장면 시계 시작
@@ -243,17 +246,21 @@ export default function App() {
   const [mode, setMode] = useState(DEV_SKIP_INTRO ? 'exam' : 'case') // case: 사고 유형 체험 | exam: 10개 상황 이수 시험
   const [accType, setAccType] = useState(null)
   const [accCase, setAccCase] = useState(null)
-  // 사고 장면(20초 컷신): 맵이 다 불러와진 뒤부터 시계가 간다
+  // 사고 장면(컷신, 시작 → 암전 13초): 맵이 다 불러와진 뒤부터 시계가 간다
   const [vt, setVt] = useState(0)
   const [mapReadyAt, setMapReadyAt] = useState(null)
   const cineStart = useRef(null)
   const cineSound = useRef(false)
   const onMapReady = useCallback(() => setMapReadyAt(performance.now()), [])
-  const cineClock = useCallback(() => DEV_CINE ?? (cineStart.current == null ? 0 : (performance.now() - cineStart.current) / 1000), [])
+  // 개발 중에는 window.__cineT 로 사고 장면 시각을 직접 옮겨 볼 수 있다
+  const cineClock = useCallback(() => (import.meta.env.DEV && window.__cineT != null ? window.__cineT : DEV_CINE) ?? (cineStart.current == null ? CINE_START : CINE_START + (performance.now() - cineStart.current) / 1000), [])
   const [idx, setIdx] = useState(START_AT)
   const [round, setRound] = useState(() => newRound(SCENARIOS[START_AT]))
   const [showInvestigation, setShowInvestigation] = useState(false)
   const [showNotebook,setShowNotebook]=useState(false)
+  const [showSettings,setShowSettings]=useState(false)
+  // 현장 소리는 매번 켜진 채로 시작한다(지난번에 껐어도)
+  const [ambientSound, setAmbientSound] = useState(true)
   const [nearby, setNearby] = useState(null)
   const [results, setResults] = useState([])
   const motionEnabled = true
@@ -261,12 +268,13 @@ export default function App() {
   const quality = useQuality(), high = quality === 'high'
   useEffect(() => {
     if (phase !== 'select'&&phase!=='admin') return
+    const stopWarm = warmSurfaceMaps()
     let i = 0
     const id = setInterval(() => {
       if (i >= MAP_URLS.length) { clearInterval(id); return }
       useGLTF.preload(MAP_URLS[i++])
     }, 180)
-    return () => clearInterval(id)
+    return () => { clearInterval(id); stopWarm() }
   }, [phase])
   const actionTimer = useRef(null)
   const busy = useRef(false)
@@ -278,11 +286,20 @@ export default function App() {
     [idx, mode, accCase],
   )
   const lastResult = results[results.length - 1]
-  useEffect(()=>{setShowNotebook(false)},[sc.id,phase])
+  useEffect(()=>{setShowNotebook(false);setShowSettings(false)},[sc.id,phase])
   useEffect(()=>{
     if(phase!=='play')return
     const down=e=>{
       if(e.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return
+      // Esc: 다른 창(힌트·대화·점검표·조사)이 없을 때 설정 창을 열고 닫는다
+      if(showSettings){
+        if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();setShowSettings(false)}
+        else if(!['Tab','Enter','Space'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation()}
+        return
+      }
+      if(e.code==='Escape'&&!showNotebook&&!showInvestigation&&!document.querySelector('.dialogue-screen,.record-sheet,.hint-panel')){
+        e.preventDefault();e.stopImmediatePropagation();setShowSettings(true);return
+      }
       if(e.code==='KeyH'||showNotebook&&e.code==='Escape'){
         e.preventDefault();e.stopImmediatePropagation()
         if(!e.repeat)setShowNotebook(open=>e.code==='Escape'?false:!open)
@@ -291,7 +308,7 @@ export default function App() {
     }
     window.addEventListener('keydown',down,true)
     return()=>window.removeEventListener('keydown',down,true)
-  },[phase,showNotebook,showInvestigation,round.selected])
+  },[phase,showNotebook,showSettings,showInvestigation,round.selected])
 
   const setSelected = (key) => {
     if (phase !== 'play' || key && (busy.current || !canSelectTarget(sc,key))) return
@@ -416,7 +433,7 @@ export default function App() {
 
   const startCutscene = (newMap = true) => {
     if (newMap) setMapReadyAt(null)
-    cineStart.current = null; cineSound.current = false; setVt(DEV_CINE ?? 0); setPhase('cutscene')
+    cineStart.current = null; cineSound.current = false; setVt(DEV_CINE ?? CINE_START); setPhase('cutscene')
   }
   const endCutscene = () => { exitFullscreen(); setPhase('case') }
   // 맵이 준비됐고 사고 장면 중이면 시계 시작 (이미 준비된 맵을 다시 볼 때는 바로)
@@ -459,7 +476,7 @@ export default function App() {
     clearTimeout(actionTimer.current);busy.current=false;submitted.current=false
     const i=SC_INDEX[c.scenario]
     setMode('case');setAccType(type);setAccCase(c);setIdx(i);setResults([]);setRound(newRound(SCENARIOS[i]))
-    if(destination==='video')startCutscene(i!==idx||accCase?.id!==c.id)
+    if(destination==='video')startCutscene(true) // 관리자 목록 동안 현장을 내려 두었으므로 항상 새로 준비
     else setPhase('play')
   }
 
@@ -475,7 +492,7 @@ export default function App() {
 
   return (
     <>
-      <Canvas frameloop={phase==='admin'?'demand':'always'} shadows={high ? 'percentage' : true} dpr={high ? [1, 1.5] : [0.85, 1]} gl={{ antialias: !high, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1, powerPreference: 'high-performance' }} camera={{ position: sc.camera.pos, fov: PLAY_FOV }} >
+      <Canvas frameloop={phase==='admin'?'demand':'always'} shadows={high ? 'percentage' : true} dpr={high ? [1, 1.25] : [0.85, 1]} gl={{ antialias: !high, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1, powerPreference: 'high-performance' }} camera={{ position: sc.camera.pos, fov: PLAY_FOV }} >
         <color attach="background" args={[bgColor]} />
         {high && <fogExp2 attach="fog" args={[sc.hazard.program==='roof' ? '#c4d9e4' : sc.night ? '#1b2124' : '#cfd4d0', sc.hazard.program==='roof' ? 0.006 : sc.night ? 0.02 : 0.013]} />}
         {high && phase !== 'admin' && <DustMotes night={!!sc.night} />}
@@ -485,19 +502,41 @@ export default function App() {
           <directionalLight position={[8, 14, 10]} intensity={0.5} castShadow shadow-mapSize={[2048, 2048]}
             shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={22} shadow-camera-bottom={-22} />
         </>}
-        <Suspense fallback={null}>
+        {/* 관리자 목록은 화면을 가리므로 그동안 뒤의 현장을 만들지·그리지 않는다 (페이지를 열자마자 들어가면 현장 생성으로 수 초 멈췄음) */}
+        {phase !== 'admin' && <Suspense fallback={null}>
           <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'}
             cine={phase === 'cutscene' ? { clock: cineClock, fx: script?.fx, run: script?.fx === 'run' && vt >= CUT.moment } : null} />
           <Ready key={`ready-${sc.id}-${sc.variant?.caseId ?? 'base'}`} onReady={onMapReady} />
-        </Suspense>
+        </Suspense>}
         <DevExpose />
-        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!showInvestigation&&!showNotebook&&!round.pending} onNearby={setNearby} onInteract={setSelected}/>
+        <FpsMeter />
+        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!showInvestigation&&!showNotebook&&!showSettings&&!round.pending} onNearby={setNearby} onInteract={setSelected}/>
         <DialogueCamera sc={sc} round={round} active={phase==='play'&&showInvestigation&&['witness','foreman'].includes(round.selected)} targetId={round.selected==='foreman'?'foreman':'witness'}/>
 
-        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(showInvestigation||showNotebook))} />}
-        {high && phase !== 'admin' && <PostFX cinematic={phase === 'cutscene'} night={!!sc.night} />}
+        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(showInvestigation||showNotebook||showSettings))} />}
+        <FactoryAudio sc={sc} enabled={phase === 'play' && ambientSound} walkingEnabled={!showInvestigation && !showNotebook && !round.pending} stopped={round.stopped} />
+        {/* 관리자 화면에서도 후처리를 끄지 않는다: 켜고 끌 때마다 모든 재질 셰이더가 다른 버전으로 다시 컴파일되어 수 초씩 멈춘다 */}
+        {high && <PostFX cinematic={phase === 'cutscene'} night={!!sc.night} />}
       </Canvas>
       {phase==='play'&&!showInvestigation&&!showNotebook&&nearby&&<button className="interaction-prompt" onClick={()=>setSelected(nearby)}><kbd>E</kbd><span>상호작용</span><small>{nearby==='witness'?'작업자와 대화':nearby==='foreman'?'작업반장과 대화':nearby==='records'?'기록·점검표 확인':'설비 조작'}</small></button>}
+      {phase==='play'&&showSettings&&<div className="notebook-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowSettings(false)}}>
+        <section className="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+          <header><h2 id="settings-title">설정</h2><button onClick={()=>setShowSettings(false)}>닫기 · Esc</button></header>
+          <div className="settings-row"><span>현장 소리</span><button className="settings-toggle" role="switch" aria-checked={ambientSound} onClick={()=>setAmbientSound(v=>!v)}>{ambientSound?'켜짐':'꺼짐'}</button></div>
+          <h3>조작 방법</h3>
+          <dl className="settings-keys">
+            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · 방향키</dt><dd>이동 (<kbd>Shift</kbd> 누르면 빠르게)</dd>
+            <dt><kbd>Q</kbd> / <kbd>R</kbd></dt><dd>아래로 / 위로</dd>
+            <dt>마우스 드래그</dt><dd>둘러보기</dd>
+            <dt>오른쪽 드래그</dt><dd>옆으로 이동</dd>
+            <dt>마우스 휠</dt><dd>다가가기 · 물러나기</dd>
+            <dt><kbd>E</kbd></dt><dd>가까운 작업자·설비와 상호작용, 대화 넘기기</dd>
+            <dt><kbd>H</kbd></dt><dd>힌트 다시보기</dd>
+            <dt><kbd>Esc</kbd></dt><dd>설정 열기 · 닫기, 열린 창 닫기</dd>
+          </dl>
+          <button className="settings-resume" onClick={()=>setShowSettings(false)}>계속하기</button>
+        </section>
+      </div>}
       {phase==='play'&&showNotebook&&<HintNotebook sc={sc} round={round} onClose={()=>setShowNotebook(false)} onHelp={()=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),helpLevel:Math.min(3,(r.investigation?.helpLevel??0)+1)}}))}/>}
       {phase==='play'&&showInvestigation&&round.selected==='foreman'&&<ForemanDialogue sc={sc} round={round} onTask={requestTask} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
       {phase==='play'&&showInvestigation&&round.selected==='witness'&&<Dialogue key={sc.id} sc={sc} round={round} onRead={readClue} onTask={requestTask} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
@@ -545,7 +584,7 @@ export default function App() {
               {accType.label} · 실제 사고사례{accCase.deaths > 0 ? ` · 사망 ${accCase.deaths}명` : ''}
             </div>
             <h1 className="case-title">{accCase.title}</h1>
-            <button className="replay" onClick={() => { enterFullscreen(); startCutscene(false) }}><span className="play-icon">▶</span><span><b>사고 장면 다시 보기</b><small>20초 · 재구성 영상</small></span><span className="replay-arrow">↗</span></button>
+            <button className="replay" onClick={() => { enterFullscreen(); startCutscene(false) }}><span className="play-icon">▶</span><span><b>사고 장면 다시 보기</b><small>13초 · 재구성 영상</small></span><span className="replay-arrow">↗</span></button>
             <Section title="사고 경위 (안전보건공단 국내재해사례)">
               <span style={{ fontSize: 13, color: '#444' }}>{accCase.summary}</span>
             </Section>
@@ -598,8 +637,7 @@ export default function App() {
             {isCase ? `${accType.label} · 실제 사례 기반` : `상황 ${idx + 1} / ${EXAM_COUNT} · 누적 ${totalSoFar}점`}
           </div>
           <div className="field-title">{sc.title}</div>
-          <p className="interaction-instructions">이동 WASD · 높이 Q/R · 단서 {Object.keys(round.investigation?.seen??{}).length}/6</p>
-          <button className="notebook-launch" onClick={()=>setShowNotebook(true)}><kbd>H</kbd> 힌트 다시보기</button>
+          <p className="interaction-instructions">단서 {Object.keys(round.investigation?.seen??{}).length}/6</p>
           {isCase ? (
             <div style={{ fontSize: 13, color: '#444', marginTop: 4 }}>
               <span style={{ color: '#c0392b' }}>사례: {accCase.title}</span>
@@ -644,9 +682,6 @@ export default function App() {
               </div>
             </div>
           )}
-          <div className="field-controls">
-            WASD·방향키 이동 (Shift 빠르게, Q/E 아래·위) · 드래그 둘러보기 · 오른쪽 드래그 이동 · 휠 다가가기
-          </div>
           
           
           {!round.completedAt && <button disabled={!!round.pending} style={{ ...btn, marginTop: 8, fontSize: 12, ...(round.pending ? disabledBtn : {}) }} onClick={skip}>이 구역 포기 (0점)</button>}
