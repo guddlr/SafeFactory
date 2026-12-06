@@ -53,7 +53,8 @@ def apply_layout(sc, api):
             if kind=='welding_zone':actor.update(task='welding_seam',pos=[.1,0,.46])
             elif kind=='cnc':actor['pos']=[-.25,0,1.16]
             elif kind=='workbench':actor['pos']=[-.25,0,.68]
-            machine['attach']=[actor,dict(actor,operation={**operation,'lane':1},name=actor['name']+' 2')]
+            # 'lane' 은 컨베이어 맞은편 자리에만 쓰인다. 이 설비들은 한 사람만 둔다(같은 자리에 두 명이 겹쳐 그려짐)
+            machine['attach']=[actor]
 
         xs,zs=zip(*(local(a,b) for a in [-spacing-.75,spacing+.75] for b in [-1.1,1.85]))
         area({'press':'PRESS','cnc':'MACHINING','workbench':'ASSEMBLY','welding_zone':'WELDING'}[kind]+f' {index:02d}',min(xs),min(zs),max(xs),max(zs))

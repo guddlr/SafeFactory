@@ -484,27 +484,6 @@
      },
      "anim": "inspect",
      "name": "가공기 조작 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      1.16
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "cnc",
-      "phase": 11.3,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "가공기 조작 담당 2"
     }
    ]
   },
@@ -584,27 +563,6 @@
      },
      "anim": "inspect",
      "name": "가공기 조작 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      1.16
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "cnc",
-      "phase": 15.0,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "가공기 조작 담당 2"
     }
    ]
   },
@@ -684,27 +642,6 @@
      },
      "anim": "inspect",
      "name": "가공기 조작 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      1.16
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "cnc",
-      "phase": 2.700000000000003,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "가공기 조작 담당 2"
     }
    ]
   },
@@ -784,27 +721,6 @@
      },
      "anim": "inspect",
      "name": "가공기 조작 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      1.16
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "cnc",
-      "phase": 6.399999999999999,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "가공기 조작 담당 2"
     }
    ]
   },
@@ -885,27 +801,6 @@
      },
      "anim": "inspect",
      "name": "조립·검사 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      0.68
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "workbench",
-      "phase": 11.3,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "조립·검사 담당 2"
     }
    ]
   },

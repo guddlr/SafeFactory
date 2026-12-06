@@ -515,27 +515,6 @@
      },
      "anim": "inspect",
      "name": "가공기 조작 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      1.16
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "cnc",
-      "phase": 10.499999999999996,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "가공기 조작 담당 2"
     }
    ]
   },
@@ -615,27 +594,6 @@
      },
      "anim": "inspect",
      "name": "가공기 조작 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      1.16
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "cnc",
-      "phase": 14.199999999999996,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "가공기 조작 담당 2"
     }
    ]
   },
@@ -715,27 +673,6 @@
      },
      "anim": "inspect",
      "name": "가공기 조작 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      1.16
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "cnc",
-      "phase": 1.8999999999999986,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "가공기 조작 담당 2"
     }
    ]
   },
@@ -815,27 +752,6 @@
      },
      "anim": "inspect",
      "name": "가공기 조작 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      1.16
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "cnc",
-      "phase": 5.599999999999994,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "가공기 조작 담당 2"
     }
    ]
   },

@@ -330,6 +330,7 @@ export default function App() {
   const motionEnabled = true
   const detailed = true
   const quality = useQuality(), high = quality === 'high'
+  const directPlay = high && phase === 'play' && !RECORD
   useEffect(() => {
     if (phase !== 'select'&&phase!=='admin') return
     const stopWarm = warmSurfaceMaps()
@@ -650,7 +651,7 @@ export default function App() {
   return (
     <>
       {/* 녹화 영상을 트는 동안에는 뒤의 3D 를 그리지 않는다(현장은 그동안 불러 둔다. 시계는 영상 재생 위치를 따른다). 녹화 모드는 화면을 지우지 않고 1배율로 그림 */}
-      <Canvas style={RECORD ? { position: 'fixed', left: 0, top: 0, width: 1280, height: 720 } : undefined} frameloop={phase==='admin'||cineVideo&&videoReady?'demand':'always'} shadows={high ? 'percentage' : true} dpr={RECORD ? 1 : high ? [1, 1.25] : [0.85, 1]} gl={{ antialias: !high, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1, powerPreference: 'high-performance', preserveDrawingBuffer: !!RECORD }} camera={{ position: sc.camera.pos, fov: PLAY_FOV }} >
+      <Canvas style={RECORD ? { position: 'fixed', left: 0, top: 0, width: 1280, height: 720 } : undefined} frameloop={phase==='admin'||cineVideo&&videoReady?'demand':'always'} shadows={high ? 'percentage' : true} dpr={RECORD || directPlay ? 1 : high ? [1, 1.25] : [0.85, 1]} gl={{ antialias: !high, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1, powerPreference: 'high-performance', preserveDrawingBuffer: !!RECORD }} camera={{ position: sc.camera.pos, fov: PLAY_FOV }} >
         <color attach="background" args={[bgColor]} />
         {high && <fogExp2 attach="fog" args={[sc.hazard.program==='roof' ? '#c4d9e4' : sc.night ? '#1b2124' : '#cfd4d0', sc.hazard.program==='roof' ? 0.006 : sc.night ? 0.02 : 0.013]} />}
         {high && phase !== 'admin' && <DustMotes night={!!sc.night} />}
@@ -677,9 +678,8 @@ export default function App() {
         {/* 1인칭 플레이어 몸 (Ch18): 내가 움직이는 대로 걷기·달리기·점프 */}
         {phase === 'play' && <Suspense fallback={null}><PlayerBody eye={EYE_HEIGHT} /></Suspense>}
         <FactoryAudio sc={sc} enabled={phase === 'play' && ambientSound} walkingEnabled={!showInvestigation && !showNotebook && !confirmAction && !showSettings && !round.pending} stopped={round.stopped} />
-        {/* 관리자 화면에서도 후처리를 끄지 않는다: 켜고 끌 때마다 모든 재질 셰이더가 다른 버전으로 다시 컴파일되어 수 초씩 멈춘다 */}
-        {high && <PostFX cinematic={phase === 'cutscene'} night={!!sc.night} />}
-        {!RECORD && <AdaptiveDpr max={high ? 1.25 : 1} min={high ? 1 : 0.85} />}
+        {high && !directPlay && <PostFX cinematic={phase === 'cutscene'} night={!!sc.night} />}
+        {!RECORD && !directPlay && <AdaptiveDpr max={high ? 1.25 : 1} min={high ? 1 : 0.85} />}
       </Canvas>
       {phase==='play'&&!showInvestigation&&!showNotebook&&!confirmAction&&nearby&&<div className="interaction-prompts">
         {nearby.talk&&<button className="interaction-prompt" onClick={()=>setSelected(nearby.talk)}><kbd>E</kbd><span>대화</span><small>{nearby.talk==='foreman'?'작업반장과 대화':'작업자와 대화'}</small></button>}

@@ -41,7 +41,34 @@
    }
   ],
   "sif": false,
-  "attach": [{"model":"characters/worker.glb","pos":[1.3,0,0.7],"yaw":-90,"nodes":{"helmet":true,"hair":false},"anim":"inspect","task":"stack_inspection","path":[[1.3,0.7],[1.3,-0.5]],"name":"적재물 점검 작업자"}]
+  "attach": [
+   {
+    "model": "characters/worker.glb",
+    "pos": [
+     1.3,
+     0,
+     0.7
+    ],
+    "yaw": -90,
+    "nodes": {
+     "helmet": true,
+     "hair": false
+    },
+    "anim": "inspect",
+    "task": "stack_inspection",
+    "path": [
+     [
+      1.3,
+      0.7
+     ],
+     [
+      1.3,
+      -0.5
+     ]
+    ],
+    "name": "적재물 점검 작업자"
+   }
+  ]
  },
  "props": [
   {
@@ -623,27 +650,6 @@
      },
      "anim": "inspect",
      "name": "조립·검사 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      0.68
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "workbench",
-      "phase": 6.699999999999999,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "조립·검사 담당 2"
     }
    ]
   },

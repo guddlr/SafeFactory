@@ -23,6 +23,7 @@ import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { createSafetyGlasses } from './SafetyGlasses.js'
+import { lodGeometries, lodLevel } from './characterLod.js'
 import { cloneCharacterMaterial, upgradeCharacterMaterials, varyCharacter } from './characterMaterials.js'
 import { createOperationTools, updateOperator, workcellCycle } from './workcellMotion.js'
 import { createWeldingTools, updateWeldingTools, weldingWorkAt } from './weldingMotion.js'
@@ -225,7 +226,7 @@ const SPARK_MAT = new MeshStandardMaterial({ color: '#fff2c0', emissive: '#ffcc6
 const SHIRT_TINTS = ['#ffffff', '#d8e2ff', '#fff0dc', '#e3f0e3']
 const tmp = new Vector3()
 const _shadowPos = new Vector3()
-const SHADOW_FAR = 18 // m
+const SHADOW_FAR = 12 // m (그 밖 작업자 그림자는 화면에서 거의 안 보임)
 // 그림자에서 빼는 부위: 몸통(옷 속, 1.8만 삼각형)·머리카락(안전모 속)·속눈썹.
 // 그림자 윤곽은 옷·안전모·장화가 그대로 만들고, 빠지는 건 손·목 정도라 눈에 띄지 않는다. 작업자 그림자 비용이 절반으로 준다.
 const NO_SHADOW_PARTS = new Set(['Ch17_Body', 'Ch17_Hair', 'Ch17_Eyelashes'])
@@ -328,14 +329,28 @@ export default function RealWorker({ spec, nodes, frozen = false, standing = fal
   },[bones,nodes?.harness,safetyAttachment])
   const st = useRef({ step: 0, t: 0, action: null, clipId: null, carrying: !!spec.carry, fired: false, yaw: (spec.yaw * Math.PI) / 180 })
   const group = useRef()
-  // 멀리 있는 작업자는 그림자 맵에서 뺀다 (그 거리에선 그림자가 거의 안 보이고, 발밑 접촉 그림자는 AO 가 맡는다)
-  const shadowState = useRef({ wait: 0, on: true })
+  // 멀리 있는 작업자는 그림자 맵에서 빼고(그 거리에선 그림자가 거의 안 보이고, 발밑 접촉 그림자는 AO 가 맡는다)
+  // 삼각형을 줄인 모양으로 바꿔 그린다(characterLod.js: 8 m 부터 35 %, 16 m 부터 15 %)
+  const shadowState = useRef({ wait: 0, on: true, lod: 0 })
   useFrame(({ camera }, dt) => {
     const st = shadowState.current
     st.wait -= dt
     if (st.wait > 0 || !group.current) return
     st.wait = 0.25
-    const on = group.current.getWorldPosition(_shadowPos).distanceToSquared(camera.position) < SHADOW_FAR * SHADOW_FAR
+    const dist = group.current.getWorldPosition(_shadowPos).distanceTo(camera.position)
+    const lod = lodLevel(dist, st.lod)
+    if (lod !== st.lod || !st.lodReady) {
+      let pending = false
+      for (const o of Object.values(meshes)) {
+        if (!o?.isSkinnedMesh) continue
+        const base = o.userData.baseGeometry ??= o.geometry
+        const levels = lodGeometries(base)
+        if (levels === undefined) pending = true
+        o.geometry = levels ? levels[lod] : base
+      }
+      st.lod = lod; st.lodReady = !pending
+    }
+    const on = dist < SHADOW_FAR
     if (on === st.on) return
     st.on = on
     model.traverse((o) => { if (o.isMesh) o.castShadow = on && !NO_SHADOW_PARTS.has(o.name) })

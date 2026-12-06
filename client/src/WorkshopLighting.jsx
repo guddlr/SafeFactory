@@ -4,6 +4,7 @@ import { EquirectangularReflectionMapping, Object3D, PMREMGenerator, Vector3 } f
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js'
 import { useQuality } from './quality.js'
+import { installShadowLod } from './shadowLod.js'
 
 const HDRI_URL = '/hdri/factory_1k.hdr' // Poly Haven empty_warehouse_01 (CC0)
 
@@ -42,18 +43,13 @@ function useWorkshopEnvironment(high) {
   }, [gl, scene, high])
 }
 
-// 햇빛 그림자: 공장 전체(±24 m) 대신 카메라가 보는 곳 주변(±15 m)만 그림자 맵에 그린다.
-//  → 범위 밖 물체는 그림자 패스에서 빠지고(가장 무거운 패스), 같은 2048 맵을 좁게 쓰니 가까운 그림자는 더 선명하다.
-//  그림자 맵 한 칸 단위로 위치를 맞춰서 카메라가 움직여도 그림자 가장자리가 지글거리지 않는다.
+// 24 × 40 m 공장의 벽과 지붕을 한 장의 고정 그림자 맵에 담는다.
 const SUN_DIR = new Vector3(10, 8, 5).normalize() // 대상 → 해 방향 (Atmosphere 의 빛줄기와 같은 방향)
 const SUN_DIST = 30
-const SHADOW_HALF = 15 // m
+const SHADOW_HALF = 24 // m
 const SHADOW_MAP = 2048
-const TEXEL = (SHADOW_HALF * 2) / SHADOW_MAP
-// 그림자 카메라(lookAt, up=+y)의 가로·세로 축
-const AXIS_X = new Vector3(0, 1, 0).cross(SUN_DIR).normalize()
-const AXIS_Y = SUN_DIR.clone().cross(AXIS_X).normalize()
-const _fwd = new Vector3(), _focus = new Vector3(), _snapped = new Vector3()
+const SUN_TARGET = [0, 4.25, 0] // 벽 높이 8.5 m의 중간
+const SUN_POSITION = new Vector3(...SUN_TARGET).addScaledVector(SUN_DIR, SUN_DIST).toArray()
 
 const RECORDING = typeof location !== 'undefined' && new URLSearchParams(location.search).has('record')
 const _scale = new Vector3()
@@ -67,38 +63,37 @@ function dropTinyCasters(scene) {
   })
 }
 
-function FollowSun({ high }) {
+function WorkshopSun({ high }) {
   const light = useRef()
   const target = useMemo(() => new Object3D(), [])
-  const last = useRef(new Vector3(NaN, NaN, NaN))
   const tick = useRef({ frame: 0, sweep: 0 })
-  useFrame(({ camera, scene }, dt) => {
+  // 그림자 지도는 단순한 모양으로 그린다 (shadowLod.js: 오차 1.2 cm 이내, 화면에는 원래 모양)
+  const gl = useThree((s) => s.gl)
+  const shadowLod = useRef(null)
+  useEffect(() => {
+    const lod = installShadowLod(gl)
+    shadowLod.current = lod
+    if (import.meta.env.DEV) window.__shadowLodStats = () => lod.stats()
+    return () => { lod.dispose(); shadowLod.current = null }
+  }, [gl])
+  useFrame(({ scene }, dt) => {
     const l = light.current
     if (!l) return
-    // 성능: 그림자 맵(가장 무거운 패스)은 두 프레임에 한 번만 다시 그린다. 그림자 범위가 옮겨 가면 바로 다시 그린다.
+    shadowLod.current?.work()
+    // 실시간으로 움직이는 물체의 그림자는 두 프레임에 한 번 갱신한다.
     // 컷신 녹화 중에는 매 프레임 그린다.
     const k = tick.current
     l.shadow.autoUpdate = false
-    l.shadow.needsUpdate = RECORDING || (++k.frame & 1) === 0
+    l.shadow.needsUpdate = RECORDING || (k.frame++ & 1) === 0
     // 12 cm 보다 작은 물체(볼트·라벨·손잡이 등)는 그림자를 드리우지 않게 한다: 2048 맵에서 그림자가 1~2칸이라 보이지 않는다
     k.sweep -= dt
-    if (k.sweep <= 0) { k.sweep = 2; dropTinyCasters(scene) }
-    camera.getWorldDirection(_fwd); _fwd.y = 0
-    if (_fwd.lengthSq() < 1e-6) _fwd.set(0, 0, -1)
-    _focus.copy(camera.position).addScaledVector(_fwd.normalize(), 8); _focus.y = 0
-    const x = Math.round(_focus.dot(AXIS_X) / TEXEL) * TEXEL
-    const y = Math.round(_focus.dot(AXIS_Y) / TEXEL) * TEXEL
-    _snapped.copy(AXIS_X).multiplyScalar(x).addScaledVector(AXIS_Y, y).addScaledVector(SUN_DIR, _focus.dot(SUN_DIR))
-    if (_snapped.equals(last.current)) return
-    last.current.copy(_snapped); l.shadow.needsUpdate = true
-    target.position.copy(_snapped); target.updateMatrixWorld()
-    l.position.copy(_snapped).addScaledVector(SUN_DIR, SUN_DIST)
+    if (k.sweep <= 0) { k.sweep = 2; dropTinyCasters(scene); shadowLod.current?.sweep(scene) }
   })
   return (
     <>
-      <primitive object={target} />
+      <primitive object={target} position={SUN_TARGET} />
       {/* +x 쪽 창으로 들어오는 오후 햇빛 (유일한 그림자 광원) */}
-      <directionalLight ref={light} target={target} position={SUN_DIR.clone().multiplyScalar(SUN_DIST).toArray()}
+      <directionalLight ref={light} target={target} position={SUN_POSITION}
         intensity={high ? 1.55 : 1.2} color={high ? '#ffe6c4' : '#fff4df'} castShadow
         shadow-mapSize={[SHADOW_MAP, SHADOW_MAP]} shadow-bias={-0.0006} shadow-normalBias={0.04}
         shadow-radius={high ? 3 : 1} shadow-blurSamples={8}
@@ -115,7 +110,7 @@ export default function WorkshopLighting() {
     <>
       {/* 천장 등 아래의 차가운 실내광 + 바닥에서 튀는 초록빛 반사 */}
       <hemisphereLight args={[high ? '#dde7f2' : '#e4edf5', '#5f685c', high ? 0.28 : 0.35]} />
-      <FollowSun high={high} />
+      <WorkshopSun high={high} />
       <directionalLight position={[-10, 5, -10]} intensity={high ? 0.22 : 0.3} color="#d9e7ff" />
     </>
   )
