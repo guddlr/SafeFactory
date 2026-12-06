@@ -4,7 +4,7 @@ import {lookAtWorkTarget} from './workerPose.js'
 import {reachHand} from './carryMotion.js'
 import {footSlipAt,applyFootSlip,SLIP} from './footSlip.js'
 // workEnd: 렌치 작업 끝 / walkStart: 개구부 쪽으로 걷기 시작 / drop: 첫 걸음의 오른발이 개구부 위로 나가는 순간
-export const PIPE_FALL={workEnd:7.6,walkStart:9.75,drop:10.3,height:1.2,startX:-.9,edgeX:-.78}
+export const PIPE_FALL={workEnd:8.4,walkStart:9.75,drop:10.3,height:1.2,startX:-.9,edgeX:-.78}
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 export function pipelineFallAt(t){
  // 작업을 마치면 개구부 쪽으로 돌아서서 걷기 시작하고, 첫 걸음의 오른발이 구멍 위로 나가 빠진다(sink).

@@ -55,13 +55,34 @@ const AXIS_X = new Vector3(0, 1, 0).cross(SUN_DIR).normalize()
 const AXIS_Y = SUN_DIR.clone().cross(AXIS_X).normalize()
 const _fwd = new Vector3(), _focus = new Vector3(), _snapped = new Vector3()
 
+const RECORDING = typeof location !== 'undefined' && new URLSearchParams(location.search).has('record')
+const _scale = new Vector3()
+function dropTinyCasters(scene) {
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.isInstancedMesh) return
+    const g = o.geometry
+    if (!g.boundingSphere) g.computeBoundingSphere()
+    o.getWorldScale(_scale)
+    if (g.boundingSphere.radius * Math.max(_scale.x, _scale.y, _scale.z) < 0.12) o.castShadow = false
+  })
+}
+
 function FollowSun({ high }) {
   const light = useRef()
   const target = useMemo(() => new Object3D(), [])
   const last = useRef(new Vector3(NaN, NaN, NaN))
-  useFrame(({ camera }) => {
+  const tick = useRef({ frame: 0, sweep: 0 })
+  useFrame(({ camera, scene }, dt) => {
     const l = light.current
     if (!l) return
+    // 성능: 그림자 맵(가장 무거운 패스)은 두 프레임에 한 번만 다시 그린다. 그림자 범위가 옮겨 가면 바로 다시 그린다.
+    // 컷신 녹화 중에는 매 프레임 그린다.
+    const k = tick.current
+    l.shadow.autoUpdate = false
+    l.shadow.needsUpdate = RECORDING || (++k.frame & 1) === 0
+    // 12 cm 보다 작은 물체(볼트·라벨·손잡이 등)는 그림자를 드리우지 않게 한다: 2048 맵에서 그림자가 1~2칸이라 보이지 않는다
+    k.sweep -= dt
+    if (k.sweep <= 0) { k.sweep = 2; dropTinyCasters(scene) }
     camera.getWorldDirection(_fwd); _fwd.y = 0
     if (_fwd.lengthSq() < 1e-6) _fwd.set(0, 0, -1)
     _focus.copy(camera.position).addScaledVector(_fwd.normalize(), 8); _focus.y = 0
@@ -69,7 +90,7 @@ function FollowSun({ high }) {
     const y = Math.round(_focus.dot(AXIS_Y) / TEXEL) * TEXEL
     _snapped.copy(AXIS_X).multiplyScalar(x).addScaledVector(AXIS_Y, y).addScaledVector(SUN_DIR, _focus.dot(SUN_DIR))
     if (_snapped.equals(last.current)) return
-    last.current.copy(_snapped)
+    last.current.copy(_snapped); l.shadow.needsUpdate = true
     target.position.copy(_snapped); target.updateMatrixWorld()
     l.position.copy(_snapped).addScaledVector(SUN_DIR, SUN_DIST)
   })

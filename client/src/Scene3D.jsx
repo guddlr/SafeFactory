@@ -3,6 +3,8 @@ import { configureConveyorLine } from './conveyorMotion.js'
 import { configureBenchTools } from './machineDetail.js'
 import { addStockLift } from './productionMotion.js'
 import { addOperationMachine } from './workcellMotion.js'
+import { configureGrindingBench } from './grindingMotion.js'
+import { configurePackingBench } from './packingMotion.js'
 import { useAnimated } from './anim.js'
 import { createActionMotion } from './actionMotion.js'
 import { createModelInstance } from './modelAppearance.js'
@@ -156,7 +158,7 @@ function useModel(url, nodes, animate = false, detailed = true) {
 
 function AttachModel({ spec, detailed }) {
   // 문제 물체에 딸린 사람: 실사 작업자를 자세에 맞는 한 순간에 멈춘 모습으로
-  if (isCharacter(spec.model)) return <RealWorker spec={spec} nodes={spec.nodes} standing={!!spec.standing} frozen={spec.standing||!spec.operation && !spec.path?.length} detailed={detailed} />
+  if (isCharacter(spec.model)) return <RealWorker spec={spec} nodes={spec.nodes} standing={!!spec.standing} frozen={spec.standing||!spec.operation && !spec.path?.length && spec.task!=='panel_inspection'} detailed={detailed} />
   return <AttachMesh spec={spec} detailed={detailed} />
 }
 
@@ -223,14 +225,19 @@ function WorkerObject({ spec, nodes, ring, showLabel, onSelect, onHover, detaile
 }
 
 function ModelObject({ spec, nodes, ring, showLabel, onSelect, onHover, onWitness, animate, detailed, attach, flash, stopped }) {
-  const people = attach ?? spec.attach
+  const grinding=spec.model==='hazards/portable_tool.glb'&&!spec.id
+  const grindingTime=useRef(0)
+  useFrame((_,dt)=>{if(!stopped&&nodes?.power_on!==false)grindingTime.current+=Math.min(dt,.1)},-1)
+  const people = useMemo(()=>(attach ?? spec.attach)?.map(person=>grinding&&isCharacter(person.model)&&!person.standing?{...person,anim:'inspect',operation:{kind:'grinding',phase:Math.abs(spec.pos[2])%12,clock:()=>grindingTime.current,running:!stopped&&nodes?.power_on!==false}}:person),[attach,spec,grinding,stopped,nodes?.power_on])
   const url = `/models/${spec.model}`
   const { model, box } = useModel(url, nodes, animate, detailed)
   useMemo(() => {
+    if(grinding)configureGrindingBench(model)
     if(spec.conveyorLine)configureConveyorLine(model,spec.conveyorLine.terminal)
     if(spec.operation) addOperationMachine(model,spec.operation.kind)
     if(spec.stockProcess)addStockLift(model,spec.stockLift,spec.stockProcess?.role,spec.stockProcess?.phase)
-    if(spec.model.endsWith('/workbench.glb'))configureBenchTools(model,spec.toolVariant ?? Math.round(Math.abs(spec.pos[0]*13+spec.pos[2]*7)))
+    if(spec.operation?.kind==='shipping_packing')configurePackingBench(model)
+    else if(spec.model.endsWith('/workbench.glb'))configureBenchTools(model,spec.toolVariant ?? Math.round(Math.abs(spec.pos[0]*13+spec.pos[2]*7)))
   }, [model,spec])
   const groupRef = useRef()
   const shakeRef = useRef()

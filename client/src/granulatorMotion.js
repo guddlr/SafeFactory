@@ -12,9 +12,11 @@ export function granulatorAt(t) {
   const lift=smooth(cycle/1.3),feed=smooth((cycle-1.5)/5.3),release=cycle>=6.8
   const swallow=smooth((cycle-6.8)/1.1),back=smooth((cycle-6.8)/.9)
   const active=t<8.1
-  const board=[0,1.03+.20*lift-.20*swallow,.96-.25*feed-.68*swallow]
+  const center=.96-.25*feed-.68*swallow,front=Math.max(.415,center-.24),rear=center+.24
+  const depth=Math.max(0,rear-front)
+  const board=[0,1.03+.20*lift,(front+rear)/2]
   const hands=active?[0,1.03+.20*lift-.18*back,.96-.25*feed+.20*back]:[0,1.05,.91]
-  return {board,hands,visible:active&&cycle<7.9,held:active&&!release,contact:smooth((t-9)/2.2),running:t<11.2}
+  return {board,depthScale:depth/.48,hands,visible:active&&depth>.001,held:active&&!release,contact:smooth((t-7.8)/3.4),running:t<11.2}
 }
 export function applyGranulatorPose(bones,frame,root,t) {
   const s=granulatorAt(t),shock=electricContactAt(t)

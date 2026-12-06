@@ -62,7 +62,9 @@ test('사고 순간 사람이 실제로 움직인다 (모든 맵에 당사자가
     }
     const fx = scripts[sc.hazard.id].fx, y0 = sc.hazard.attach?.[0]?.pos?.[1] ?? 0
     const a = victimAt(fx, sc.hazard.id, CUT.moment, y0), b = victimAt(fx, sc.hazard.id, CUT.blackout - 0.05, y0)
-    assert.deepEqual(a, { x: 0, y: 0, z: 0, rx: 0, rz: 0 }, sc.id)
+    // 적재물 붕괴: 9초에는 아직 박스를 들고 걸어오는 중(넘어지지 않음)
+    if(sc.hazard.id==='H-COLL-01')assert.ok(a.rx===0&&a.rz===0&&a.y===0,sc.id)
+    else assert.deepEqual(a, { x: 0, y: 0, z: 0, rx: 0, rz: 0 }, sc.id)
     if(['H-CAUGHT-01','H-CAUGHT-02'].includes(sc.hazard.id)){
       assert.equal(caughtHands(sc.hazard.id,CUT.moment).caught,0)
       assert.equal(caughtHands(sc.hazard.id,CUT.blackout-.05).caught,1)

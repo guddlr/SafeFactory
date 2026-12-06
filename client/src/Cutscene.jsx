@@ -16,7 +16,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3, Quaternion, DoubleSide } from 'three'
 import { cineFocus } from './PostFX.jsx'
 import { BEATS, CUT, IMPACT, PLAY_FOV, VICTIM_SPAWN, buildShots, cameraAt, dustAt, fxLevel, tiltAt, toWorld, victimAt } from './cutscene.js'
-import CinematicFire, { vertexShader, fragmentShader } from './CinematicFire.jsx'
+import { vertexShader, fragmentShader } from './CinematicFire.jsx'
+import VolumeFire from './VolumeFire.jsx'
 import ChemicalSpill from './ChemicalSpill.jsx'
 import { chemicalSpillAt } from './chemicalSpill.js'
 import { forkliftCollisionAt } from './forkliftCollision.js'
@@ -52,8 +53,9 @@ export function CutsceneRig({ sc, fx, clock }) {
   const spark = !sc.hazard.program && fx === 'spark'
   return (
     <>
-      {(fire || spark) && <pointLight ref={light} position={center} color={spark ? ELECTRIC_EFFECT.lightColor : '#ff7a1a'} intensity={0} distance={9} decay={1.6} />}
-      {fire && <CinematicFire position={fireOrigin} clock={clock} fx={fx} />}
+      {/* 불빛은 VolumeFire 가 직접(그림자 포함) 비춘다 */}
+      {spark && <pointLight ref={light} position={center} color={spark ? ELECTRIC_EFFECT.lightColor : '#ff7a1a'} intensity={0} distance={9} decay={1.6} />}
+      {fire && <VolumeFire position={fireOrigin} clock={clock} fx={fx} size={sc.hazard.id === 'H-FIRE-02' ? .65 : .75} />}
     </>
   )
 }
@@ -144,7 +146,7 @@ function Victim({ spec, fx, hazardId, floor, workFrame, body, clock, detailed })
     if (!ref.current) return
     ref.current.position.set(v.x, v.y, v.z)
     const weight = (fx === 'tilt-fall' || hazardId === 'H-ELEC-01' || hazardId === 'H-ELEC-02' || hazardId === 'H-COLL-01') ? 1 : .72
-    ref.current.rotation.set(v.rx * weight, 0, v.rz * weight)
+    ref.current.rotation.set(v.rx * weight, v.ry ?? 0, v.rz * weight)
   }, -1)
   return (
     <group position={fx === 'impact' ? [0,0,0] : spec.pos} rotation-y={fx === 'impact' ? 0 : (spec.yaw * Math.PI) / 180}>

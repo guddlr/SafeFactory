@@ -110,3 +110,4 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:30px
 .closeup-backdrop{padding-bottom:86px}.closeup-card{max-height:calc(100vh - 110px)}
 .hotbar-slot.need{border-color:#ffd54a;box-shadow:0 0 0 2px #ffd54a,0 0 14px #ffd54acc}
 .field-controls kbd{display:inline-block;padding:0 6px;border:1px solid #c5d4c9;border-bottom-width:2px;border-radius:5px;background:#fff;color:#2c5a43;font:700 11px system-ui;margin-right:4px}
+.cutscene-video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;z-index:5;background:#000;pointer-events:none}

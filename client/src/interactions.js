@@ -31,11 +31,12 @@ export const ITEMS = {
   '새 전원 케이블': { icon: '🔌', shape: 'cable', color: '#222', use: '손상된 케이블을 새 것으로 바꿉니다.' },
   '새 케이블': { icon: '🔌', shape: 'cable', color: '#222', use: '누전된 케이블을 새 것으로 바꿉니다.' },
   '누전차단기': { icon: '⚡', shape: 'breaker', color: '#e9e9e9', use: '누전되면 전기를 바로 끊어 줍니다.' },
+  '신너 통': { icon: '🛢️', shape: 'can', color: '#c9cdd0', use: '인화성 물질 저장 캐비닛에 넣어 화기 작업구역 밖으로 격리합니다.' },
   '송풍기': { icon: '🌀', shape: 'fan', color: '#2c6eb5', use: '안쪽 공기를 강제로 바꿔 줍니다.' },
   '산소농도 측정기': { icon: '📟', shape: 'meter', color: '#1f9d55', use: '산소 농도가 18% 이상인지 잽니다.' },
   '산소·CO₂ 측정기': { icon: '📟', shape: 'meter', color: '#1f9d55', use: '산소·이산화탄소 농도를 잽니다.' },
   '전용 연마공구': { icon: '🛠️', shape: 'tool', color: '#c0392b', use: '손을 대지 않고 공작물을 연마합니다.' },
-  '인증 줄걸이': { icon: '⛓️', shape: 'sling', color: '#2b7bd3', use: '하중에 맞는 인증 줄걸이로 인양물을 겁니다.' },
+  '인증 줄걸이': { icon: '⛓️', shape: 'sling', color: '#2f8f3a', use: '하중에 맞는 인증 줄걸이로 인양물을 겁니다.' },
   '출입통제 펜스': { icon: '🚧', shape: 'fence', color: '#e74c3c', use: '인양물·코일 아래로 사람이 못 들어가게 막습니다.' },
   '전도 방지 지지대': { icon: '📐', shape: 'bracket', color: '#e67e22', use: '코일카가 넘어지지 않게 받칩니다.' },
   '방폭 집진청소기': { icon: '🧯', shape: 'vacuum', color: '#3b6e9e', use: '분진을 날리지 않고 빨아들입니다.' },
@@ -59,7 +60,7 @@ const valveLock = target => lock(target, [{ t: 'turn' }])
 const SPEC = {
   s01: { power_off: lever('전원 스위치'), lock: lock('전원 차단장치'), tag: sign('표지 거는 곳', '조작 금지 표지') },
   s02: { power_off: press('정지 버튼'), lock: lock('전원 차단기', [{ t: 'lever' }]), install: fit('풀리 구동부', '방호덮개') },
-  s03: { tag: { target: '보행 통로', item: '라인 테이프', stages: [{ t: 'trace' }] }, install: fit('보행 통로 옆', '안전펜스', 2) },
+  s03: { tag: { target: '보행자 통로 바닥 구획선', item: '라인 테이프', stages: [{ t: 'trace' }] }, install: fit('차량·보행자 분리펜스 설치선', '안전펜스', 2) },
   s04: { install: fit('해체 구간', '임시 작업발판'), lock: harness('독립 지지점') },
   s05: { install: fit('배관 사이 개구부', '개구부 덮개'), tag: sign('개구부 주변', '추락 위험 표지') },
   s06: { install: fit('사다리', '이동식 작업대', 2, []), replace: fit('사다리', '이동식 작업대', 2) },
@@ -73,10 +74,10 @@ const SPEC = {
   s14: { power_off: lever('선반 주전원 스위치'), lock: lock('선반 차단기'), replace: { target: '연마 위치', item: '전용 연마공구', stages: [{ t: 'drag', things: ['손 사포'], zone: '공구함' }, { t: 'place', slot: '공구 홀더' }, { t: 'bolts', n: 2 }] } },
   s15: { power_off: press('롤러 정지 버튼'), lock: lock('롤러 차단기'), install: fit('롤러 물림점', '방호덮개') },
   s16: { install: fit('지붕 위 통로', '작업통로 발판'), lock: harness('독립 지지점') },
-  s17: { replace: swap('줄걸이', '인증 줄걸이', 'PP로프'), install: fit('인양물 하부', '출입통제 펜스', 2) },
+  s17: { replace: swap('인양물 연결 줄걸이', '인증 줄걸이', 'PP로프'), install: fit('인양물 아래 출입통제 경계', '출입통제 펜스', 2) },
   s18: { install: fit('코일카', '전도 방지 지지대'), tag: sign('언코일러 작업구역', '위험 표지') },
   s19: { power_off: lever('사일로 설비 스위치'), replace: { target: '청소 구역', item: '방폭 집진청소기', stages: [{ t: 'drag', things: ['압축공기 건'], zone: '공구함' }, { t: 'place', slot: '청소기 자리' }, { t: 'press', button: '집진 ON' }] }, gas_check: { target: '작업허가서 보드', item: '작업허가서', stages: [{ t: 'place', slot: '허가서 보드' }, { t: 'check', rows: ['분진 위험성 평가 완료', '점화원 차단 확인', '방폭 장비 사용'] }] } },
-  s20: { remove: { target: '신너 용기', stages: [{ t: 'drag', things: ['신너 통', '신너 통'], zone: '격리 보관함' }] }, replace: swap('난로', '안전 난방기', '기름 난로', 2) },
+  s20: { remove: { target: '신너 용기 격리 보관함', stages: [{ t: 'drag', things: ['신너 통', '신너 통'], zone: '격리 보관함' }] }, replace: swap('난로', '안전 난방기', '기름 난로', 2) },
   s21: { power_off: lever('용접기 1차측 스위치'), lock: lock('전원 차단장치'), gas_check: measure('용접기 단자', '검전기', '출력 단자', '전압 0 V · 무전압') },
   s22: { power_off: lever('세척기 전원 스위치'), replace: swap('손상된 케이블', '새 케이블', '누전 케이블'), install: fit('분전반', '누전차단기', 2, [{ t: 'press', button: '시험(TEST)', text: "누전차단기의 '시험(TEST)' 버튼을 눌러 바로 끊기는지 확인하세요." }]) },
   s23: { lock: valveLock('유입 밸브'), clean_purge: { target: '배출 밸브', stages: [{ t: 'turn', dir: -1, text: '배출 밸브 핸들을 반시계 방향으로 돌려 여세요.' }, { t: 'hold', button: '배출·냉각', text: "'배출·냉각' 버튼을 누르고 있어 압력이 0이 될 때까지 응축수를 빼세요." }] }, gas_check: measure('압력·온도계', '표면 온도계', '탑 표면', '압력 0 bar · 38 ℃ 안전') },
@@ -105,15 +106,20 @@ export function supplyItems(sc) {
 // 보관함 위치: 설비에서 3.5~4.5 m, 가구·동선·점검표·작업반장과 떨어진 빈 곳
 export function supplySpot(sc, avoid = []) {
   const h = sc.hazard
-  if (h.program === 'roof') { const p = toWorld(h, [2.0, 0, 2.0]); return { pos: [p[0], 2.4 - 0.14 * 2.0, p[2]], yaw: h.yaw * Math.PI / 180 } }
-  if (h.program === 'grating') { const p = toWorld(h, [5.6, 0, -0.6]); return { pos: p, yaw: h.yaw * Math.PI / 180 } }
+  if (h.program === 'roof') { const p = toWorld(h, [1.8, 0, 5.5]); return { pos: [p[0], 0, p[2]], yaw: h.yaw * Math.PI / 180 } }
   const dx = sc.camera.pos[0] - h.pos[0], dz = sc.camera.pos[2] - h.pos[2], base = Math.atan2(dx, dz)
-  const seg = (x, z, a, b) => { const vx = b[0] - a[0], vz = b[2] - a[2], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[2]) * vz) / (vx * vx + vz * vz || 1))); return Math.hypot(x - a[0] - t * vx, z - a[2] - t * vz) }
+  const seg = (x, z, a, b) => { const vx = b[0] - a[0], vz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / (vx * vx + vz * vz || 1))); return Math.hypot(x - a[0] - t * vx, z - a[1] - t * vz) }
   const free = p => Math.abs(p[0]) < 10 && Math.abs(p[2]) < 17.5
+    && (h.program!=='grating'||(()=>{
+      const angle=h.yaw*Math.PI/180,offsetX=p[0]-h.pos[0],offsetZ=p[2]-h.pos[2]
+      const localX=offsetX*Math.cos(angle)-offsetZ*Math.sin(angle),localZ=offsetX*Math.sin(angle)+offsetZ*Math.cos(angle)
+      return !(Math.abs(localX)<2.8&&Math.abs(localZ)<2.5)&&!(localX>.7&&localX<5.7&&localZ>-.6&&localZ<2.4)
+    })())
     && avoid.every(a => Math.hypot(p[0] - a[0], p[2] - a[2]) > 2.8)
     && sc.props.every(o => {
       if (o.overhead) return true
-      if (Math.hypot(p[0] - o.pos[0], p[2] - o.pos[2]) < 1.5) return false
+      const clearance=h.program==='grating'?(o.model==='props/cnc.glb'?3.2:2):1.5
+      if (Math.hypot(p[0] - o.pos[0], p[2] - o.pos[2]) < clearance) return false
       const path = o.path ?? o.route ?? []
       return !path.some((a, i) => seg(p[0], p[2], a, path[(i + 1) % path.length]) < 1.1)
     })
@@ -158,15 +164,57 @@ export function fixGuide(sc, action) {
   const steps = []
   if (spec.item) steps.push(`현장의 노란색 '${SUPPLY_NAME}'에서 ${josa(spec.item, '을', '를')} 클릭해 집어 오세요.${sc.id === 's09' && spec.item === '대걸레' ? ' 빗자루로는 물기가 닦이지 않습니다.' : ''}`)
   steps.push(`${sc.hazard.name}의 '${spec.target}' 표시(주황색 점)로 가까이 가서 클릭하면 크게 보입니다.`)
+  if(sc.id==='s04'&&action==='install')steps.push('발판 중앙의 직사각형 빈 구멍이 해체 구간입니다. 주황색 테두리 안쪽 표시를 선택하세요.')
+  if(sc.id==='s04'&&action==='lock')steps.push('발판 뒤쪽의 별도 청색 기둥과 가로보에 달린 노란 고리가 독립 지지점입니다. 이동식 크레인 훅이나 해체할 발판에 연결하는 것이 아닙니다.')
   spec.stages.forEach(s => steps.push(stageText(s, spec)))
   return { target: spec.target, item: spec.item ?? null, itemUse: spec.item ? ITEMS[spec.item]?.use : null, steps }
 }
 
+// 물건 모양별 실제 크기(가로 x, 세로 z, m) — 보관함 트레이(안쪽 1.12 × 0.56 m)에 넘치지 않게 배치·축소하는 데 쓴다
+const SHAPE_SIZE = {
+  padlock: [.07, .06], sign: [.16, .15], tape: [.13, .12], panel: [.44, .34], plank: [.3, .5], fence: [.36, .1],
+  harness: [.3, .22], platform: [.24, .2], fitting: [.17, .07], hose: [.26, .22], cable: [.26, .22], sling: [.25, .2],
+  meter: [.15, .13], breaker: [.09, .08], fan: [.3, .14], tool: [.37, .14], bracket: [.35, .07], vacuum: [.3, .24],
+  paper: [.23, .31], heater: [.24, .14], pin: [.17, .1],
+}
+const TRAY = { x: 1.08, z: 0.52 }
+// 대걸레·빗자루처럼 긴 것은 트레이에 눕히면 밖으로 삐져나오므로 카트 옆 거치대에 세운다
+export const UPRIGHT = new Set(['mop', 'broom'])
+
 // 보관함 위 물건 자리 (월드 좌표). 집은 물건은 빠진다.
+// 트레이 위 물건은 크기만큼 자리를 나눠 갖고, 다 못 들어가면 두 줄로 놓거나 함께 줄인다(scale).
 export function supplyLayout(spot, names) {
-  const c = Math.cos(spot.yaw), s = Math.sin(spot.yaw), n = names.length
-  return names.map((name, i) => {
-    const lx = n > 1 ? (i / (n - 1) - 0.5) * 0.95 : 0
-    return { id: `item:${name}`, name, local: [lx, 0.86, 0], pos: [spot.pos[0] + lx * c, spot.pos[1] + 0.95, spot.pos[2] - lx * s] }
+  const c = Math.cos(spot.yaw), s = Math.sin(spot.yaw)
+  const world = (lx, ly, lz) => [spot.pos[0] + lx * c + lz * s, spot.pos[1] + ly, spot.pos[2] - lx * s + lz * c]
+  const flat = names.filter(n => !UPRIGHT.has(ITEMS[n]?.shape)), tall = names.filter(n => UPRIGHT.has(ITEMS[n]?.shape))
+  const size = n => SHAPE_SIZE[ITEMS[n]?.shape] ?? [.13, .13], GAP = .04
+  const fit = rows => {
+    const per = Math.ceil(flat.length / rows), lines = Array.from({ length: rows }, (_, r) => flat.slice(r * per, (r + 1) * per))
+    const depth = TRAY.z / rows
+    let k = 1
+    for (const line of lines) {
+      const w = line.reduce((a, n) => a + size(n)[0], 0) + GAP * Math.max(0, line.length - 1)
+      if (w > 0) k = Math.min(k, TRAY.x / w)
+      for (const n of line) k = Math.min(k, depth / size(n)[1])
+    }
+    return { lines, depth, k }
+  }
+  let best = fit(1)
+  if (flat.length > 1) { const two = fit(2); if (two.k > best.k + .05) best = two }
+  const out = {}
+  best.lines.forEach((line, r) => {
+    const z = best.lines.length > 1 ? (r - (best.lines.length - 1) / 2) * best.depth : 0
+    const w = line.reduce((a, n) => a + size(n)[0] * best.k, 0) + GAP * Math.max(0, line.length - 1)
+    const spare = (TRAY.x - w) / (line.length + 1) // 남는 자리는 물건 사이에 고루 나눈다
+    let x = -TRAY.x / 2 + spare
+    for (const name of line) {
+      const lx = x + size(name)[0] * best.k / 2; x += size(name)[0] * best.k + GAP + spare
+      out[name] = { local: [lx, 0.86, z], scale: best.k, upright: false, pos: world(lx, 0.95, z) }
+    }
   })
+  tall.forEach((name, i) => {
+    const lz = tall.length > 1 ? (i - (tall.length - 1) / 2) * 0.24 : 0
+    out[name] = { local: [-0.66, 0, lz], scale: 1, upright: true, pos: world(-0.66, 0.9, lz) }
+  })
+  return names.map(name => ({ id: `item:${name}`, name, ...out[name] }))
 }

@@ -84,7 +84,7 @@ export default function GranulatorStation({clock}) {
   const model=useMemo(createGranulatorStation,[])
   useFrame(()=>{
     const t=clock(),s=granulatorAt(t),{board,chips}=model.userData
-    board.position.set(...s.board);board.visible=s.visible
+    board.position.set(...s.board);board.scale.z=s.depthScale;board.visible=s.visible
     chips.visible=s.running&&t>4&&t<9
     chips.children.forEach((c,i)=>{const p=(t*1.7+i*.137)%1;c.position.set(Math.sin(i*2.3)*.18,.51-p*.12,.37+Math.cos(i)*.035);c.rotation.set(t*3+i,i,t*2)})
   })

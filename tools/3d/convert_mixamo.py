@@ -19,11 +19,14 @@ SRC = ROOT / "assets-src" / "mixamo"
 OUT = ROOT / "client" / "public" / "models" / "characters" / "real"
 FBX2GLTF = ROOT / "node_modules" / "fbx2gltf" / "bin" / "Windows_NT" / "FBX2glTF.exe"
 
-CHARACTERS = {"Ch17_nonPBR": "ch17"}
+CHARACTERS = {"Ch17_nonPBR": "ch17", "Ch18_nonPBR": "ch18"}  # ch18: 1인칭 플레이어 몸
 
 ANIMS = {
     "Breathing Idle": "idle", "Looking Around": "look",
-    "Walking": "walk", "Walking (1)": "carry_walk", "Running (1)": "run",  # Walking (1) = 박스 들고 걷기
+    "Walking": "walk", "Walking (1)": "carry_walk",  # Walking (1) = 박스 들고 걷기
+    # 플레이어 달리기·점프 (2026-12-04 받음): Standard Run = 팔꿈치 굽혀 흔드는 달리기,
+    # Jumping = 제자리 점프(웅크림→도약→착지), Running Jump = 달리다 뛰는 점프(체공 0.72초)
+    "Standard Run": "run", "Jumping": "jump", "Running Jump": "run_jump",
     "Left Turn": "turn_left", "Right Turn": "turn_right",
     "Picking Up": "pick_up", "Putting Down": "put_down", "Carrying": "carry", "Carrying Turn": "carry_turn",
     "Working On Device": "work_bench", "Button Pushing": "panel", "Typing": "typing",
@@ -45,6 +48,9 @@ def main():
     tmp = Path(tempfile.mkdtemp())
     (OUT / "anim").mkdir(parents=True, exist_ok=True)
     for src, cid in CHARACTERS.items():
+        if not (SRC / f"{src}.fbx").exists():
+            print(f"  (없음) {src}")
+            continue
         run([str(FBX2GLTF), "--binary", "--input", str(SRC / f"{src}.fbx"), "--output", str(tmp / cid)])
         run([sys.executable, str(ROOT / "tools/3d/shrink_textures.py"), str(tmp / f"{cid}.glb"), str(tmp / f"{cid}_s.glb"), "2048"])
         run(["npx", "gltf-transform", "optimize", str(tmp / f"{cid}_s.glb"), str(OUT / f"{cid}.glb"), *OPT])

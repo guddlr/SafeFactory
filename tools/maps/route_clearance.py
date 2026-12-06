@@ -5,7 +5,7 @@ import json
 
 BOUNDS=json.loads((Path(__file__).parent/'model_bounds.json').read_text())
 CASE={'lathe':[-1.5,2.1,-.7,.7],'roller':[-1.2,2.1,-.8,.8],
- 'grating':[-1.9,2.1,-2.3,1.8],'roof':[-6,6,-5,5],
+ 'grating':[-1.9,4.8,-2.3,1.8],'roof':[-6,6,-5,5],
  'stove':[-2.6,2.1,-.8,1.2],'washer':[-1,2.1,-1.5,1.3],
  'argon':[-1.1,2.1,-2.1,1.8],'hoist':[-2.3,2.3,-.6,1.6],
  'coil':[-1,2.1,-2.2,1.8],'filling':[-1.6,2.1,-.9,1.2],

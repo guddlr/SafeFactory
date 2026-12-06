@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Html, RoundedBox } from '@react-three/drei'
 import { createPortal, useFrame } from '@react-three/fiber'
 import { Box3, CanvasTexture, Color, LatheGeometry, PerspectiveCamera, SRGBColorSpace, Scene, Vector2, Vector3, WebGLRenderTarget } from 'three'
-import { ITEMS, SUPPLY_NAME } from './interactions.js'
+import { SUPPLY_NAME } from './interactions.js'
+import { SupplyShape } from './supplyModels.jsx'
 
 // 현장에 놓인 '안전용품 보관함' — 실제 현장의 강철 공구 카트(분체도장 노랑, 2단 트레이, 손잡이, 바퀴).
 // 조치에 필요한 물건(자물쇠, 조작 금지 표지, 방호덮개…)이 위 트레이에 놓여 있고, 가까이 가서 집는다.
@@ -38,79 +39,6 @@ const cartLabel = () => labelTexture('cart-label', (g, w, h) => {
 const STEEL = { color: '#b9bec2', metalness: 0.85, roughness: 0.32 }
 const PAINT = { color: '#e6b20e', metalness: 0.25, roughness: 0.48 }
 const RUBBER = { color: '#1d1d1f', roughness: 0.85 }
-
-// 청테이프 롤: 바깥 테이프 + 안쪽 종이 심 (가운데 구멍 뚫린 회전체)
-const ring = (ri, ro, h) => new LatheGeometry([new Vector2(ri, -h / 2), new Vector2(ro, -h / 2), new Vector2(ro, h / 2), new Vector2(ri, h / 2), new Vector2(ri, -h / 2)], 36)
-const TAPE = ring(0.026, 0.055, 0.048), CORE = ring(0.022, 0.0262, 0.05)
-
-function Padlock({ color }) {
-  // 잠금용 안전 자물쇠: 색 플라스틱 몸통 + 긴 스테인리스 고리 + 열쇠구멍, 실제 크기보다 약간 크게
-  return <group position-y={0.0} rotation-y={0.5}>
-    <RoundedBox args={[0.052, 0.066, 0.026]} radius={0.008} smoothness={3} position-y={0.034} castShadow><meshStandardMaterial color={color} roughness={0.38} /></RoundedBox>
-    <mesh position={[0, 0.045, 0.0135]}><cylinderGeometry args={[0.005, 0.005, 0.002, 12]} /><meshStandardMaterial color="#c9c9c9" metalness={0.9} roughness={0.25} /></mesh>
-    <mesh position={[0, 0.039, 0.0145]}><boxGeometry args={[0.0022, 0.009, 0.002]} /><meshStandardMaterial color="#222" /></mesh>
-    {[-0.017, 0.017].map(x => <mesh key={x} position={[x, 0.083, 0]} castShadow><cylinderGeometry args={[0.0035, 0.0035, 0.035, 10]} /><meshStandardMaterial {...STEEL} /></mesh>)}
-    <mesh position-y={0.1} castShadow><torusGeometry args={[0.017, 0.0035, 10, 20, Math.PI]} /><meshStandardMaterial {...STEEL} /></mesh>
-  </group>
-}
-
-function Tag({ name, color }) {
-  // 조작 금지 꼬리표 / 위험 표지: 받침대에 비스듬히 세운 플라스틱 판 + 인쇄 문구
-  const map = useMemo(() => name.includes('조작')
-    ? tagTexture('위 험', '조작 금지\n정비 중', color)
-    : tagTexture('경 고', name.replace(' 표지', '').replace(' ', '\n'), color), [name, color])
-  return <group>
-    <mesh position={[0, 0.006, 0.02]} receiveShadow><boxGeometry args={[0.13, 0.012, 0.05]} /><meshStandardMaterial color="#3b3b3d" roughness={0.7} /></mesh>
-    <group position={[0, 0.012, 0.012]} rotation-x={-0.32}>
-      <mesh position-y={0.105} castShadow><boxGeometry args={[0.15, 0.22, 0.003]} /><meshStandardMaterial color="#f7f5ef" roughness={0.55} /></mesh>
-      <mesh position={[0, 0.105, 0.0017]}><planeGeometry args={[0.15, 0.22]} /><meshStandardMaterial map={map} roughness={0.55} /></mesh>
-      {/* 고정용 케이블 타이 */}
-      <mesh position={[0, 0.2, 0.004]} rotation-x={Math.PI / 2}><torusGeometry args={[0.012, 0.0016, 6, 14]} /><meshStandardMaterial color="#222" roughness={0.6} /></mesh>
-    </group>
-  </group>
-}
-
-function Tape({ color }) {
-  return <group position-y={0.024}>
-    <mesh geometry={TAPE} castShadow receiveShadow><meshStandardMaterial color={color} roughness={0.78} metalness={0.05} /></mesh>
-    <mesh geometry={CORE}><meshStandardMaterial color="#a8834f" roughness={0.9} /></mesh>
-    {/* 끝이 살짝 들린 테이프 자락 */}
-    <mesh position={[0.055, -0.004, 0.012]} rotation-y={0.25}><boxGeometry args={[0.004, 0.044, 0.03]} /><meshStandardMaterial color={color} roughness={0.78} /></mesh>
-  </group>
-}
-
-function Shape({ name }) {
-  const it = ITEMS[name] ?? {}, c = it.color ?? '#888'
-  const m = <meshStandardMaterial color={c} roughness={0.55} />
-  switch (it.shape) {
-    case 'padlock': return <Padlock color={c} />
-    case 'sign': return <Tag name={name} color={c} />
-    case 'tape': return <Tape color={c} />
-    case 'mop': case 'broom': return <group rotation-x={Math.PI / 2} position-y={0.03}>
-      <mesh castShadow><cylinderGeometry args={[0.012, 0.012, 1.0, 10]} /><meshStandardMaterial {...STEEL} /></mesh>
-      <mesh position-y={0.5}><cylinderGeometry args={[0.014, 0.014, 0.08, 10]} /><meshStandardMaterial {...RUBBER} /></mesh>
-      <RoundedBox args={[0.06, 0.05, 0.3]} radius={0.012} position-y={-0.52} castShadow>{m}</RoundedBox>
-      {Array.from({ length: 9 }, (_, i) => <mesh key={i} position={[0.0, -0.57, -0.13 + i * 0.0325]}><boxGeometry args={[0.05, it.shape === 'mop' ? 0.1 : 0.07, 0.02]} /><meshStandardMaterial color={it.shape === 'mop' ? '#e8e4da' : '#c8a060'} roughness={0.95} /></mesh>)}
-    </group>
-    case 'panel': return <RoundedBox args={[0.42, 0.03, 0.32]} radius={0.008} position-y={0.015} castShadow>{m}</RoundedBox>
-    case 'plank': return <RoundedBox args={[0.3, 0.04, 0.42]} radius={0.006} position-y={0.02} castShadow>{m}</RoundedBox>
-    case 'fence': return <group position-y={0.16}>{[-0.15, 0.15].map(x => <mesh key={x} position-x={x} castShadow><boxGeometry args={[0.03, 0.32, 0.03]} />{m}</mesh>)}{[0.05, -0.07].map(y => <mesh key={y} position-y={y}><boxGeometry args={[0.32, 0.03, 0.02]} />{m}</mesh>)}</group>
-    case 'harness': return <group position-y={0.02}><mesh rotation-x={Math.PI / 2} castShadow><torusGeometry args={[0.09, 0.018, 8, 24]} />{m}</mesh><mesh position={[0.12, 0, 0]}><torusGeometry args={[0.028, 0.006, 8, 16]} /><meshStandardMaterial {...STEEL} /></mesh></group>
-    case 'platform': return <group position-y={0.12}><mesh><boxGeometry args={[0.24, 0.24, 0.2]} /><meshStandardMaterial color={c} wireframe /></mesh><mesh position-y={0.12}><boxGeometry args={[0.26, 0.02, 0.22]} />{m}</mesh></group>
-    case 'fitting': return <mesh position-y={0.04} rotation-z={Math.PI / 2} castShadow><cylinderGeometry args={[0.04, 0.04, 0.16, 16]} /><meshStandardMaterial color={c} metalness={0.8} roughness={0.3} /></mesh>
-    case 'hose': case 'cable': case 'sling': return <group position-y={0.018}>{[0, 1, 2].map(i => <mesh key={i} position-y={i * 0.02} rotation-x={Math.PI / 2} castShadow><torusGeometry args={[0.1 - i * 0.008, 0.012, 8, 28]} />{m}</mesh>)}</group>
-    case 'meter': return <group position-y={0.0}><RoundedBox args={[0.08, 0.15, 0.04]} radius={0.012} position-y={0.075} castShadow>{m}</RoundedBox><mesh position={[0, 0.1, 0.0205]}><planeGeometry args={[0.055, 0.045]} /><meshBasicMaterial color="#9fe6b7" /></mesh><mesh position={[0, 0.045, 0.0205]}><planeGeometry args={[0.05, 0.03]} /><meshStandardMaterial color="#222" /></mesh></group>
-    case 'breaker': return <group><RoundedBox args={[0.1, 0.14, 0.08]} radius={0.008} position-y={0.07} castShadow>{m}</RoundedBox><mesh position={[0, 0.09, 0.045]}><boxGeometry args={[0.03, 0.04, 0.02]} /><meshStandardMaterial color="#222" /></mesh></group>
-    case 'fan': return <group position-y={0.15}><mesh rotation-x={Math.PI / 2} castShadow><cylinderGeometry args={[0.14, 0.14, 0.12, 24]} />{m}</mesh></group>
-    case 'tool': return <group position-y={0.04}><mesh rotation-z={Math.PI / 2} castShadow><cylinderGeometry args={[0.03, 0.03, 0.22, 14]} />{m}</mesh><mesh position-x={0.13}><cylinderGeometry args={[0.06, 0.06, 0.01, 24]} /><meshStandardMaterial color="#666" metalness={0.6} /></mesh></group>
-    case 'bracket': return <group position-y={0.02}><mesh castShadow><boxGeometry args={[0.32, 0.04, 0.06]} />{m}</mesh><mesh position={[0.14, 0.09, 0]}><boxGeometry args={[0.04, 0.18, 0.06]} />{m}</mesh></group>
-    case 'vacuum': return <group position-y={0.13}><mesh castShadow><cylinderGeometry args={[0.1, 0.1, 0.26, 20]} />{m}</mesh><mesh position={[0.13, 0.05, 0]} rotation-z={1.2}><cylinderGeometry args={[0.015, 0.015, 0.2, 8]} /><meshStandardMaterial {...RUBBER} /></mesh></group>
-    case 'paper': return <group position-y={0.0}><mesh position-y={0.006}><boxGeometry args={[0.22, 0.012, 0.3]} /><meshStandardMaterial color="#8b6b3d" /></mesh><mesh position-y={0.014}><boxGeometry args={[0.19, 0.004, 0.26]} /><meshStandardMaterial color="#fafafa" /></mesh></group>
-    case 'heater': return <RoundedBox args={[0.24, 0.28, 0.12]} radius={0.015} position-y={0.14} castShadow>{m}</RoundedBox>
-    case 'pin': return <group position-y={0.012}><mesh rotation-z={Math.PI / 2}><cylinderGeometry args={[0.01, 0.01, 0.14, 8]} /><meshStandardMaterial {...STEEL} /></mesh><mesh position-x={-0.08} rotation-y={Math.PI / 2}><torusGeometry args={[0.025, 0.006, 6, 12]} />{m}</mesh></group>
-    default: return <RoundedBox args={[0.12, 0.12, 0.12]} radius={0.01} position-y={0.06}>{m}</RoundedBox>
-  }
-}
 
 // 트레이: 바닥판 + 둘레 턱(물건이 굴러떨어지지 않게)
 function Tray({ y }) {
@@ -162,15 +90,17 @@ export default function SupplyCart({ spot, items, labels = true, reach = [], onP
     <Html position={[0, 1.55, 0]} center zIndexRange={[38, 0]} style={{ pointerEvents: 'none' }}>
       <div ref={sign} className="supply-sign">{SUPPLY_NAME}</div>
     </Html>
-    {items.map(it => <group key={it.id} position={[it.local[0], 0.85, it.local[2]]}>
-      <Shape name={it.name} />
-      <mesh position-y={0.1}
+    {/* 긴 물건(대걸레·빗자루) 거치대: 카트 끝 기둥에 단 걸쇠 */}
+    {items.some(it => it.upright) && [0.95, 0.55].map(y => <mesh key={y} position={[-0.61, y, 0]} castShadow><boxGeometry args={[0.03, 0.025, 0.5]} /><meshStandardMaterial {...STEEL} /></mesh>)}
+    {items.map(it => <group key={it.id} position={[it.local[0], it.upright ? 0 : 0.85, it.local[2]]}>
+      <group scale={it.scale ?? 1}><SupplyShape name={it.name} upright={it.upright} /></group>
+      <mesh position-y={it.upright ? 0.65 : 0.1}
         onClick={e => { if (e.delta > 6 || !reach.includes(it.id)) return; e.stopPropagation(); onPick(it.name) }}
         onPointerOver={e => { if (reach.includes(it.id)) { e.stopPropagation(); document.body.style.cursor = 'pointer' } }}
         onPointerOut={() => { document.body.style.cursor = '' }}>
-        <boxGeometry args={[0.3, 0.3, 0.45]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        {it.upright ? <boxGeometry args={[0.16, 1.3, 0.2]} /> : <boxGeometry args={[Math.max(0.12, 1.08 / items.filter(o => !o.upright).length - 0.02), 0.3, 0.45]} />}<meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
-      <Html position={[0, 0.34, 0]} center zIndexRange={[38, 0]} style={{ pointerEvents: 'none' }}>
+      <Html position={[0, it.upright ? 1.4 : 0.34, 0]} center zIndexRange={[38, 0]} style={{ pointerEvents: 'none' }}>
         <div ref={o => { tags.current[it.id] = o }} className="supply-tag">{it.name}</div>
       </Html>
     </group>)}
@@ -203,7 +133,7 @@ function IconShot({ name, onIcon }) {
     <ambientLight intensity={1.1} />
     <directionalLight position={[1, 2, 2]} intensity={2.4} />
     <directionalLight position={[-2, 1, -1]} intensity={0.8} />
-    <group ref={root}><Shape name={name} /></group>
+    <group ref={root}><SupplyShape name={name} /></group>
   </>, scene)
 }
 export function ItemIconBaker({ names, onIcon }) {

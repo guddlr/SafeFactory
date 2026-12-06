@@ -2,6 +2,10 @@ import HINTS from '../../shared/scenario_hints.json' with { type: 'json' }
 import { isFixed } from './exam.js'
 import { INSPECTION_FINDINGS } from './inspectionFindings.js'
 import { toWorld } from './cutscene.js'
+import { GRATING_SAFE_STAND } from './gratingLayout.js'
+import { ROOF_SAFE_STAND } from './roofSafety.js'
+import { SHIPPING_SAFE_STAND } from './shippingLayout.js'
+import { thinnerTask, cabinetWorld } from './thinnerTask.js'
 
 export const hintsFor = sc => HINTS[sc.id]
 export const freshInvestigation = () => ({ seen: {}, activeClue: null, helpLevel: 0, checks: {}, focus: null })
@@ -91,8 +95,11 @@ export function investigationTargets(sc, round) {
   const elevated=['roof','grating'].includes(h.program)
   let witness=toWorld(h,[actor[0],(h.program==='grating'?2.1:h.program==='roof'?2.4-.14*actor[2]:elevated?3:actor[1])+1.8,actor[2]])
   if(round?.instructed){
-    const p=h.program==='roof'?[2.5,4.06,1]:h.program==='grating'?[1.2,3.9,1.2]:h.program?[-2.5,1.8,2]:sc.id==='s02'?[2.2,1.8,1.8]:sc.id==='s05'?[-2.7,1.8,2]:['s11','s12'].includes(sc.id)?[-1.8,1.8,2]:sc.id==='s06'&&round.nodes.outrigger?[-1.25,1.8,1]:[actor[0],actor[1]+1.8,actor[2]+.7]
+    const p=h.program==='roof'?[ROOF_SAFE_STAND[0],ROOF_SAFE_STAND[1]+1.8,ROOF_SAFE_STAND[2]]:h.program==='grating'?[GRATING_SAFE_STAND[0],GRATING_SAFE_STAND[1]+1.8,GRATING_SAFE_STAND[2]]:h.program?[-2.5,1.8,2]:sc.id==='s02'?[2.2,1.8,1.8]:sc.id==='s05'?[-2.7,1.8,2]:['s11','s12'].includes(sc.id)?[-1.8,1.8,2]:sc.id==='s06'&&round.nodes.outrigger?[-1.25,1.8,1]:sc.id==='s06'?[-1.1,1.8,1.37]:[actor[0],actor[1]+1.8,actor[2]+.7]
     witness=toWorld(h,p)
+    if(h.model==='hazards/forklift_aisle.glb')witness=toWorld(h,[SHIPPING_SAFE_STAND[0],1.8,SHIPPING_SAFE_STAND[2]])
+    if(h.model==='hazards/stack.glb')witness=toWorld(h,[2.6,1.8,2])
+    if(sc.id==='s09')witness=toWorld(h,[actor[0],actor[1]+1.8,actor[2]+.8])
   }
   const hazard=toWorld(h,[0,elevated?3.4:1.25,.6])
   // A compact record board on the approach side, outside machine envelope.
@@ -114,4 +121,13 @@ export function investigationTargets(sc, round) {
   if(h.program==='roof')records=[h.pos[0]+2.6,0,h.pos[2]+4.7]
   const foreman=foremanFor(sc)
   return [{id:'hazard',label:'설비 조작',pos:hazard},{id:'witness',label:'작업자에게 묻기',pos:witness},{id:'foreman',label:'작업반장과 대화',pos:[foreman.pos[0],foreman.pos[1]+(foreman.anim==='work'?1.25:1.65),foreman.pos[2]]},{id:'records',label:'기록·점검표',pos:[records[0],1.48,records[2]],base:records,yaw:Math.atan2(sc.camera.pos[0]-records[0],sc.camera.pos[2]-records[2])}].filter(t=>canSelectTarget(sc,t.id))
+}
+
+// 안전용품 보관함이 피해야 할 자리: 점검표·작업반장, 그리고 작업 중지 지시 후 작업자가 물러나 서는 자리
+export function supplyAvoid(sc){
+ const base=investigationTargets(sc).filter(t=>['records','foreman'].includes(t.id)).map(t=>t.pos)
+ const evacuated=investigationTargets(sc,{instructed:true,nodes:{...sc.hazard.state}}).find(t=>t.id==='witness')
+ const out=evacuated?[...base,evacuated.pos]:base
+ // 신너 격리 캐비닛 자리도 피한다
+ return thinnerTask(sc)?[...out,cabinetWorld(sc).pos]:out
 }
