@@ -72,7 +72,7 @@ export function buildShots(sc, fx) {
   const toward = (f) => clamp([cam[0] + (center[0] - cam[0]) * f, cam[1] + 1.4 - f, cam[2] + (center[2] - cam[2]) * f])
   if(h.id==='H-CAUGHT-02'){
     const shot=(from,to,a,b)=>({from,to,pos:[clamp(toWorld(h,a)),clamp(toWorld(h,b))],look:[toWorld(h,[.05,1.08,.32]),toWorld(h,[.05,1.08,.32])],fov:45})
-    return [shot(0,4,[2.8,2.1,3.2],[2.5,2,3]),shot(4,9,[1.6,1.7,2.1],[1.4,1.6,1.9]),shot(9,12.8,[1.4,1.6,1.9],[1.1,1.45,.8]),shot(12.8,14.9,[1.1,1.45,.8],[1.15,1.5,.85])]
+    return [shot(0,4,[2.8,2.1,3.2],[2.5,2,3]),shot(4,9,[1.6,1.7,2.1],[1.4,1.6,1.9]),shot(9,11.3,[1.4,1.6,1.9],[1.1,1.45,.8]),shot(11.3,14.9,[1.1,1.45,.8],[1.35,1.6,1.2])]
   }
   if(h.id==='H-CAUGHT-01'){
     const shot=(from,to,a,b)=>({from,to,pos:[clamp(toWorld(h,a)),clamp(toWorld(h,b))],look:[toWorld(h,[1.32,.88,.34]),toWorld(h,[1.32,.88,.34])],fov:48})

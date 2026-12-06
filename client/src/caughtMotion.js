@@ -32,12 +32,18 @@ export function conveyorAttempt(t){
  const k=yank((w*2)%1)*.034
  return {hand:add(mix(NIP,DEEP,into),BACK,k),stage:'pull',tug:k,grip:1}
 }
+// 끼임 시각(사고 장면 시계). 프레스(H-CAUGHT-02)는 램이 11.45~11.7초에 내려와 손을 누른다
+export const CAUGHT_START={'H-CAUGHT-01':11.6,'H-CAUGHT-02':11.6}
+export const PRESS_RAM_DOWN=11.45
+const pressPull=t=>Math.max(0,Math.min(1,(t-CAUGHT_START['H-CAUGHT-02']-.15)/.45))
 export function caughtHands(id,t){
- const start=id==='H-CAUGHT-01'?11.6:13
+ const start=CAUGHT_START[id]
  const caught=Math.max(0,Math.min(1,(t-start)/.35))
  if(id==='H-CAUGHT-02'){
   const work=Math.sin(Math.min(t,start)*2.2)*.025*(1-caught)
-  return {right:[.10,1.015,.34+work*(1-caught)],left:[-.08,1.16,.50],caught}
+  // 끼인 뒤: 왼손으로 금형 받침(볼스터)을 짚어 밀며 오른손을 빼내려고 버틴다
+  const pull=pressPull(t)
+  return {right:[.10,1.015,.34+work*(1-caught)],left:mix([-.08,1.16,.50],[-.16,1.0,.40],pull),caught,pull}
  }
  const a=conveyorAttempt(Math.min(t,start))
  const into=[NIP[0]+.02,NIP[1]-.04,NIP[2]-.01]  // 풀리 회전 방향으로 아래·안쪽으로 말려 들어간 손
@@ -74,9 +80,13 @@ export function applyCaughtWork(bones,frame,root,id,t){
    plantLeg(bones,x,target,planted[x].quat)
   }
  }else{
-  bones.Spine?.rotateX(.66+.04*state.caught)
-  bones.Spine1?.rotateX(.28)
+  // 손이 눌린 뒤: 골반을 뒤로 빼고 무릎을 굽혀 체중을 실어 당기며, 상체가 경련하듯 떨린다(발은 제자리)
+  const pull=state.pull||0,strain=Math.sin(Math.max(0,t-11.75)*13)*.02*pull
+  bones.Hips.position.y-=.035*pull
+  bones.Spine?.rotateX(.66+.04*state.caught-.03*pull+strain)
+  bones.Spine1?.rotateX(.28-.06*pull)
   bones.Spine1?.rotateY(-.06*state.caught)
+  bones.Spine2?.rotateZ(.09*pull+strain*.6)
   root.updateWorldMatrix(true,true)
   for(const x of sides)plantLeg(bones,x,frame.localToWorld(planted[x].ankle.clone()),planted[x].quat)
  }

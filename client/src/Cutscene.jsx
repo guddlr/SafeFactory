@@ -1,5 +1,6 @@
 import Co2CuttingStation from './Co2CuttingStation.jsx'
 import {ConveyorScrap} from './CaughtWorkplace.jsx'
+import {PRESS_RAM_DOWN} from './caughtMotion.js'
 import CaseWorkplace from './CaseWorkplace.jsx'
 import GranulatorStation from './GranulatorStation.jsx'
 import PipelineWorksite from './PipelineWorksite.jsx'
@@ -96,7 +97,7 @@ function LegacyCineHazard({ hazard, nodes, fx, clock, detailed = true }) {
     }
     if(tilt.current&&hazard.id==='H-CAUGHT-02'){
       const slide=tilt.current.getObjectByName('slide')
-      if(slide)slide.position.y=-.11*Math.max(0,Math.min(1,(clock()-12.9)/.3))
+      if(slide)slide.position.y=-.11*Math.max(0,Math.min(1,(clock()-PRESS_RAM_DOWN)/.25))
     }
     if(tilt.current&&hazard.id==='H-CAUGHT-01')for(const [name,offset]of [['cargo_1',0],['cargo_2',1.4]]){
       const cargo=tilt.current.getObjectByName(name)
