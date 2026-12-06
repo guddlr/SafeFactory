@@ -206,7 +206,7 @@ function Sparks({ clock, origin = LIVE_TERMINAL }) {
 }
 
 /** 화면 위: 자막·연기·섬광·암전·결과 화면 (풀화면) */
-export function CutsceneOverlay({ script, fx, vt, ready, typeLabel, title, accCase, onDone }) {
+export function CutsceneOverlay({ script, fx, vt, ready, typeLabel, title, accCase, onDone, doneLabel = '사고 직전으로 돌아가기' }) {
   const beat = BEATS.find(([a, b]) => vt >= a && vt < b)
   const lv = fxLevel(fx, vt)
   return (
@@ -232,7 +232,7 @@ export function CutsceneOverlay({ script, fx, vt, ready, typeLabel, title, accCa
               </div>
               <div className="result-source">안전보건공단 국내재해사례 · 게시번호 {accCase.id}{accCase.deaths > 0 ? ` · 사망 ${accCase.deaths}명` : ''}<br />장면은 교육용으로 재구성했으며, 사례의 사업장을 재현한 것이 아닙니다.</div>
             </>}
-            {vt >= CUT.button && <button className="result-button" onClick={onDone}>사고 직전으로 돌아가기 <span>→</span></button>}
+            {vt >= CUT.button && <button className="result-button" onClick={onDone}>{doneLabel} <span>→</span></button>}
           </div>
         </div>
       )}

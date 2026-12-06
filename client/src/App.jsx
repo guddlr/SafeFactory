@@ -311,6 +311,8 @@ export default function App() {
   const [showInvestigation, setShowInvestigation] = useState(false)
   const [showNotebook,setShowNotebook]=useState(false)
   const [showSettings,setShowSettings]=useState(false)
+  const [confirmHome,setConfirmHome]=useState(false) // 설정 → 홈으로 나가기: 진행 상황이 사라지므로 한 번 더 확인
+  useEffect(()=>{if(!showSettings)setConfirmHome(false)},[showSettings])
   const [supplyMenu,setSupplyMenu]=useState(false)
   // 핫바·고르기 목록에 쓰는 실제 물품 그림 (3D 모형을 찍은 이미지)
   const [itemIcons,setItemIcons]=useState({})
@@ -472,12 +474,12 @@ export default function App() {
     setIdx(idx + 1)
     submitted.current = false
     setRound(newRound(SCENARIOS[idx + 1]))
-    setPhase('play')
+    startCutscene() // 시험도 구역마다 그 구역의 사고 영상을 먼저 본다
   }
 
   const restart = () => {
     clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
-    setResults([]); setIdx(0); setRound(newRound(SCENARIOS[0])); setPhase('play')
+    setResults([]); setIdx(0); setRound(newRound(SCENARIOS[0])); startCutscene()
   }
 
   const retryCase = () => {
@@ -500,7 +502,8 @@ export default function App() {
     if (newMap) setMapReadyAt(null)
     cineStart.current = null; cineSound.current = false; setVideoReady(false); setVt(DEV_CINE ?? CINE_START); setPhase('cutscene')
   }
-  const endCutscene = () => { exitFullscreen(); setPhase('case') }
+  // 사례 체험은 사례 설명 화면으로, 시험은 바로 그 구역 현장 점검으로
+  const endCutscene = () => { exitFullscreen(); if (mode === 'exam') { setRound(newRound(sc)); setPhase('play') } else setPhase('case') }
   // 녹화된 영상으로 볼 때: 영상이 실제로 재생되기 시작한 순간부터 시계를 잰다 (자막·효과음·결과 화면이 영상과 맞게)
   const [videoReady, setVideoReady] = useState(false)
   const cineVideo = phase === 'cutscene' && !RECORD && DEV_CINE == null && VIDEO_CUTS.has(sc.id) && !(import.meta.env.DEV && window.__cineT != null)
@@ -564,6 +567,12 @@ export default function App() {
   const toSelect = () => {
     clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
     setPhase('select')
+  }
+  // 설정 창에서 홈으로: 열린 창·대화·손에 든 물건 상태를 모두 닫고 현장 선택 화면으로
+  const goHome = () => {
+    document.exitPointerLock?.(); exitFullscreen()
+    setShowSettings(false); setShowInvestigation(false); setShowNotebook(false); setConfirmAction(null); setSelected(null)
+    setRound(newRound(sc)); toSelect()
   }
   const openAdmin=()=>{
     exitFullscreen();clearTimeout(actionTimer.current);busy.current=false;submitted.current=false
@@ -715,6 +724,13 @@ export default function App() {
             <dt><kbd>Esc</kbd></dt><dd>설정 열기 · 닫기, 열린 창 닫기</dd>
           </dl>
           <button className="settings-resume" onClick={()=>setShowSettings(false)}>계속하기</button>
+          {/* 지금 맵에서 나가 처음(현장 선택) 화면으로. 진행 중인 조치·점수는 저장되지 않으므로 한 번 더 확인한다 */}
+          {!confirmHome
+            ?<button className="settings-home" onClick={()=>setConfirmHome(true)}>현장에서 나가 홈으로</button>
+            :<div className="settings-home-confirm" role="alert">
+              <p>지금 현장에서 한 조치와 점수는 저장되지 않습니다. 홈으로 나갈까요?</p>
+              <div><button onClick={()=>setConfirmHome(false)}>취소</button><button className="danger" onClick={goHome}>홈으로 나가기</button></div>
+            </div>}
         </section>
       </div>}
       {phase==='play'&&showNotebook&&<HintNotebook todo={todoList(sc,round)} sc={sc} round={round} onClose={()=>setShowNotebook(false)} onHelp={()=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),helpLevel:Math.min(3,(r.investigation?.helpLevel??0)+1)}}))}/>}
@@ -731,7 +747,8 @@ export default function App() {
         onPlaying={() => setVideoReady(true)} onError={() => setVideoReady(true)} />}
       {phase === 'cutscene' && script && !RECORD && (
         <CutsceneOverlay script={script} fx={script.fx} vt={vt} ready={cineReady}
-          typeLabel={accType?.label ?? ''} title={sc.title} accCase={accCase} onDone={endCutscene} />
+          typeLabel={mode === 'exam' ? `이수 시험 ${idx + 1} / ${EXAM_COUNT}` : accType?.label ?? ''} title={sc.title} accCase={accCase}
+          doneLabel={mode === 'exam' ? '이 구역 점검 시작하기' : undefined} onDone={endCutscene} />
       )}
 
       {phase === 'select' && (
@@ -806,9 +823,10 @@ export default function App() {
               <li>구역당 {POINTS_PER_SCENARIO}점, 잘못된 조치 1번마다 <b>-1점</b></li>
               <li>정상인 물체는 '위험 아님'으로 표시해도 감점이 없습니다</li>
               <li>통과: {PASS_SCORE}점 이상 + 사망사고급 위험 구역에서 0점이 없을 것</li>
+              <li>구역마다 그 구역에서 일어날 수 있는 사고 영상을 먼저 보고 현장에 들어갑니다</li>
               <li>이동: WASD·방향키 (Shift 빠르게) · 드래그 둘러보기 · 오른쪽 드래그 이동 · 휠 다가가기</li>
             </ul>
-            <button style={{ ...btnPrimary, marginTop: 16, width: '100%' }} onClick={() => { setRound(newRound(sc)); setPhase('play') }}>시작하기</button>
+            <button style={{ ...btnPrimary, marginTop: 16, width: '100%' }} onClick={() => { enterFullscreen(); startCutscene(false) }}>시작하기</button>
           </div>
         </div>
       )}
