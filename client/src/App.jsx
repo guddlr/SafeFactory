@@ -3,7 +3,7 @@ import AdminScenarios from './AdminScenarios.jsx'
 import EndingReview from './EndingReview.jsx'
 import HintNotebook from './HintNotebook.jsx'
 import { HintPanel, InvestigationScene, InspectionFocus, PlatformReplacement, ProximityInteraction, DialogueCamera, Dialogue, ForemanDialogue } from './Investigation.jsx'
-import { investigationTargets, freshInvestigation, hintsFor, canSelectTarget, clueTarget, safetyTasks, taskBlock, actionBlock, investigationComplete, foremanFor, foremanLocation } from './scenarioHints.js'
+import { investigationTargets, freshInvestigation, hintsFor, canSelectTarget, clueTarget, safetyTasks, taskBlock, actionBlock, investigationComplete, foremanFor, foremanLocation, supplyAvoid } from './scenarioHints.js'
 import { retryState } from './endingReview.js'
 import ConveyorLine from './ConveyorLine.jsx'
 import Housekeeping from './Housekeeping.jsx'
@@ -16,6 +16,10 @@ import TargetMarker from './TargetMarker.jsx'
 import ActionPoints from './ActionPoints.jsx'
 import CloseUp from './CloseUp.jsx'
 import SupplyCart, { ItemIconBaker } from './SupplyCart.jsx'
+import PlayerBody from './PlayerBody.jsx'
+import CUTSCENE_VIDEOS from './cutsceneVideos.json'
+// 미리 녹화해 둔 사고 영상이 있는 현장: 실시간 3D 대신 영상을 튼다 (렉 없음)
+const VIDEO_CUTS = new Set(CUTSCENE_VIDEOS)
 import { interactionFor, supplyItems, supplySpot, supplyLayout, ITEMS, josa } from './interactions.js'
 import Stairs from './Stairs.jsx'
 import { climbFor } from './climb.js'
@@ -26,11 +30,13 @@ import { actionLabel } from './actionLabels.js'
 import { ACTION_DURATION_MS } from './actionMotion.js'
 import { applyCaseVariant, radius } from './caseVariant.js'
 import { FLASH_MS, attachAfter, propWrongMessage } from './reactions.js'
+import ThinnerTask from './ThinnerTask.jsx'
+import { thinnerTask, thinnerPoints, THINNER_ITEM } from './thinnerTask.js'
 import { CineHazard, CutsceneOverlay, CutsceneRig } from './Cutscene.jsx'
 import { CUT, CINE_START, PLAY_FOV, toWorld } from './cutscene.js'
 import { playAccident } from './sfx.js'
 import CUTSCENES from '../../shared/cutscenes.json'
-import PostFX from './PostFX.jsx'
+import PostFX, { AdaptiveDpr } from './PostFX.jsx'
 import { DustMotes } from './Atmosphere.jsx'
 import { warmSurfaceMaps } from './visualMaterials.js'
 import FpsMeter from './FpsMeter.jsx'
@@ -48,6 +54,8 @@ const DEV_REVIEW = import.meta.env.DEV && new URLSearchParams(location.search).h
 const ADMIN_START = new URLSearchParams(location.search).get('admin')==='1'
 const DEV_CUT = import.meta.env.DEV ? new URLSearchParams(location.search).get('cut') : null
 const DEV_CINE = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('cine')) || null : null
+// 개발용 녹화 모드 (?cut=s02&record=1): 사고 장면을 mp4 로 구워 public/videos/cutscenes 에 저장
+const RECORD = import.meta.env.DEV && new URLSearchParams(location.search).has('record')
 
 import WorkshopLighting from './WorkshopLighting.jsx'
 import { ACESFilmicToneMapping } from 'three'
@@ -186,7 +194,7 @@ function DevExpose() {
   return null
 }
 
-function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, interactive, nearby, guide, onPoints, onPickAction, supply, onPickItem, overlay = false }) {
+function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, interactive, nearby, guide, onPoints, onPickAction, supply, onPickItem, onThinnerCan, onThinnerCabinet, overlay = false }) {
   // cine: 사고 장면 중 { clock, fx, run } — 위험 설비를 기울일 수 있게 감싸고, run 이면 프레스를 가동 상태로
   const [hovered, setHovered] = useState(null)
   // 기록·설비는 가까이 가서 마우스 클릭으로 연다 (대화는 E키, Investigation.jsx ProximityInteraction)
@@ -206,7 +214,7 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, inter
   }, [sc, interactive])
   // 딸린 사람: 지시하면 물러서 멈추고, 조치가 끝나면 안전 확인 (reactions.js)
   const hazardMode = round.completedAt ? 'safe' : round.instructed ? 'stopped' : null
-  const hazardPeople = useMemo(() => attachAfter(sc.hazard.attach, hazardMode), [sc, hazardMode])
+  const hazardPeople = useMemo(() => attachAfter(sc.hazard.attach, hazardMode, sc.hazard), [sc, hazardMode])
   const objects = useMemo(() => [
     { key: 'hazard', spec: sc.hazard },
     ...(DEV_REVIEW || sc.hazard.program==='roof' ? [foremanFor(sc)] : sc.props.some(p=>p.foreman)?sc.props:[...sc.props,foremanFor(sc)]).map((p, i) => ({ key: `p${i}`, spec: p })),
@@ -220,7 +228,7 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, inter
       </group>:<Factory detailed={detailed} />}
       <Zones zones={sc.zones} />
       {sc.hazard.conveyorLine && <ConveyorLine key={`conveyor-${sc.id}`} scenario={sc}/>}
-      {sc.housekeeping && <Housekeeping key={`housekeeping-${sc.id}`} config={sc.housekeeping} detailed={detailed}/>}
+      {sc.housekeeping && <Housekeeping key={`housekeeping-${sc.id}`} config={sc.housekeeping} detailed={detailed} cine={cine}/>}
       {objects.map(({ key, spec }) => {
         // Reserve the stunt corridor in the reconstructed cutscene: nearby
         // racks and carts must not intersect the actor's landing or hide it.
@@ -260,10 +268,12 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, inter
         return key === 'hazard' ? <group key={key} ref={hazardRef}>{object}</group> : object
       })}
       <group {...clickToUse('records')}><InvestigationScene sc={sc} round={round} onSelect={setSelected} enabled={interactive && !cine} /></group>
-      {!cine && climbFor(sc) && <Stairs sc={sc} climb={climbFor(sc)} />}
+      {!cine && climbFor(sc) && climbFor(sc).kind!=='embedded' && <Stairs sc={sc} climb={climbFor(sc)} />}
       {/* 보관함은 현장 플레이 중에만 (유형 선택·사례 설명·시작 안내 화면에는 안 보임), 대화·힌트·조작 창이 열리면 이름표를 숨김 */}
       {!cine && interactive && supply && <SupplyCart spot={supply.spot} items={supply.items} labels={!overlay} reach={!overlay ? nearby?.reach : []} onPick={onPickItem} />}
-      {interactive && !cine && !overlay && !round.completedAt && <ActionPoints sc={sc} anchor={hazardRef} points={pendingFixes(sc, round)} reach={nearby?.reach} onPoints={onPoints} onPick={onPickAction} />}
+      {/* 신너 통은 현장에서 직접 집어 인화성 물질 저장 캐비닛에 넣는다 (thinnerTask.js) */}
+      {!cine && <ThinnerTask sc={sc} round={round} reach={interactive && !overlay ? nearby?.reach ?? [] : []} labels={interactive && !overlay} onCan={onThinnerCan} onCabinet={onThinnerCabinet} />}
+      {interactive && !cine && !overlay && !round.completedAt && <ActionPoints sc={sc} anchor={hazardRef} points={pendingFixes(sc, round).filter(p => !(thinnerTask(sc) && p.action === 'remove'))} checks={round.investigation?.checks} reach={nearby?.reach} onPoints={onPoints} onPick={onPickAction} />}
       {interactive && !cine && guide === 'hazard' && <TargetMarker anchor={hazardRef} x={sc.hazard.pos[0]} z={sc.hazard.pos[2]} kicker="여기를 조사하세요" label={sc.hazard.name} />}
       {interactive && !cine && guide === 'foreman' && <TargetMarker x={foreman.pos[0]} z={foreman.pos[2]} minTop={foreman.pos[1] + 2.1} kicker="최종 확인 요청" label="작업반장" color="#f5c518" />}
       {interactive && <InspectionFocus sc={sc} round={round} focus={round.investigation?.focus} />}
@@ -286,12 +296,23 @@ export default function App() {
   const cineSound = useRef(false)
   const onMapReady = useCallback(() => setMapReadyAt(performance.now()), [])
   // 개발 중에는 window.__cineT 로 사고 장면 시각을 직접 옮겨 볼 수 있다
-  const cineClock = useCallback(() => (import.meta.env.DEV && window.__cineT != null ? window.__cineT : DEV_CINE) ?? (cineStart.current == null ? CINE_START : CINE_START + (performance.now() - cineStart.current) / 1000), [])
+  // 녹화 영상을 틀 때는 영상의 실제 재생 위치를 시계로 쓴다 (영상이 잠깐 멈춰도 자막·암전이 먼저 가지 않게). 영상이 끝나면 이어서 실제 시간으로 흐른다
+  const cineVideoEl = useRef(null)
+  const cineClock = useCallback(() => {
+    const dev = (import.meta.env.DEV && window.__cineT != null ? window.__cineT : DEV_CINE)
+    if (dev != null) return dev
+    const v = cineVideoEl.current
+    if (v && cineStart.current != null && !v.ended && v.currentTime > 0) cineStart.current = performance.now() - v.currentTime * 1000
+    return cineStart.current == null ? CINE_START : CINE_START + (performance.now() - cineStart.current) / 1000
+  }, [])
   const [idx, setIdx] = useState(START_AT)
   const [round, setRound] = useState(() => newRound(SCENARIOS[START_AT]))
+  if (import.meta.env.DEV) window.__setRound = setRound // 개발 중 상태 점검용(조치 결과 화면 확인)
   const [showInvestigation, setShowInvestigation] = useState(false)
   const [showNotebook,setShowNotebook]=useState(false)
   const [showSettings,setShowSettings]=useState(false)
+  const [confirmHome,setConfirmHome]=useState(false) // 설정 → 홈으로 나가기: 진행 상황이 사라지므로 한 번 더 확인
+  useEffect(()=>{if(!showSettings)setConfirmHome(false)},[showSettings])
   const [supplyMenu,setSupplyMenu]=useState(false)
   // 핫바·고르기 목록에 쓰는 실제 물품 그림 (3D 모형을 찍은 이미지)
   const [itemIcons,setItemIcons]=useState({})
@@ -309,6 +330,7 @@ export default function App() {
   const motionEnabled = true
   const detailed = true
   const quality = useQuality(), high = quality === 'high'
+  const directPlay = high && phase === 'play' && !RECORD
   useEffect(() => {
     if (phase !== 'select'&&phase!=='admin') return
     const stopWarm = warmSurfaceMaps()
@@ -453,12 +475,12 @@ export default function App() {
     setIdx(idx + 1)
     submitted.current = false
     setRound(newRound(SCENARIOS[idx + 1]))
-    setPhase('play')
+    startCutscene() // 시험도 구역마다 그 구역의 사고 영상을 먼저 본다
   }
 
   const restart = () => {
     clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
-    setResults([]); setIdx(0); setRound(newRound(SCENARIOS[0])); setPhase('play')
+    setResults([]); setIdx(0); setRound(newRound(SCENARIOS[0])); startCutscene()
   }
 
   const retryCase = () => {
@@ -479,12 +501,45 @@ export default function App() {
 
   const startCutscene = (newMap = true) => {
     if (newMap) setMapReadyAt(null)
-    cineStart.current = null; cineSound.current = false; setVt(DEV_CINE ?? CINE_START); setPhase('cutscene')
+    cineStart.current = null; cineSound.current = false; setVideoReady(false); setVt(DEV_CINE ?? CINE_START); setPhase('cutscene')
   }
-  const endCutscene = () => { exitFullscreen(); setPhase('case') }
-  // 맵이 준비됐고 사고 장면 중이면 시계 시작 (이미 준비된 맵을 다시 볼 때는 바로)
+  // 사례 체험은 사례 설명 화면으로, 시험은 바로 그 구역 현장 점검으로
+  const endCutscene = () => { exitFullscreen(); if (mode === 'exam') { setRound(newRound(sc)); setPhase('play') } else setPhase('case') }
+  // 녹화된 영상으로 볼 때: 영상이 실제로 재생되기 시작한 순간부터 시계를 잰다 (자막·효과음·결과 화면이 영상과 맞게)
+  const [videoReady, setVideoReady] = useState(false)
+  const cineVideo = phase === 'cutscene' && !RECORD && DEV_CINE == null && VIDEO_CUTS.has(sc.id) && !(import.meta.env.DEV && window.__cineT != null)
+  const cineReady = cineVideo ? videoReady : mapReadyAt != null
+  // 녹화 모드: 현장이 다 그려지면 잠시 기다렸다가 1.5초~암전까지 한 프레임씩 구워 저장한다
   useEffect(() => {
-    if (phase !== 'cutscene' || mapReadyAt == null) return
+    if (!RECORD || phase !== 'cutscene' || mapReadyAt == null) return
+    let stop = false
+    ;(async () => {
+      const { recordCutscene } = await import('./cutsceneRecorder.js')
+      window.__cineT = CINE_START
+      await new Promise(r => setTimeout(r, 4000))
+      if (stop) return
+      document.title = `REC ${sc.id} 0%`
+      const blob = await recordCutscene({ canvas: document.querySelector('canvas'), setT: t => { window.__cineT = t }, from: CINE_START, to: CUT.blackout, onProgress: f => { document.title = `REC ${sc.id} ${Math.round(f * 100)}%` } })
+      await fetch(`/__save-cutscene?id=${sc.id}`, { method: 'POST', body: blob })
+      document.title = `REC DONE ${sc.id} ${(blob.size / 1e6).toFixed(1)}MB`
+      // &all=1: 다음 현장으로 이어서 녹화 (s01 → s24)
+      // &list=s01,s03,...: 고른 현장만 차례로 녹화
+      const list = new URLSearchParams(location.search).get('list')?.split(',')
+      if (list) {
+        const next = list[list.indexOf(sc.id) + 1]
+        if (next) setTimeout(() => { location.href = `?cut=${next}&record=1&list=${list.join(',')}` }, 500)
+        else { document.title = 'REC ALL DONE'; setTimeout(() => { location.href = '/videos/cutscenes/' + sc.id + '.mp4' }, 300) }
+      } else if (new URLSearchParams(location.search).has('all')) {
+        const ids = SCENARIOS.map(x => x.id), next = ids[ids.indexOf(sc.id) + 1]
+        if (next) setTimeout(() => { location.href = `?cut=${next}&record=1&all=1` }, 500)
+        else document.title = 'REC ALL DONE'
+      }
+    })().catch(e => { document.title = `REC FAIL ${e.message}` })
+    return () => { stop = true }
+  }, [phase, mapReadyAt])
+  // 맵(또는 녹화 영상)이 준비됐고 사고 장면 중이면 시계 시작 (이미 준비된 맵을 다시 볼 때는 바로)
+  useEffect(() => {
+    if (RECORD || phase !== 'cutscene' || !cineReady) return
     if (cineStart.current == null) cineStart.current = performance.now()
     const id = setInterval(() => {
       const t = cineClock()
@@ -492,7 +547,7 @@ export default function App() {
       if (t >= CUT.sound && !cineSound.current && !DEV_CINE) { cineSound.current = true; playAccident(script?.fx, CUT.blackout - CUT.sound) }
     }, 100)
     return () => clearInterval(id)
-  }, [phase, mapReadyAt])
+  }, [phase, cineReady])
 
   const pickCase = (type) => {
     enterFullscreen()
@@ -513,6 +568,12 @@ export default function App() {
   const toSelect = () => {
     clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
     setPhase('select')
+  }
+  // 설정 창에서 홈으로: 열린 창·대화·손에 든 물건 상태를 모두 닫고 현장 선택 화면으로
+  const goHome = () => {
+    document.exitPointerLock?.(); exitFullscreen()
+    setShowSettings(false); setShowInvestigation(false); setShowNotebook(false); setConfirmAction(null); setSelected(null)
+    setRound(newRound(sc)); toSelect()
   }
   const openAdmin=()=>{
     exitFullscreen();clearTimeout(actionTimer.current);busy.current=false;submitted.current=false
@@ -536,7 +597,7 @@ export default function App() {
   const totalSoFar = results.reduce((s, r) => s + r.score, 0)
   const selSpec = round.selected === 'hazard' ? sc.hazard : null
   // 안전용품 보관함: 점검표·작업반장과 떨어진 빈 곳. 집은 물건은 보관함에서 빠지고 손(round.held)에 든다.
-  const supplySpotMemo = useMemo(() => supplySpot(sc, investigationTargets(sc).filter(t => ['records', 'foreman'].includes(t.id)).map(t => t.pos)), [sc])
+  const supplySpotMemo = useMemo(() => supplySpot(sc, supplyAvoid(sc)), [sc])
   const held = round.held ?? []
   const supplyLeft = supplyLayout(supplySpotMemo, supplyItems(sc)).filter(it => !(round.taken ?? []).includes(it.name))
   // 손 닿는 보관함 물건: '안전용품 집기' 한 줄로 묶고, 누르면 고르는 목록(숫자 키 1~n)을 연다
@@ -558,6 +619,28 @@ export default function App() {
     if (phase !== 'play' || round.completedAt) return
     setRound(r => (r.taken ?? []).includes(name) ? r : ({ ...r, held: [...(r.held ?? []), name], taken: [...(r.taken ?? []), name], message: `${josa(name, '을', '를')} 집었습니다. ${ITEMS[name]?.use ?? ''}` }))
   }
+  // 신너 통 집기: 작업 중지 전에는 손대지 않는다(조치 순서). 집은 통은 손(hotbar)에 든다
+  const takeThinner = index => {
+    if (phase !== 'play' || round.completedAt || round.pending) return
+    const blocked = actionBlock(sc, round, 'remove')
+    if (blocked) { setRound(r => ({ ...r, message: blocked })); return }
+    setRound(r => {
+      const state = r.thinner ?? { taken: [], stored: 0 }
+      if (state.taken.includes(index)) return r
+      return { ...r, thinner: { ...state, taken: [...state.taken, index] }, held: [...(r.held ?? []), THINNER_ITEM], message: '신너 통을 들었습니다. 화기 작업구역 밖의 인화성 물질 저장 캐비닛에 넣으세요.' }
+    })
+  }
+  // 캐비닛에 넣기: 손에 든 신너 통을 모두 선반에 올리고, 현장의 통을 다 넣으면 '신너 용기 격리' 조치가 적용된다
+  const storeThinner = () => {
+    const task = thinnerTask(sc)
+    if (phase !== 'play' || round.completedAt || round.pending || !task) return
+    const count = (round.held ?? []).filter(n => n === THINNER_ITEM).length
+    if (!count) return
+    const state = round.thinner ?? { taken: [], stored: 0 }, stored = state.stored + count
+    if (stored >= task.cans.length) act('remove')
+    setRound(r => ({ ...r, thinner: { ...state, stored }, held: (r.held ?? []).filter(n => n !== THINNER_ITEM),
+      message: stored >= task.cans.length ? r.message : `신너 통 ${stored}개를 캐비닛에 넣었습니다. 남은 신너 통 ${task.cans.length - stored}개도 옮기세요.` }))
+  }
   const finishCloseUp = action => {
     setConfirmAction(null)
     const result = act(action), item = interactionFor(sc, action).item
@@ -567,7 +650,8 @@ export default function App() {
 
   return (
     <>
-      <Canvas frameloop={phase==='admin'?'demand':'always'} shadows={high ? 'percentage' : true} dpr={high ? [1, 1.25] : [0.85, 1]} gl={{ antialias: !high, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1, powerPreference: 'high-performance' }} camera={{ position: sc.camera.pos, fov: PLAY_FOV }} >
+      {/* 녹화 영상을 트는 동안에는 뒤의 3D 를 그리지 않는다(현장은 그동안 불러 둔다. 시계는 영상 재생 위치를 따른다). 녹화 모드는 화면을 지우지 않고 1배율로 그림 */}
+      <Canvas style={RECORD ? { position: 'fixed', left: 0, top: 0, width: 1280, height: 720 } : undefined} frameloop={phase==='admin'||cineVideo&&videoReady?'demand':'always'} shadows={high ? 'percentage' : true} dpr={RECORD || directPlay ? 1 : high ? [1, 1.25] : [0.85, 1]} gl={{ antialias: !high, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1, powerPreference: 'high-performance', preserveDrawingBuffer: !!RECORD }} camera={{ position: sc.camera.pos, fov: PLAY_FOV }} >
         <color attach="background" args={[bgColor]} />
         {high && <fogExp2 attach="fog" args={[sc.hazard.program==='roof' ? '#c4d9e4' : sc.night ? '#1b2124' : '#cfd4d0', sc.hazard.program==='roof' ? 0.006 : sc.night ? 0.02 : 0.013]} />}
         {high && phase !== 'admin' && <DustMotes night={!!sc.night} />}
@@ -579,7 +663,7 @@ export default function App() {
         </>}
         {/* 관리자 목록은 화면을 가리므로 그동안 뒤의 현장을 만들지·그리지 않는다 (페이지를 열자마자 들어가면 현장 생성으로 수 초 멈췄음) */}
         {phase !== 'admin' && <Suspense fallback={null}>
-          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'} nearby={nearby} onPoints={setActionPoints} onPickAction={setConfirmAction} supply={supplyItems(sc).length ? { spot: supplySpotMemo, items: supplyLeft } : null} onPickItem={pickItem} overlay={showInvestigation||showNotebook||!!confirmAction}
+          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'} nearby={nearby} onPoints={setActionPoints} onPickAction={setConfirmAction} supply={supplyItems(sc).length ? { spot: supplySpotMemo, items: supplyLeft } : null} onPickItem={pickItem} onThinnerCan={takeThinner} onThinnerCabinet={storeThinner} overlay={showInvestigation||showNotebook||!!confirmAction}
             guide={phase==='play'&&!round.completedAt&&!showInvestigation&&!showNotebook?(isFixed(sc.hazard,round.nodes)?'foreman':'hazard'):null}
             cine={phase === 'cutscene' ? { clock: cineClock, fx: script?.fx, run: script?.fx === 'run' && vt >= CUT.moment } : null} />
           <Ready key={`ready-${sc.id}-${sc.variant?.caseId ?? 'base'}`} onReady={onMapReady} />
@@ -587,13 +671,15 @@ export default function App() {
         {phase !== 'admin' && <ItemIconBaker names={supplyItems(sc)} onIcon={onItemIcon} />}
         <DevExpose />
         <FpsMeter />
-        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!showInvestigation&&!showNotebook&&!confirmAction&&!showSettings&&!round.pending} onNearby={setNearby} onInteract={setSelected} extra={round.completedAt?[]:[...actionPoints,...supplyLeft]}/>
+        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!showInvestigation&&!showNotebook&&!confirmAction&&!showSettings&&!round.pending} onNearby={setNearby} onInteract={setSelected} extra={round.completedAt?[]:[...actionPoints,...supplyLeft,...thinnerPoints(sc,round)]}/>
         <DialogueCamera sc={sc} round={round} active={phase==='play'&&showInvestigation&&['witness','foreman'].includes(round.selected)} targetId={round.selected==='foreman'?'foreman':'witness'}/>
 
-        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(showInvestigation||showNotebook||confirmAction||showSettings))} eye={phase==='play'?EYE_HEIGHT:null} floorAt={climbFor(sc)?.floorAt} start={climbFor(sc)?.start} />}
+        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(showInvestigation||showNotebook||confirmAction||showSettings))} eye={phase==='play'?EYE_HEIGHT:null} floorAt={climbFor(sc,round.nodes)?.floorAt} start={climbFor(sc)?.start} />}
+        {/* 1인칭 플레이어 몸 (Ch18): 내가 움직이는 대로 걷기·달리기·점프 */}
+        {phase === 'play' && <Suspense fallback={null}><PlayerBody eye={EYE_HEIGHT} /></Suspense>}
         <FactoryAudio sc={sc} enabled={phase === 'play' && ambientSound} walkingEnabled={!showInvestigation && !showNotebook && !confirmAction && !showSettings && !round.pending} stopped={round.stopped} />
-        {/* 관리자 화면에서도 후처리를 끄지 않는다: 켜고 끌 때마다 모든 재질 셰이더가 다른 버전으로 다시 컴파일되어 수 초씩 멈춘다 */}
-        {high && <PostFX cinematic={phase === 'cutscene'} night={!!sc.night} />}
+        {high && !directPlay && <PostFX cinematic={phase === 'cutscene'} night={!!sc.night} />}
+        {!RECORD && !directPlay && <AdaptiveDpr max={high ? 1.25 : 1} min={high ? 1 : 0.85} />}
       </Canvas>
       {phase==='play'&&!showInvestigation&&!showNotebook&&!confirmAction&&nearby&&<div className="interaction-prompts">
         {nearby.talk&&<button className="interaction-prompt" onClick={()=>setSelected(nearby.talk)}><kbd>E</kbd><span>대화</span><small>{nearby.talk==='foreman'?'작업반장과 대화':'작업자와 대화'}</small></button>}
@@ -624,7 +710,9 @@ export default function App() {
           <div className="settings-row"><span>현장 소리</span><button className="settings-toggle" role="switch" aria-checked={ambientSound} onClick={()=>setAmbientSound(v=>!v)}>{ambientSound?'켜짐':'꺼짐'}</button></div>
           <h3>조작 방법</h3>
           <dl className="settings-keys">
-            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · 방향키</dt><dd>1인칭으로 걷기 (<kbd>Shift</kbd> 누르면 빠르게)</dd>
+            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · 방향키</dt><dd>1인칭으로 걷기 (<kbd>Shift</kbd> 누르고 있으면 달리기)</dd>
+            <dt><kbd>Space</kbd></dt><dd>점프</dd>
+            <dt><kbd>V</kbd></dt><dd>1인칭 ↔ 3인칭(내 몸 뒤에서 보기) 바꾸기</dd>
             <dt>마우스 드래그</dt><dd>고개 돌리기</dd>
             <dt>마우스 휠</dt><dd>한 걸음 앞뒤</dd>
             <dt><kbd>E</kbd></dt><dd>가까운 작업자·작업반장과 대화, 대화 넘기기</dd>
@@ -636,6 +724,13 @@ export default function App() {
             <dt><kbd>Esc</kbd></dt><dd>설정 열기 · 닫기, 열린 창 닫기</dd>
           </dl>
           <button className="settings-resume" onClick={()=>setShowSettings(false)}>계속하기</button>
+          {/* 지금 맵에서 나가 처음(현장 선택) 화면으로. 진행 중인 조치·점수는 저장되지 않으므로 한 번 더 확인한다 */}
+          {!confirmHome
+            ?<button className="settings-home" onClick={()=>setConfirmHome(true)}>현장에서 나가 홈으로</button>
+            :<div className="settings-home-confirm" role="alert">
+              <p>지금 현장에서 한 조치와 점수는 저장되지 않습니다. 홈으로 나갈까요?</p>
+              <div><button onClick={()=>setConfirmHome(false)}>취소</button><button className="danger" onClick={goHome}>홈으로 나가기</button></div>
+            </div>}
         </section>
       </div>}
       {phase==='play'&&showNotebook&&<HintNotebook todo={todoList(sc,round)} sc={sc} round={round} onClose={()=>setShowNotebook(false)} onHelp={()=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),helpLevel:Math.min(3,(r.investigation?.helpLevel??0)+1)}}))}/>}
@@ -648,9 +743,12 @@ export default function App() {
       {phase==='admin'&&<AdminScenarios types={ACCIDENT_TYPES} scenarios={SCENARIOS} onOpen={openAdminCase} onClose={()=>{setAdminMode(false);toSelect()}}/>}
       {adminMode&&phase!=='admin'&&<nav className="admin-toolbar" aria-label="관리자 이동"><b>{sc.id.toUpperCase()} · {sc.title}</b><button onClick={openAdmin}>24개 목록</button><button onClick={()=>startCutscene(false)}>영상 다시 보기</button>{phase!=='play'&&<button onClick={()=>{exitFullscreen();setRound(newRound(sc));setPhase('play')}}>현장 체험</button>}</nav>}
 
-      {phase === 'cutscene' && script && (
-        <CutsceneOverlay script={script} fx={script.fx} vt={vt} ready={mapReadyAt != null}
-          typeLabel={accType?.label ?? ''} title={sc.title} accCase={accCase} onDone={endCutscene} />
+      {cineVideo && <video ref={cineVideoEl} className="cutscene-video" src={`/videos/cutscenes/${sc.id}.mp4`} muted playsInline autoPlay preload="auto"
+        onPlaying={() => setVideoReady(true)} onError={() => setVideoReady(true)} />}
+      {phase === 'cutscene' && script && !RECORD && (
+        <CutsceneOverlay script={script} fx={script.fx} vt={vt} ready={cineReady}
+          typeLabel={mode === 'exam' ? `이수 시험 ${idx + 1} / ${EXAM_COUNT}` : accType?.label ?? ''} title={sc.title} accCase={accCase}
+          doneLabel={mode === 'exam' ? '이 구역 점검 시작하기' : undefined} onDone={endCutscene} />
       )}
 
       {phase === 'select' && (
@@ -725,9 +823,10 @@ export default function App() {
               <li>구역당 {POINTS_PER_SCENARIO}점, 잘못된 조치 1번마다 <b>-1점</b></li>
               <li>정상인 물체는 '위험 아님'으로 표시해도 감점이 없습니다</li>
               <li>통과: {PASS_SCORE}점 이상 + 사망사고급 위험 구역에서 0점이 없을 것</li>
+              <li>구역마다 그 구역에서 일어날 수 있는 사고 영상을 먼저 보고 현장에 들어갑니다</li>
               <li>이동: WASD·방향키 (Shift 빠르게) · 드래그 둘러보기 · 오른쪽 드래그 이동 · 휠 다가가기</li>
             </ul>
-            <button style={{ ...btnPrimary, marginTop: 16, width: '100%' }} onClick={() => { setRound(newRound(sc)); setPhase('play') }}>시작하기</button>
+            <button style={{ ...btnPrimary, marginTop: 16, width: '100%' }} onClick={() => { enterFullscreen(); startCutscene(false) }}>시작하기</button>
           </div>
         </div>
       )}

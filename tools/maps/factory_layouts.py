@@ -53,7 +53,8 @@ def apply_layout(sc, api):
             if kind=='welding_zone':actor.update(task='welding_seam',pos=[.1,0,.46])
             elif kind=='cnc':actor['pos']=[-.25,0,1.16]
             elif kind=='workbench':actor['pos']=[-.25,0,.68]
-            machine['attach']=[actor,dict(actor,operation={**operation,'lane':1},name=actor['name']+' 2')]
+            # 'lane' 은 컨베이어 맞은편 자리에만 쓰인다. 이 설비들은 한 사람만 둔다(같은 자리에 두 명이 겹쳐 그려짐)
+            machine['attach']=[actor]
 
         xs,zs=zip(*(local(a,b) for a in [-spacing-.75,spacing+.75] for b in [-1.1,1.85]))
         area({'press':'PRESS','cnc':'MACHINING','workbench':'ASSEMBLY','welding_zone':'WELDING'}[kind]+f' {index:02d}',min(xs),min(zs),max(xs),max(zs))
@@ -130,7 +131,8 @@ def apply_layout(sc, api):
             for z in [5,8,11]:p('stack',x,z)
         area('OUTBOUND STAGING',4.8,3.8,9.6,12.2)
         for z in [-13,0]:person('입출고 검수 담당',-.8,z,-90).update(task='shipping_inspection')
-        p('workbench',7,-13,0);person('출고 서류 담당',7,-12)
+        packing=p('workbench',7,-13,0)
+        packing.update(name='출하 포장·검수대',operation={'kind':'shipping_packing','phase':0},attach=[{'model':'characters/worker.glb','pos':[0,0,.78],'yaw':180,'nodes':{'helmet':True,'hair':False},'anim':'inspect','name':'포장·검수 담당','operation':{'kind':'shipping_packing','phase':0}}])
         for z in [5,8,11]:p('guard_fence',4.2,z,90)
     elif n==4:
         hz(-6.5,-7)
@@ -184,9 +186,9 @@ def apply_layout(sc, api):
         cell('workbench',7,6,0)
     elif n==9:
         hz(8,-19.65)
+        sc['hazard']['attach']=[{'model':'characters/worker.glb','pos':[.85,0,1.2],'yaw':-140,'nodes':{'helmet':True,'hair':False},'anim':'inspect','task':'panel_inspection','name':'전기 설비 점검 담당'}]
         for x in [6.8,9.6]:p('electric_panel',x,-19.65)
         area('ELECTRICAL SERVICE',5.5,-19.75,10.4,-16.2)
-        person('전기 설비 점검 담당',5,-15.3,0)
         for i,z in enumerate([-11,-4,3,9.7]):cell('cnc',-6.4,z,90,index=i+1)
         for z in [-12,-7,-2,3,8]:rack(-10.4,z)
         cell('workbench',7,-10,0);cell('workbench',7,3,0)
@@ -233,6 +235,7 @@ def apply_layout(sc, api):
         area('FORKLIFT PARKING',5.5,-11.2,8.6,-5.8)
         for z in [-11,-7,-3,1,5,9]:p('guard_fence',4.2,z,90)
         person('적재 검수 담당',-2.6,-12,-90);cell('workbench',7,-14,0)
+        sc['hazard']['attach']=[{'model':'characters/worker.glb','pos':[1.3,0,.7],'yaw':-90,'nodes':{'helmet':True,'hair':False},'anim':'inspect','task':'stack_inspection','path':[[1.3,.7],[1.3,-.5]],'name':'적재물 점검 작업자'}]
 
     if n not in [3,10]:
         # Dedicated tool parking between cell banks, outside either walking strip.

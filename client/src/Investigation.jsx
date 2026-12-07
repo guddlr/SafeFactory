@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { player } from './playerState.js'
 import { Html } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3 } from 'three'
@@ -77,12 +78,14 @@ export function ProximityInteraction({sc,round,enabled,onNearby,onInteract,extra
   useFrame(()=>{
     let talk=null,use=null,tBest=TALK_REACH**2,uBest=Infinity
     const reach=[]
+    // 3인칭이면 카메라는 몸 뒤에 있으므로 거리는 플레이어 눈 위치에서 잰다
+    const from=player.active&&player.eye?new Vector3(...player.eye):camera.position
     if(enabled)for(const t of [...investigationTargets(sc,round).filter(t=>t.id!=='hazard'),...extra]){
-      const d=camera.position.distanceToSquared(new Vector3(...t.pos))
+      const d=from.distanceToSquared(new Vector3(...t.pos))
       if(TALK_TARGETS.includes(t.id)){if(d<tBest){tBest=d;talk=t.id}continue}
       // Things: reach is measured along the floor so a low switch or a high tag is not missed.
-      const h=(camera.position.x-t.pos[0])**2+(camera.position.z-t.pos[2])**2
-      if(h<USE_REACH**2&&Math.abs(camera.position.y-t.pos[1])<2.5){reach.push(t.id);if(d<uBest){uBest=d;use=t.id}} // 가장 가까운 것(높이 포함)을 고른다
+      const h=(from.x-t.pos[0])**2+(from.z-t.pos[2])**2
+      if(h<USE_REACH**2&&Math.abs(from.y-t.pos[1])<2.5){reach.push(t.id);if(d<uBest){uBest=d;use=t.id}} // 가장 가까운 것(높이 포함)을 고른다
     }
     const key=`${talk}|${use}|${reach.join()}`
     if(last.current!==key){last.current=key;nearest.current=talk;onNearby(talk||use?{talk,use,reach}:null)}
@@ -131,7 +134,7 @@ export function Dialogue({sc,round,onRead,onTask,onClose}){
   const line=quotes.length?quotes.join('\n'):raw
   const next=()=>{if(index<clues.length-1)setIndex(index+1);else onClose()}
   useEffect(()=>{
-    const down=e=>{if(e.repeat||e.target?.closest?.('button'))return;if(e.code==='KeyE'||e.code==='Space'){e.preventDefault();next()}else if(e.code==='Escape')onClose()}
+    const down=e=>{if(e.repeat||e.target?.closest?.('button'))return;if((e.code==='KeyE'||e.code==='Space')&&index<clues.length-1){e.preventDefault();next()}else if(e.code==='Escape')onClose()}
     window.addEventListener('keydown',down);return()=>window.removeEventListener('keydown',down)
   },[index,onClose])
   return <section className="dialogue-screen" aria-label="작업자와 대화">
@@ -140,7 +143,7 @@ export function Dialogue({sc,round,onRead,onTask,onClose}){
     <div className="dialogue-actions">{safetyTasks(sc).filter(t=>t.stage!=='after').map(t=>{
       const done=round.investigation?.checks?.[t.id]||t.id==='stop'&&round.instructed,reason=taskBlock(sc,round,t)
       return <div key={t.id}><button data-task={t.id} disabled={!!done||!!round.pending||!!reason} onClick={()=>onTask(t.id)}>{done?'✓ ':''}{t.label}</button>{!done&&reason&&<small className="dialogue-task-reason">{reason}</small>}</div>
-    })}<button onClick={next}><kbd>E</kbd> {index<clues.length-1?'다음 대사':'대화 마치기'}</button></div></div>
+    })}<button onClick={next}>{index<clues.length-1?<><kbd>E</kbd> 다음 대사</>:'대화 마치기'}</button></div></div>
   </section>
 }
 

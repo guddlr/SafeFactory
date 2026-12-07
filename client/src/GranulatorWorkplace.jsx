@@ -6,7 +6,11 @@ import RealWorker from './RealWorker.jsx'
 const WORKER={model:'characters/worker.glb',pos:[0,0,0],yaw:0,nodes:{helmet:true,hair:false},anim:'inspect'}
 export default function GranulatorWorkplace({spec,nodes={},onSelect,onHover,onWitness,showLabel,ring,detailed,workStopped}){
  const frame=useRef(),root=useRef(),time=useRef(0),stopped=workStopped||nodes.power_on===false
- useFrame((_,dt)=>{if(!stopped)time.current=(time.current+Math.min(dt,.1))%8},-1)
+ useFrame((_,dt)=>{
+  let talking=false
+  root.current?.traverse(object=>{if(object.userData.talking)talking=true})
+  if(!stopped&&!talking)time.current=(time.current+Math.min(dt,.1))%8
+ },-1)
  const clock=()=>time.current
  return <group ref={frame} position={spec.pos} rotation-y={spec.yaw*Math.PI/180} onClick={onSelect?e=>{e.stopPropagation();onSelect()}:undefined} onPointerOver={onSelect?()=>onHover?.(true):undefined} onPointerOut={onSelect?()=>onHover?.(false):undefined}>
   <GranulatorStation clock={clock}/>

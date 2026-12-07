@@ -66,3 +66,26 @@ export default function PostFX({ cinematic = false, night = false }) {
     </EffectComposer>
   )
 }
+
+/**
+ * 해상도 배율 자동 조절: 2초 평균 프레임이 30 ms 를 넘으면 배율을 min 으로 내리고, 16 ms 아래로 충분히 빨라지면 max 로 되돌린다.
+ * 화면 픽셀(배율 1.0) 아래로는 내리지 않으면 선명도는 거의 그대로이고, 내장 그래픽에서 후처리·조명 계산량이 크게 준다.
+ */
+export function AdaptiveDpr({ max = 1.25, min = 1 }) {
+  const setDpr = useThree((s) => s.setDpr)
+  const acc = useRef({ t: 0, n: 0, dpr: Math.min(max, Math.max(min, window.devicePixelRatio || 1)), skip: 2 })
+  useFrame((_, dt) => {
+    const a = acc.current
+    a.t += dt; a.n++
+    if (a.t < 2) return
+    const avg = (a.t / a.n) * 1000
+    a.t = 0; a.n = 0
+    if (a.skip > 0) { a.skip--; return } // 장면을 불러온 직후는 건너뜀
+    let d = a.dpr
+    // 배율을 바꿀 때마다 화면 버퍼를 다시 만드느라 한 번 끊기므로, 조금씩 여러 번이 아니라 한 번에 옮기고 자주 되돌리지 않는다
+    if (avg > 30 && d > min) d = min
+    else if (avg < 16 && d < max) d = max
+    if (d !== a.dpr) { a.dpr = d; a.skip = 5; setDpr(d) }
+  })
+  return null
+}

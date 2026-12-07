@@ -3,6 +3,9 @@ import { Quaternion, Vector3 } from 'three'
 // tracks may skip writes; procedural offsets must never accumulate on them.
 export function captureBonePose(bones){return Object.values(bones).map(bone=>({bone,position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()}))}
 export function restoreBonePose(pose){for(const p of pose??[]){p.bone.position.copy(p.position);p.bone.quaternion.copy(p.quaternion);p.bone.scale.copy(p.scale)}}
+export function restoreDialoguePose(savedPose,neutralPose,hasProps){
+  restoreBonePose(hasProps?savedPose:(neutralPose??savedPose))
+}
 export function lookAtWorkTarget(bones,target){
   for(const [name,weight,limit] of [['Neck',.35,.30],['Head',1,.75]]){
     const bone=bones[name];if(!bone)continue

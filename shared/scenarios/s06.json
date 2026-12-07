@@ -412,27 +412,6 @@
      },
      "anim": "inspect",
      "name": "조립·검사 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      0.68
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "workbench",
-      "phase": 15.099999999999998,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "조립·검사 담당 2"
     }
    ]
   },
@@ -512,27 +491,6 @@
      },
      "anim": "inspect",
      "name": "조립·검사 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      0.68
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "workbench",
-      "phase": 2.799999999999997,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "조립·검사 담당 2"
     }
    ]
   },
@@ -612,27 +570,6 @@
      },
      "anim": "inspect",
      "name": "조립·검사 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      0.68
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "workbench",
-      "phase": 6.5,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "조립·검사 담당 2"
     }
    ]
   },
@@ -712,27 +649,6 @@
      },
      "anim": "inspect",
      "name": "조립·검사 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      0.68
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "workbench",
-      "phase": 10.2,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "조립·검사 담당 2"
     }
    ]
   },
@@ -812,27 +728,6 @@
      },
      "anim": "inspect",
      "name": "조립·검사 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      0.68
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "workbench",
-      "phase": 13.899999999999999,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "조립·검사 담당 2"
     }
    ]
   },
@@ -912,27 +807,6 @@
      },
      "anim": "inspect",
      "name": "조립·검사 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      0.68
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "workbench",
-      "phase": 1.6000000000000014,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "조립·검사 담당 2"
     }
    ]
   },

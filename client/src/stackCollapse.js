@@ -7,6 +7,7 @@ export const STACK_BOXES=Array.from({length:54},(_,i)=>{
  const level=Math.floor(i/9),row=Math.floor(i%9/3),col=i%3
  return {i,level,pos:[-.36+row*.36+.035*level**1.4,.285+level*.32,-.36+col*.36+.01*level],rotation:[0,Math.PI/60*(level%2),-Math.PI/150*level]}
 })
+const STACK_PIVOT=new Vector3(.54,.125,0)
 export function stackAngleAt(t){return Math.PI/2*clamp((t-STACK.start)/(STACK.land-STACK.start))**2}
 function extent(q){
  const half=new Vector3(.175,.16,.175),x=new Vector3(1,0,0).applyQuaternion(q),y=new Vector3(0,1,0).applyQuaternion(q),z=new Vector3(0,0,1).applyQuaternion(q)
@@ -16,12 +17,14 @@ export function stackBoxAt(box,t){
  const original=new Quaternion().setFromEuler(new Euler(...box.rotation))
  // The nine bottom cartons stay on the pallet; only the unstable upper load falls.
  if(box.level===0)return {position:new Vector3(...box.pos),quaternion:original,scatter:0,stationary:true}
- const q=new Quaternion().setFromEuler(new Euler(stackAngleAt(t),0,0)).multiply(original)
- const p=new Vector3(...box.pos).sub(new Vector3(0,.125,.54)).applyAxisAngle(new Vector3(1,0,0),stackAngleAt(t)).add(new Vector3(0,.125,.54))
+ // 적재물은 이미 기울어 있는 쪽(+x, 부딪힌 작업자 쪽)으로 통째로 넘어진다: +x 아래 모서리를 축으로 회전
+ const q=new Quaternion().setFromEuler(new Euler(0,0,-stackAngleAt(t))).multiply(original)
+ const p=new Vector3(...box.pos).sub(STACK_PIVOT).applyAxisAngle(new Vector3(0,0,1),-stackAngleAt(t)).add(STACK_PIVOT)
  const dt=Math.max(0,t-STACK.land),scatter=smooth(dt/1.8)
  if(dt>0){
-  const angle=random(box.i,1)*Math.PI*2,speed=.5+random(box.i,2)*1.6
-  const vx=Math.cos(angle)*speed,vz=Math.sin(angle)*speed+.25
+  // 넘어지는 방향(+x)으로 쏟아지며 좌우로 조금 퍼진다 → 쓰러진 작업자 위로 더미가 쌓인다
+  const angle=(random(box.i,1)-.5)*1.6,speed=.15+random(box.i,2)*.55
+  const vx=Math.cos(angle)*speed+.1,vz=Math.sin(angle)*speed
   const vy=.15+random(box.i,3)*.65
   const initialY=p.y,flight=(vy+Math.sqrt(vy*vy+19.6*Math.max(0,initialY-.18)))/9.8
   const drift=Math.min(dt,flight)+(1-Math.exp(-3*Math.max(0,dt-flight)))/3
@@ -37,20 +40,34 @@ export function stackBoxAt(box,t){
  p.y=Math.max(p.y,extent(q)+.008)
  return {position:p,quaternion:q,scatter,stationary:false}
 }
-// 사고 전: 작업자가 박스 하나를 들고 적재물 쪽으로 걸어와(옮기려던 중) 그 앞에 선다.
-export const STACK_CARRY={from:5,arrive:8.8,back:2,center:new Vector3(0,1.12,.32)}
+// 사고 전: 작업자가 박스 하나를 들고 통로 쪽에서 적재물로 곡선을 그리며 걸어오다가(영상 첫 장면부터 걷는 중)
+// 들고 있던 박스로 적재물을 툭 친다. 부딪히는 순간(arrive = STACK.start) 바로 적재물이 기울기 시작하고, 반동으로 몸이 살짝 밀린다.
+// 경로(작업자 기준 좌표: +z = 적재물 쪽)는 2차 베지에: 왼쪽 랙과 적재물 사이 통로에서 출발 → 적재물 정면으로 돌아 → 도착(정면을 보며 부딪힘)
+export const STACK_CARRY={from:1,arrive:STACK.start,start:[4.95,-1.38],via:[-.4,-1.4],end:[-.45,.1],recoil:.06,center:new Vector3(0,1.12,.32)}
+const bezier=(u)=>{const [a,b,c]=[STACK_CARRY.start,STACK_CARRY.via,STACK_CARRY.end],v=1-u;return [v*v*a[0]+2*v*u*b[0]+u*u*c[0],v*v*a[1]+2*v*u*b[1]+u*u*c[1]]}
+// 같은 빠르기로 걷도록 길이 표 (u ↔ 걸은 거리)
+const PATH=(()=>{const n=96,len=[0];let prev=bezier(0);for(let k=1;k<=n;k++){const p=bezier(k/n);len.push(len[k-1]+Math.hypot(p[0]-prev[0],p[1]-prev[1]));prev=p}return {n,len}})()
+export const STACK_PATH_LENGTH=PATH.len[PATH.n]
+function pathAt(d){
+ const {n,len}=PATH;let k=1;while(k<n&&len[k]<d)k++
+ const u=(k-1+Math.max(0,Math.min(1,(d-len[k-1])/(len[k]-len[k-1]||1))))/n
+ const p=bezier(u),q=bezier(Math.min(1,u+.01)),r=bezier(Math.max(0,u-.01))
+ return {x:p[0],z:p[1],ry:Math.atan2(q[0]-r[0],q[1]-r[1])}
+}
 export function stackCarryAt(t){
- const a=clamp((t-STACK_CARRY.from)/(STACK_CARRY.arrive-STACK_CARRY.from))
- return {walking:t>=STACK_CARRY.from&&t<STACK_CARRY.arrive,walkDistance:STACK_CARRY.back*a,approach:-STACK_CARRY.back*(1-a),held:t<STACK.contact}
+ const C=STACK_CARRY,a=clamp((t-C.from)/(C.arrive-C.from)),d=STACK_PATH_LENGTH*a,p=pathAt(d)
+ const recoil=t>C.arrive?C.recoil*Math.sin(Math.PI/2*clamp((t-C.arrive)/.25)):0
+ return {walking:t>=C.from&&t<C.arrive,walkDistance:d,x:p.x,approach:p.z-recoil,ry:a>=1?0:p.ry,held:t<STACK.contact}
 }
 export function stackVictimAt(t){
- const push=smooth((t-STACK.contact)/.65),fall=smooth((t-STACK.contact-.08)/1.13)
- return {x:0,y:0,z:(-.55*push || 0)+stackCarryAt(t).approach,rx:-Math.PI/2*fall || 0,rz:0,fall}
+ const push=smooth((t-STACK.contact)/.65)*.3,fall=smooth((t-STACK.contact-.08)/1.13),c=stackCarryAt(t)
+ return {x:c.x,y:0,z:(-push || 0)+c.approach,rx:-Math.PI/2*fall || 0,ry:c.ry,rz:0,fall}
 }
 // 들고 있던 박스 (적재물 좌표): 부딪히는 순간 손에서 놓쳐 작업자 옆으로 떨어진다.
 export function heldCartonAt(t){
- const z=stackVictimAt(Math.min(t,STACK.contact)).z,c=STACK_CARRY.center
- const p=new Vector3(.65-c.x,c.y,1.22-(z+c.z)),q=new Quaternion()
+ const v=stackVictimAt(Math.min(t,STACK.contact)),c=STACK_CARRY.center,cos=Math.cos(v.ry),sin=Math.sin(v.ry)
+ // 작업자 몸 기준 박스 위치를 걸어오는 방향(ry)으로 돌려 적재물 좌표로 (작업자는 적재물 쪽을 보도록 180° 돌아 서 있다)
+ const p=new Vector3(.65-(v.x+c.x*cos+c.z*sin),c.y,1.22-(v.z-c.x*sin+c.z*cos)),q=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),v.ry)
  const dt=Math.max(0,t-STACK.contact)
  if(dt>0){
   const roll=smooth(dt/.55)
@@ -97,13 +114,13 @@ export function separateStackBox(state,capsules,frame){
 // Keep the unbroken load rigid: until ground impact, move the whole worker in
 // the load's direction instead of moving individual boxes around their body.
 export function clearStackWorker(root,bones,frame,t){
- if(t<STACK.contact || t>=STACK.land)return
+ if(t<STACK.start || t>=STACK.land)return
  for(let pass=0;pass<3;pass++){
   root.updateWorldMatrix(true,true)
   const capsules=stackBodyCapsules(bones)
   let shift=0
   for(const box of STACK_BOXES){
-   const state=stackBoxAt(box,t),inv=state.quaternion.clone().invert(),direction=new Vector3(0,0,1).applyQuaternion(inv)
+   const state=stackBoxAt(box,t),inv=state.quaternion.clone().invert(),direction=new Vector3(1,0,0).applyQuaternion(inv)
    for(const [wa,wb,r] of capsules){
     const a=frame.worldToLocal(wa.clone()),b=frame.worldToLocal(wb.clone())
     for(let k=0;k<=6;k++){

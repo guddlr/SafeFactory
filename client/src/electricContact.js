@@ -2,6 +2,7 @@ import { Vector3 } from 'three'
 import { reachHand } from './carryMotion.js'
 import { curlFingers } from './handGrip.js'
 import { electricEffectAt } from './electricEffect.js'
+import { lookAtWorkTarget } from './workerPose.js'
 
 // Copper busbar front face in build_electric_panel.py, between the blue bars.
 export const LIVE_TERMINAL = [0,1.51,.055]
@@ -26,6 +27,14 @@ export function applyElectricContact(bones,frame,t,actorRoot) {
   bones.Spine?.rotateX(.12*state.reach*(1-state.withdraw)+.12*state.sink)
   bones.LeftUpLeg?.rotateX(-.32*state.sink);bones.RightUpLeg?.rotateX(-.27*state.sink)
   bones.LeftLeg?.rotateX(.55*state.sink);bones.RightLeg?.rotateX(.48*state.sink)
+  // 손을 뻗기 전: 패널 앞에서 계기·차단기를 이리저리 살펴보며 몸무게를 옮긴다(가만히 서 있지 않는다).
+  // 손을 뻗기 시작하면 시선이 만질 단자로 모인다.
+  if(t<ELECTRIC.release){
+    const w=Math.min(t,ELECTRIC.contact),focus=state.reach
+    bones.Spine?.rotateZ(.05*Math.sin(w*1.3+1)*(1-focus));bones.Spine?.rotateX(.06*Math.sin(w*.9)*(1-focus))
+    const scan=new Vector3(.4*Math.sin(w*1.5+.5),1.4+.3*Math.sin(w*1.1+1),LIVE_TERMINAL[2]).lerp(new Vector3(...LIVE_TERMINAL),focus)
+    lookAtWorkTarget(bones,frame.localToWorld(scan))
+  }
   const hand=bones.RightHand,tip=bones.RightHandIndex4
   if(!hand || !tip)return
   // The idle clip's elbow plane points backwards. Establish a relaxed,

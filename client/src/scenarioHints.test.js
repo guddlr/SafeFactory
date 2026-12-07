@@ -3,8 +3,31 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {hintsFor,cluesForTarget,clueTarget,canSelectTarget,freshInvestigation,safetyTasks,taskBlock,actionBlock,investigationComplete,investigationTargets,observation,foremanFor,recordChecklist} from './scenarioHints.js'
 import {applyFix,judge,isFixed} from './exam.js'
+import {GRATING_SAFE_STAND,GRATING_ANCHOR,gratingActionPoint} from './gratingLayout.js'
+import {toWorld} from './cutscene.js'
+import {buildCaseMachine} from './caseMachines.js'
+import {Box3,Vector3} from 'three'
 const scenarios=Array.from({length:24},(_,i)=>JSON.parse(readFileSync(new URL(`../../shared/scenarios/s${String(i+1).padStart(2,'0')}.json`,import.meta.url))))
 const start=sc=>({nodes:{...sc.hazard.state},instructed:false,investigation:freshInvestigation(),log:[]})
+
+test('S04 stopped worker stays on the same solid strip and action points match real hardware',()=>{
+  const original=scenarios.find(sc=>sc.id==='s04')
+  for(const yaw of [0,90,215]){
+    const sc={...original,hazard:{...original.hazard,pos:[2,0,-3],yaw}},round={...start(original),instructed:true}
+    const witness=investigationTargets(sc,round).find(target=>target.id==='witness')
+    const expected=toWorld(sc.hazard,[GRATING_SAFE_STAND[0],GRATING_SAFE_STAND[1]+1.8,GRATING_SAFE_STAND[2]])
+    assert.deepEqual(witness.pos,expected)
+  }
+  for(let step=0;step<=20;step++){
+    const blend=step/20,xpos=-1.05+(GRATING_SAFE_STAND[0]+1.05)*blend,zpos=.3+(GRATING_SAFE_STAND[2]-.3)*blend
+    assert.ok(xpos<-.9&&xpos>-1.4&&Math.abs(zpos)<1.1,'retreat stays on the solid left strip, not across the opening')
+  }
+  assert.deepEqual(gratingActionPoint('install'),[0,2.16,0])
+  assert.deepEqual(gratingActionPoint('lock'),GRATING_ANCHOR)
+  const model=buildCaseMachine('grating'),eye=model.getObjectByName('independent_anchor')
+  assert.ok(new Box3().setFromObject(eye).getCenter(new Vector3()).distanceTo(new Vector3(...GRATING_ANCHOR))<.001)
+  assert.ok(model.getObjectByName('independent_support'))
+})
 
 test('all 144 clues are on the records or witness; equipment has no observation clues',()=>{
   const ids=new Set()

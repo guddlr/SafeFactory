@@ -543,24 +543,9 @@
    ],
    "yaw": 0,
    "nodes": {},
-   "name": "작업대"
-  },
-  {
-   "model": "characters/worker.glb",
-   "pos": [
-    7,
-    0.0,
-    -12
-   ],
-   "yaw": 0,
-   "nodes": {
-    "hair": false,
-    "helmet": true,
-    "harness": false
-   },
-   "name": "출고 서류 담당",
-   "anim": "inspect",
-   "task": "machine_monitor"
+     "name": "출하 포장·검수대",
+     "operation": {"kind":"shipping_packing","phase":0},
+     "attach": [{"model":"characters/worker.glb","pos":[0,0,0.78],"yaw":180,"nodes":{"helmet":true,"hair":false},"anim":"inspect","name":"포장·검수 담당","operation":{"kind":"shipping_packing","phase":0}}]
   },
   {
    "model": "props/guard_fence.glb",

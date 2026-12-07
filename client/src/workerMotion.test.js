@@ -1,5 +1,5 @@
 import {buildCaseMachine} from './caseMachines.js'
-import {co2CutAt,CO2} from './co2Cutting.js'
+import {co2CutAt,co2WorkAt,CO2_GRIP,CO2} from './co2Cutting.js'
 import {applyCaughtWork,caughtHands} from './caughtMotion.js'
 import {victimAt} from './cutscene.js'
 import {CASE_KINDS,caseMotionAt,caseWorkTime,updateCaseMachine,applyCaseWorker} from './caseWorkMotion.js'
@@ -18,7 +18,8 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import {createOperationTools,updateOperator,workcellCycle} from './workcellMotion.js'
 import {PALM_GRIP} from './handGrip.js'
-import {captureBonePose,restoreBonePose,lookAtWorkTarget} from './workerPose.js'
+import {captureBonePose,restoreBonePose,restoreDialoguePose,lookAtWorkTarget} from './workerPose.js'
+import {gripCarton} from './carryMotion.js'
 import {createDebris,advanceDebris} from './productionDebris.js'
 import {createCncPart} from './cncWorkpiece.js'
 import {addStockLift,productionCycle} from './productionMotion.js'
@@ -28,7 +29,7 @@ import {createShippingCarton} from './shippingCarton.js'
 import {inspectionProgram, createInspectionTools, updateInspection} from './inspectionMotion.js'
 import {ladderFallAt, applyLadderFallPose, groundLadderVictim} from './ladderFall.js'
 import {forkliftCollisionAt, FORKLIFT_HIT} from './forkliftCollision.js'
-import {createWeldingTools, updateWeldingTools} from './weldingMotion.js'
+import {createWeldingTools, updateWeldingTools, weldingWorkAt} from './weldingMotion.js'
 import {conveyorCycle,conveyorStationCycle,conveyorLineItems} from './conveyorMotion.js'
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(()=>({name:'test-images',loadTexture:()=>Promise.resolve(new Texture())}))
 async function load(p){const b=await readFile(new URL('../public/models/'+p,import.meta.url));return loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')}
@@ -39,6 +40,29 @@ for(const name of ['idle','pick_up','put_down','walk','carry_walk']){
   for(const tr of clip.tracks){if(!tr.name.endsWith('Hips.position'))continue;const v=tr.values,n=tr.times.length,x=v[0],z=v[2],dx=v[(n-1)*3]-x,dz=v[(n-1)*3+2]-z,T=tr.times[n-1];for(let k=0;k<n;k++){v[k*3]-=x+dx*tr.times[k]/T;v[k*3+2]-=z+dz*tr.times[k]/T}}
   clips[name]=clip
 }
+
+test('dialogue preserves loaded hands and tools without accumulating head turns',async()=>{
+ const gltf=await load('characters/real/ch17.glb'),worker=new Group()
+ worker.add(gltf.scene);worker.rotation.y=.7
+ const bones={};gltf.scene.traverse(object=>{if(object.isBone)bones[object.name.replace(/^mixamorig\d*/,'')]=object})
+ const mixer=new AnimationMixer(gltf.scene)
+ mixer.clipAction(clips.idle).play();mixer.update(0)
+ const neutral=captureBonePose(bones)
+ gripCarton(worker,bones,new Vector3(0,1.15,.30))
+ const carrying=captureBonePose(bones)
+ const hands=['LeftHand','RightHand'].map(name=>bones[name].getWorldPosition(new Vector3()))
+ for(let frame=0;frame<120;frame++){
+  restoreDialoguePose(carrying,neutral,true)
+  lookAtWorkTarget(bones,new Vector3(2,1.7,3))
+  for(const [index,name]of ['LeftHand','RightHand'].entries()){
+   assert.ok(bones[name].getWorldPosition(new Vector3()).distanceTo(hands[index])<1e-6)
+  }
+ }
+ restoreDialoguePose(carrying,neutral,false)
+ for(const saved of neutral)assert.deepEqual(saved.bone.quaternion.toArray(),saved.quaternion.toArray())
+ restoreBonePose(carrying)
+ for(const [index,name]of ['LeftHand','RightHand'].entries())assert.ok(bones[name].getWorldPosition(new Vector3()).distanceTo(hands[index])<1e-6)
+})
 
 test('caught workers keep palms on machinery while pelvis stays outside',async()=>{
  for(const [id,pos] of [['H-CAUGHT-01',[1.2,0,.72]],['H-CAUGHT-02',[.22,0,.98]]])for(const scale of [.96,1.04]){
@@ -113,6 +137,77 @@ test('granulator feed keeps both palms on stock and contacts housing before shoc
  assert.equal(granulatorAt(11.2).running,false)
  assert.equal(granulatorAt(9).visible,false)
 })
+test('s07 welding keeps elbows behind the wrists without wrist reversal',async()=>{
+ const source=await readFile(new URL('./CaseWorkplace.jsx',import.meta.url),'utf8')
+ const spec=Function(`return (${source.match(/const WELDER=(.*)/)[1]})`)()
+ for(const scale of [.96,1.04]){
+  const gltf=await load('characters/real/ch17.glb'),panel=await load('characters/real/anim/panel.glb'),frame=new Group(),worker=new Group()
+  frame.position.set(3,0,-6);frame.rotation.y=.7;frame.add(worker);worker.position.set(...spec.pos);worker.rotation.y=Math.PI;worker.add(gltf.scene);gltf.scene.scale.setScalar(scale)
+  const bones={};gltf.scene.traverse(node=>{if(node.isBone)bones[node.name.replace(/^mixamorig\d*/,'')]=node})
+  const mixer=new AnimationMixer(gltf.scene);mixer.clipAction(panel.animations[0]).play();mixer.setTime(1.2);bones.Hips.position.x=0;bones.Hips.position.z=0
+  frame.updateMatrixWorld(true)
+  const feet=Math.min(...['LeftToeBase','RightToeBase'].map(name=>frame.worldToLocal(bones[name].getWorldPosition(new Vector3())).y))
+  gltf.scene.position.y=.03*scale-feet
+  const tools=createWeldingTools(bones.Head);worker.add(tools)
+  for(let time=0;time<36;time+=.2){
+   updateWeldingTools(tools,worker,bones,time,true,spec.weld);frame.updateMatrixWorld(true)
+   const shoulder=frame.worldToLocal(bones.RightArm.getWorldPosition(new Vector3())),elbow=frame.worldToLocal(bones.RightForeArm.getWorldPosition(new Vector3())),wrist=frame.worldToLocal(bones.RightHand.getWorldPosition(new Vector3()))
+   const angle=shoulder.clone().sub(elbow).angleTo(wrist.clone().sub(elbow))
+   assert.ok(elbow.z>wrist.z+.04,`elbow must stay behind wrist: ${time}`)
+   assert.ok(angle>Math.PI/4&&angle<2.8,`natural elbow bend: ${angle}`)
+   const wristAngle=bones.RightHand.quaternion.angleTo(new Quaternion())
+   assert.ok(wristAngle<.7,`wrist reversal: ${wristAngle} at ${time}`)
+   const torch=tools.getObjectByName('welding_torch'),axis=new Vector3(0,0,1).transformDirection(torch.matrixWorld)
+   const outside=new Vector3(-1,0,0).transformDirection(worker.matrixWorld),back=new Vector3(0,0,-1).transformDirection(bones.RightHand.matrixWorld)
+   assert.ok(back.dot(outside)>.95,'back of hand faces outside')
+   const thumbBase=bones.RightHandThumb2.getWorldPosition(new Vector3()),thumbTip=bones.RightHandThumb4.getWorldPosition(new Vector3())
+   assert.ok(thumbTip.clone().sub(thumbBase).normalize().dot(axis)>.99,'thumb follows handle length')
+   const thumbLocal=torch.worldToLocal(thumbBase.clone())
+   assert.ok(Math.abs(Math.hypot(thumbLocal.x,thumbLocal.y)-.03)<.002,'thumb rests on handle surface')
+   const handleCenter=torch.getWorldPosition(new Vector3()),thumbRadial=thumbBase.clone().sub(handleCenter)
+   thumbRadial.addScaledVector(axis,-thumbRadial.dot(axis))
+   assert.ok(thumbRadial.y>0,'thumb rests above handle')
+   for(const finger of ['Index','Middle','Ring','Pinky']){
+    const fingertip=torch.worldToLocal(bones[`RightHand${finger}4`].getWorldPosition(new Vector3()))
+    assert.ok(Math.hypot(fingertip.x,fingertip.y)<.045,`${finger} wraps handle`)
+   }
+   const tip=frame.worldToLocal(tools.getObjectByName('torch_tip').getWorldPosition(new Vector3()))
+   assert.ok(tip.distanceTo(new Vector3(spec.weld.seamX+Math.sin(time*.35)*spec.weld.seamTravel,.91,-.2))<.012,`torch misses seam: ${time}`)
+   const left=frame.worldToLocal(bones.LeftHand.localToWorld(PALM_GRIP.clone()))
+   assert.ok(left.distanceTo(new Vector3(...spec.weld.leftFlat))<.012,`support palm stays on plate: ${scale} ${time} ${left.toArray()}`)
+  }
+ }
+})
+
+test('workshop welder traces the joint and lifts the torch before returning',async()=>{
+ for(const scale of [.96,1.04]){
+  const gltf=await load('characters/real/ch17.glb'),frame=new Group(),worker=new Group()
+  frame.position.set(2,0,3);frame.rotation.y=.6;frame.add(worker);worker.position.set(.1,0,.24);worker.rotation.y=Math.PI;worker.add(gltf.scene);gltf.scene.scale.setScalar(scale)
+  const bones={};gltf.scene.traverse(node=>{if(node.isBone)bones[node.name.replace(/^mixamorig\d*/,'')]=node})
+  const mixer=new AnimationMixer(gltf.scene);mixer.clipAction(clips.idle).play();mixer.update(0)
+  const pose=captureBonePose(bones),tools=createWeldingTools(bones.Head);worker.add(tools)
+  for(let time=0;time<24;time+=.2){
+   restoreBonePose(pose);const work=weldingWorkAt(time)
+   updateWeldingTools(tools,worker,bones,time,true,work);frame.updateMatrixWorld(true)
+   const tip=frame.worldToLocal(tools.getObjectByName('torch_tip').getWorldPosition(new Vector3()))
+   assert.ok(tip.distanceTo(new Vector3(...work.target))<.012,`workshop contact ${time}: ${tip.toArray()}`)
+   assert.equal(tools.getObjectByName('weld_contact').visible,work.arcOn)
+   assert.ok(bones.RightHand.quaternion.angleTo(new Quaternion())<.9,`workshop wrist ${time}`)
+   const support=bones.RightHand.getWorldPosition(new Vector3()).add(new Vector3(.08,-.035,-.04).transformDirection(worker.matrixWorld).multiplyScalar(.095))
+   assert.ok(bones.LeftHand.localToWorld(PALM_GRIP.clone()).distanceTo(support)<.015,`support hand ${time}`)
+   const facing=new Vector3(0,0,1).transformDirection(bones.Head.matrixWorld)
+   const forward=new Vector3(0,0,1).transformDirection(worker.matrixWorld)
+   assert.ok(facing.dot(forward)>.8&&facing.y>-.53,`head and shield must face forward, not fold into chest: ${time}`)
+   const shield=bones.Head.getObjectByName('welding_face_shield')
+   assert.equal(shield.parent,bones.Head)
+   assert.ok(new Vector3(0,1,0).transformDirection(shield.matrixWorld).y>.8,'shield stays upright in front of face')
+  }
+ }
+ assert.equal(weldingWorkAt(9).arcOn,false)
+ assert.ok(weldingWorkAt(9).target[1]>.90)
+ assert.deepEqual(weldingWorkAt(0),weldingWorkAt(12))
+})
+
 test('cutscene welding torch stays in palm through nested actor frames and retreat', async()=>{
   const gltf=await load('characters/real/ch17.glb'), table=new Group(), anchor=new Group(), stunt=new Group(), worker=new Group()
   table.position.set(3,0,-6);table.rotation.y=.7;table.add(anchor);anchor.position.set(.1,0,.46);anchor.rotation.y=Math.PI;anchor.add(stunt);stunt.add(worker);worker.add(gltf.scene)
@@ -351,6 +446,26 @@ test('chemical container clears the body throughout the fall at 100 Hz',async()=
  }
 })
 
+test('filling sidestep keeps the planted foot stationary on the actual skeleton',async()=>{
+ const gltf=await load('characters/real/ch17.glb'),frame=new Group(),root=new Group();frame.add(root);root.add(gltf.scene)
+ frame.rotation.y=.7;frame.position.set(2,0,-3)
+ const bones={};gltf.scene.traverse(object=>{if(object.isBone)bones[object.name.replace(/^mixamorig\d*/,'')]=object})
+ const mixer=new AnimationMixer(gltf.scene);mixer.clipAction(clips.idle).play();mixer.update(0)
+ const neutral=captureBonePose(bones)
+ for(const scale of [.96,1,1.04]){
+  gltf.scene.scale.setScalar(scale)
+  const planted={}
+  for(let time=0;time<=2;time+=.025){
+   restoreBonePose(neutral)
+   const state=caseMotionAt('filling',time);root.position.set(...state.position);root.rotation.set(...state.rotation);frame.updateMatrixWorld(true)
+   applyCaseWorker(bones,frame,root,'filling',time)
+   const side=time<1?'Left':'Right',point=bones[side+'Foot'].getWorldPosition(new Vector3())
+   if(!planted[side])planted[side]=point.clone()
+   assert.ok(point.distanceTo(planted[side])<.003,`${scale} ${time} ${side} drift ${point.distanceTo(planted[side])}`)
+  }
+ }
+})
+
 test('curated case workers keep both palms on the moving tools before the accident',async()=>{
  const gltf=await load('characters/real/ch17.glb'),frame=new Group(),root=new Group();frame.add(root);root.add(gltf.scene)
  frame.rotation.y=.7;frame.position.set(2,0,-3)
@@ -360,6 +475,18 @@ test('curated case workers keep both palms on the moving tools before the accide
   gltf.scene.scale.setScalar(scale)
   restoreBonePose(neutral);const s=caseMotionAt(kind,t);root.position.set(...s.position);root.rotation.set(...s.rotation);frame.updateMatrixWorld(true)
   applyCaseWorker(bones,frame,root,kind,t)
+  if(kind==='co2bank')for(const [name,bone]of Object.entries(bones)){
+   if(!/^(Left|Right)(Hand|ForeArm)/.test(name))continue
+   const point=frame.worldToLocal(bone.getWorldPosition(new Vector3()))
+   assert.ok(point.z>.03,`${name} must stay in front of CO2 cylinders: ${point.z}`)
+  }
+  if(kind==='filling'&&s.relaxed>.99){
+   for(const name of ['LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand']){
+    const original=neutral.find(saved=>saved.bone===bones[name])
+    assert.ok(bones[name].quaternion.clone().normalize().angleTo(original.quaternion.clone().normalize())<.001,`filling idle arm: ${name}`)
+   }
+   continue
+  }
   for(const [side,target]of [['Right',s.right],['Left',s.left]]){
    const error=bones[`${side}Hand`].localToWorld(PALM_GRIP.clone()).distanceTo(frame.localToWorld(new Vector3(...target)))
    if(!Number.isFinite(error)||error>.045)failures.push(`${kind} scale=${scale} ${t} ${side}: ${error.toFixed(3)}m`)
@@ -437,7 +564,8 @@ test('electric contact reaches the live terminal before a single synchronized re
 
 test('collapsing cargo stays rigid until landing and clears the falling worker',async()=>{
  const gltf=await load('characters/real/ch17.glb'),frame=new Group(),anchor=new Group(),root=new Group()
- frame.add(anchor);anchor.position.set(.65,0,1.22);anchor.rotation.y=Math.PI;anchor.add(root);root.add(gltf.scene)
+ // s10 맵과 같은 배치: 작업자는 적재물의 +x 쪽(1.3, 0.7)에서 적재물(-x)을 보고 서 있다
+ frame.add(anchor);anchor.position.set(1.3,0,.7);anchor.rotation.y=-Math.PI/2;anchor.add(root);root.add(gltf.scene)
  const bones={};gltf.scene.traverse(o=>{if(o.isBone)bones[o.name.replace(/^mixamorig\d*/,'')]=o})
  const mixer=new AnimationMixer(gltf.scene);mixer.clipAction(clips.idle).play();mixer.update(0);const neutral=captureBonePose(bones)
  let minGap=Infinity
@@ -476,17 +604,45 @@ test('CO2 torch traces the drum aperture while the grip and lead remain attached
  for(const t of [0,1,2.5,4,6.5,8,9.4,9.5,11.1,12.5]){
   restoreBonePose(neutral);root.position.z=t>=11.1?-.4:0
   const state=co2CutAt(t)
-  updateWeldingTools(tools,worker,bones,t,true,{source:frame,target:state.target,direction:[0,-.28,-.96],leftTarget:[1.12,1.10,1.62],connector:[-.1,.98,1.37],arcOn:state.on,reacting:state.reacting})
+  updateWeldingTools(tools,worker,bones,t,true,{...CO2_GRIP,source:frame,target:state.target,arcOn:state.on,reacting:state.reacting})
   frame.updateMatrixWorld(true)
   const torch=tools.getObjectByName('welding_torch')
-  assert.ok(torch.getWorldPosition(new Vector3()).distanceTo(bones.RightHand.localToWorld(PALM_GRIP.clone()))<.002)
+  if(state.reacting)assert.ok(torch.getWorldPosition(new Vector3()).distanceTo(bones.RightHand.localToWorld(PALM_GRIP.clone()))<.002)
   if(!state.reacting){
+   const axis=new Vector3(0,0,1).transformDirection(torch.matrixWorld)
+   const thumbBase=bones.RightHandThumb2.getWorldPosition(new Vector3()),thumbTip=bones.RightHandThumb4.getWorldPosition(new Vector3())
+   assert.ok(thumbTip.clone().sub(thumbBase).normalize().dot(axis)>.99)
+   const radial=thumbBase.clone().sub(torch.getWorldPosition(new Vector3()));radial.addScaledVector(axis,-radial.dot(axis))
+   assert.ok(radial.y>0,'thumb stays above handle')
+   const leftBase=bones.LeftHandThumb2.getWorldPosition(new Vector3()),leftTip=bones.LeftHandThumb4.getWorldPosition(new Vector3())
+   assert.ok(leftTip.clone().sub(leftBase).normalize().dot(axis)>.99,'left thumb follows tool direction')
+   const leftRadial=leftBase.clone().sub(torch.getWorldPosition(new Vector3()));leftRadial.addScaledVector(axis,-leftRadial.dot(axis))
+   assert.ok(leftRadial.y>0,'left thumb above handle')
+   const leftThumbLocal=torch.worldToLocal(leftTip.clone())
+   assert.ok(leftThumbLocal.z>-.14&&leftThumbLocal.z<.145,'left thumb stays on rubber grip rather than nozzle')
+   assert.ok(new Vector3(0,0,-1).transformDirection(bones.LeftHand.matrixWorld).dot(new Vector3(1,0,0).transformDirection(worker.matrixWorld))>.95,'left hand back faces outward')
+   for(const finger of ['Index','Middle','Ring','Pinky']){
+    const leftFinger=torch.worldToLocal(bones[`LeftHand${finger}4`].getWorldPosition(new Vector3()))
+    assert.ok(Math.hypot(leftFinger.x,leftFinger.y)<.045,`left ${finger} wraps handle: ${leftFinger.toArray()}`)
+    assert.ok(leftFinger.z>-.14&&leftFinger.z<.145,`left ${finger} stays on rubber grip`)
+   }
+   assert.ok(new Vector3(0,0,-1).transformDirection(bones.RightHand.matrixWorld).dot(new Vector3(-1,0,0).transformDirection(worker.matrixWorld))>.95)
+   for(const finger of ['Index','Middle','Ring','Pinky']){
+    const tip=torch.worldToLocal(bones[`RightHand${finger}4`].getWorldPosition(new Vector3()))
+    assert.ok(Math.hypot(tip.x,tip.y)<.045,`${finger} wraps handle`)
+   }
    const tip=tools.getObjectByName('torch_tip').getWorldPosition(new Vector3()),target=frame.localToWorld(new Vector3(...state.target))
    assert.ok(tip.distanceTo(target)<.002,`torch misses drum at ${t}: ${tip.distanceTo(target)}`)
   }
   assert.equal(tools.getObjectByName('weld_contact').visible,state.on&&!state.reacting)
   assert.ok(Math.abs(Math.hypot(state.target[0]-1.3,state.target[1]-.79)-CO2.radius)<.00001)
  }
+})
+test('CO2 live work cycles along the cut and lifts away with the arc off',()=>{
+ assert.ok(new Vector3(...co2WorkAt(2).target).distanceTo(new Vector3(...co2WorkAt(5).target))>.1)
+ for(let time=9.5;time<14;time+=.05){assert.equal(co2WorkAt(time).on,false);assert.equal(co2WorkAt(time).reacting,false)}
+ assert.deepEqual(co2WorkAt(14),co2WorkAt(0))
+ assert.ok(new Vector3(...co2WorkAt(13.999).target).distanceTo(new Vector3(...co2WorkAt(0).target))<.001)
 })
 test('curated reactions preserve elbow flexion, continuous arms and a grounded landing',async()=>{
  const gltf=await load('characters/real/ch17.glb'),frame=new Group(),root=new Group();frame.add(root);root.add(gltf.scene)

@@ -3,6 +3,8 @@ import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { Box3, Vector3 } from 'three'
 import { toWorld } from './cutscene.js'
+import { SHIPPING_FENCE_X,SHIPPING_SAFE_STAND } from './shippingLayout.js'
+import { actionLocalPosition } from './actionLocations.js'
 
 // 설비에서 직접 해야 하는 조치(전원 차단, 잠금, 표지 부착…)의 위치를 깜박이는 주황색 표시로 보여 준다.
 // 위치는 설비 모델 안의 같은 이름 부품(power_on, lock, tag, guard…)을 찾아 잡고,
@@ -34,13 +36,15 @@ function named(anchor, p) {
 
 // 이름으로 못 찾은 조치는: 같은 설비에서 찾은 부품 옆에 붙이고,
 // 하나도 못 찾았으면 설비 조작 기준점(설비 앞, 손 높이)에 나란히 놓는다.
-function placeAll(sc, anchor, points) {
+function placeAll(sc, anchor, points, checks) {
   const found = points.map(p => named(anchor, p))
   const ref = found.find(Boolean)
   const yaw = (sc.hazard.yaw ?? 0) * Math.PI / 180
   const elevated = ['roof', 'grating'].includes(sc.hazard.program)
   let k = 0
   return points.map((p, i) => {
+    const local=actionLocalPosition(sc,p.action,checks)
+    if(local)return toWorld(sc.hazard,local)
     if (found[i]) return found[i]
     if (ref) { k++; const s = 0.45 * k; return [ref[0] + Math.cos(yaw) * s, ref[1] + 0.15 * k, ref[2] - Math.sin(yaw) * s] }
     const n = points.length, t = n > 1 ? (i / (n - 1) - 0.5) * 1.4 : 0
@@ -48,7 +52,7 @@ function placeAll(sc, anchor, points) {
   })
 }
 
-export default function ActionPoints({ sc, anchor, points, reach, onPoints, onPick }) {
+export default function ActionPoints({ sc, anchor, points, reach, onPoints, onPick, checks }) {
   const placed = useRef([]), key = points.map(p => p.id).join(), wait = useRef(0), sent = useRef('')
   const groups = useRef({}), tags = useRef({})
   useEffect(() => { wait.current = 0 }, [key])
@@ -57,10 +61,10 @@ export default function ActionPoints({ sc, anchor, points, reach, onPoints, onPi
     if (wait.current <= 0) {
       wait.current = 1
       const list = []
-      const spots = placeAll(sc, anchor, points)
+      const spots = placeAll(sc, anchor, points, checks)
       points.forEach((p, i) => {
         const pos = [...spots[i]]
-        while (list.some(q => Math.hypot(q.pos[0] - pos[0], q.pos[1] - pos[1], q.pos[2] - pos[2]) < 0.3)) pos[1] += 0.4
+        if(list.some(q=>Math.hypot(q.pos[0]-pos[0],q.pos[1]-pos[1],q.pos[2]-pos[2])<.08))return
         list.push({ ...p, pos })
       })
       placed.current = list
@@ -68,6 +72,7 @@ export default function ActionPoints({ sc, anchor, points, reach, onPoints, onPi
       if (sig !== sent.current) { sent.current = sig; onPoints(list) }
     }
     const pulse = 1 + Math.sin(clock.elapsedTime * 5) * 0.18
+    for(const point of points){const group=groups.current[point.id];if(group)group.visible=placed.current.some(placedPoint=>placedPoint.id===point.id)}
     for (const p of placed.current) {
       const g = groups.current[p.id]
       if (g) { g.position.set(...p.pos); g.children[0]?.scale.setScalar(pulse) }
@@ -77,6 +82,16 @@ export default function ActionPoints({ sc, anchor, points, reach, onPoints, onPi
   })
   useEffect(() => () => { document.body.style.cursor = '' }, [])
   return <group name="action_points">
+    {sc.hazard.model==='hazards/forklift_aisle.glb'&&<group position={sc.hazard.pos} rotation-y={(sc.hazard.yaw??0)*Math.PI/180} userData={{noCollide:true}}>
+      <mesh position={[SHIPPING_SAFE_STAND[0],.013,SHIPPING_SAFE_STAND[2]]} rotation-x={-Math.PI/2}><ringGeometry args={[.36,.40,4]}/><meshBasicMaterial color="#57a97b"/></mesh>
+      {points.some(point=>point.action==='tag')&&[-1.55,-.45].map(xpos=><mesh key={xpos} position={[xpos,.012,0]}><boxGeometry args={[.025,.005,8]}/><meshBasicMaterial color="#ff9b31" transparent opacity={.65}/></mesh>)}
+      {points.some(point=>point.action==='install')&&Array.from({length:15},(_,index)=><mesh key={index} position={[SHIPPING_FENCE_X,.018,-3.5+index*.5]}><boxGeometry args={[.12,.006,.26]}/><meshBasicMaterial color="#ff6a00"/></mesh>)}
+    </group>}
+    {sc.hazard.program==='hoist'&&points.some(point=>point.action==='install')&&<group position={sc.hazard.pos} rotation-y={(sc.hazard.yaw??0)*Math.PI/180} userData={{noCollide:true}}>
+      {/* 펜스가 설 자리: 인양물 낙하 범위 사방 (CaseWorkplace ChainBarrier rect 와 같음) */}
+      {[[-1.5,.225,.035,2.25],[1.6,.225,.035,2.25]].map(([x,z,w,d])=><mesh key={x} position={[x,.015,z]}><boxGeometry args={[w,.006,d]}/><meshBasicMaterial color="#ff9b31"/></mesh>)}
+      {[-.9,1.35].map(z=><mesh key={z} position={[.05,.015,z]}><boxGeometry args={[3.1,.006,.035]}/><meshBasicMaterial color="#ff9b31"/></mesh>)}
+    </group>}
     {points.map(p => <group key={p.id} ref={o => { groups.current[p.id] = o }} position={[0, -100, 0]}>
       <mesh renderOrder={998}>
         <sphereGeometry args={[0.065, 20, 14]} />

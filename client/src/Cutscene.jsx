@@ -1,5 +1,6 @@
 import Co2CuttingStation from './Co2CuttingStation.jsx'
 import {ConveyorScrap} from './CaughtWorkplace.jsx'
+import {PRESS_RAM_DOWN} from './caughtMotion.js'
 import CaseWorkplace from './CaseWorkplace.jsx'
 import GranulatorStation from './GranulatorStation.jsx'
 import PipelineWorksite from './PipelineWorksite.jsx'
@@ -16,7 +17,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3, Quaternion, DoubleSide } from 'three'
 import { cineFocus } from './PostFX.jsx'
 import { BEATS, CUT, IMPACT, PLAY_FOV, VICTIM_SPAWN, buildShots, cameraAt, dustAt, fxLevel, tiltAt, toWorld, victimAt } from './cutscene.js'
-import CinematicFire, { vertexShader, fragmentShader } from './CinematicFire.jsx'
+import { vertexShader, fragmentShader } from './CinematicFire.jsx'
+import VolumeFire from './VolumeFire.jsx'
 import ChemicalSpill from './ChemicalSpill.jsx'
 import { chemicalSpillAt } from './chemicalSpill.js'
 import { forkliftCollisionAt } from './forkliftCollision.js'
@@ -52,8 +54,9 @@ export function CutsceneRig({ sc, fx, clock }) {
   const spark = !sc.hazard.program && fx === 'spark'
   return (
     <>
-      {(fire || spark) && <pointLight ref={light} position={center} color={spark ? ELECTRIC_EFFECT.lightColor : '#ff7a1a'} intensity={0} distance={9} decay={1.6} />}
-      {fire && <CinematicFire position={fireOrigin} clock={clock} fx={fx} />}
+      {/* 불빛은 VolumeFire 가 직접(그림자 포함) 비춘다 */}
+      {spark && <pointLight ref={light} position={center} color={spark ? ELECTRIC_EFFECT.lightColor : '#ff7a1a'} intensity={0} distance={9} decay={1.6} />}
+      {fire && <VolumeFire position={fireOrigin} clock={clock} fx={fx} size={sc.hazard.id === 'H-FIRE-02' ? .65 : .75} />}
     </>
   )
 }
@@ -94,7 +97,7 @@ function LegacyCineHazard({ hazard, nodes, fx, clock, detailed = true }) {
     }
     if(tilt.current&&hazard.id==='H-CAUGHT-02'){
       const slide=tilt.current.getObjectByName('slide')
-      if(slide)slide.position.y=-.11*Math.max(0,Math.min(1,(clock()-12.9)/.3))
+      if(slide)slide.position.y=-.11*Math.max(0,Math.min(1,(clock()-PRESS_RAM_DOWN)/.25))
     }
     if(tilt.current&&hazard.id==='H-CAUGHT-01')for(const [name,offset]of [['cargo_1',0],['cargo_2',1.4]]){
       const cargo=tilt.current.getObjectByName(name)
@@ -144,7 +147,7 @@ function Victim({ spec, fx, hazardId, floor, workFrame, body, clock, detailed })
     if (!ref.current) return
     ref.current.position.set(v.x, v.y, v.z)
     const weight = (fx === 'tilt-fall' || hazardId === 'H-ELEC-01' || hazardId === 'H-ELEC-02' || hazardId === 'H-COLL-01') ? 1 : .72
-    ref.current.rotation.set(v.rx * weight, 0, v.rz * weight)
+    ref.current.rotation.set(v.rx * weight, v.ry ?? 0, v.rz * weight)
   }, -1)
   return (
     <group position={fx === 'impact' ? [0,0,0] : spec.pos} rotation-y={fx === 'impact' ? 0 : (spec.yaw * Math.PI) / 180}>
@@ -203,7 +206,7 @@ function Sparks({ clock, origin = LIVE_TERMINAL }) {
 }
 
 /** 화면 위: 자막·연기·섬광·암전·결과 화면 (풀화면) */
-export function CutsceneOverlay({ script, fx, vt, ready, typeLabel, title, accCase, onDone }) {
+export function CutsceneOverlay({ script, fx, vt, ready, typeLabel, title, accCase, onDone, doneLabel = '사고 직전으로 돌아가기' }) {
   const beat = BEATS.find(([a, b]) => vt >= a && vt < b)
   const lv = fxLevel(fx, vt)
   return (
@@ -229,7 +232,7 @@ export function CutsceneOverlay({ script, fx, vt, ready, typeLabel, title, accCa
               </div>
               <div className="result-source">안전보건공단 국내재해사례 · 게시번호 {accCase.id}{accCase.deaths > 0 ? ` · 사망 ${accCase.deaths}명` : ''}<br />장면은 교육용으로 재구성했으며, 사례의 사업장을 재현한 것이 아닙니다.</div>
             </>}
-            {vt >= CUT.button && <button className="result-button" onClick={onDone}>사고 직전으로 돌아가기 <span>→</span></button>}
+            {vt >= CUT.button && <button className="result-button" onClick={onDone}>{doneLabel} <span>→</span></button>}
           </div>
         </div>
       )}

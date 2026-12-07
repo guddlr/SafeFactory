@@ -6,10 +6,17 @@ import {lookAtWorkTarget} from './workerPose.js'
 import {cableGeometry} from './caseMachines.js'
 import {anatomicalPalm} from './anatomicalArm.js'
 import {PRONE} from './ladderFall.js'
-import {footSlipAt,applyFootSlip,SLIP} from './footSlip.js'
+import {footSlipAt,applyFootSlip,pinFoot,SLIP} from './footSlip.js'
 import {Quaternion} from 'three'
 export const CASE_HIT=11.2
+// 걸레질하는 손: 손바닥이 아래(걸레)를 향하고 손가락은 작업자 앞쪽(-z)으로 펴서 누른다
+function wipePalm(bones,side,frame,target){
+ const q=frame.getWorldQuaternion(new Quaternion())
+ gripTool(bones,side,frame.localToWorld(new Vector3(...target)),new Vector3(side==='Right'?1:-1,0,0).applyQuaternion(q),new Vector3(0,0,-1).applyQuaternion(q).addScaledVector(new Vector3(0,-1,0),.05),false,1.6,'flat')
+}
 export function caseWorkTime(kind,time){
+ if(kind==='stove')return time<=8?time:8+1.45*(1-Math.cos((time-8)*.8))
+ if(kind==='argon')return time<=8.5?time:8.5+.4*(1-Math.cos((time-8.5)*.8))
  if(kind==='filling')return Math.min(time,8)
  if(kind==='grating'){const phase=time%12;return phase<=6?phase:12-phase}
  // 지붕 자재 운반: 현장 체험 중에는 사고 지점 전까지 자재를 들고 왕복한다. 음수 시간으로 구분(사고 연출 시계는 항상 0 이상)
@@ -33,14 +40,18 @@ function roofPatrol(s,u){
  s.right=[x+.24*dx+.22*rx,3.65,.24*dz+.22*rz];s.left=[x+.24*dx-.22*rx,3.65,.24*dz-.22*rz]
 }
 // [시작 위치 z, 뒷걸음질 거리] — 고정 카메라 화면 안에 쓰러지도록 장면마다 거리를 맞춘다
-const RETREAT={solvent:[.68,.78],silo:[.80,.45],stove:[.85,.5],argon:[-.15,.35],coil:[.95,.22]}
+const RETREAT={solvent:[.56,.9],silo:[.80,.45],stove:[.85,.5],argon:[-.15,.35],coil:[.95,.22]}
 // 넘어진 코일: 작업자 쪽 테두리가 다리 위에 걸려 살짝 들린 채 멈춘다(중심 높이·위치, 기울기)
 const COIL_LAND=[0,.34,1.12],COIL_REST=Math.PI/2-.15
 export const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+// 조작기를 든 작업자: 2.6초마다 손의 조작기를 잠깐 내려다봤다가 다시 짐을 본다
+// 펜던트(손)를 내려다보는 시간: 5.5초마다 한 번, 0.5초에 걸쳐 내려다보고 약 1.6초 보다가 다시 짐을 올려다본다
+const glanceAt=w=>{const p=(w+.4)%5.5;return smooth(p/.5)*(1-smooth((p-1.6)/.5))}
+const mixv=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k)
 export const CASE_KINDS=['lathe','roller','roof','hoist','coil','silo','stove','welder','washer','condensate','co2bank','grating','solvent','filling','argon']
 export function caseMotionAt(kind,t){
  if(!CASE_KINDS.includes(kind))throw Error(`Missing case motion: ${kind}`)
- const hit=smooth((t-CASE_HIT)/.35),fall=smooth((t-11.9)/1.35),cycle=Math.sin(Math.min(t,9)*2.6),fine=Math.sin(Math.min(t,9)*5)
+ const hit=smooth((t-CASE_HIT)/.35),fall=smooth((t-11.9)/1.35),cycle=Math.sin(Math.min(t,CASE_HIT)*2.6),fine=Math.sin(Math.min(t,CASE_HIT)*5)
  const s={kind,t,hit,fall,position:[0,0,.95],yaw:Math.PI,rotation:[0,Math.PI,0],right:[.18,1.15,.48],left:[-.18,1.15,.48],tool:[0,1.15,.48],toolRotation:[0,0,0],held:true,walkDistance:0,lean:.05,load:[0,1.65,0],loadAngle:0,carZ:0,panelDrop:0,rotor:Math.min(t,CASE_HIT)*4,flow:0,effect:0,stage:t<CASE_HIT?'work':'accident'}
  if(kind==='lathe'){
   const pull=smooth((t-CASE_HIT)/.5),brace=smooth((t-11.5)/.5)
@@ -81,13 +92,16 @@ export function caseMotionAt(kind,t){
   const lift=smooth(t/3),slip=smooth((t-9.8)/1.2),foot=footSlipAt(t-CASE_HIT),air=foot.air
   s.position=[-1.05+.25*slip+foot.forward+.18*smooth(air/.5),Math.max(0,2.12-foot.drop-4.9*air*air),.30];s.yaw=Math.PI/2;s.walkWeight=1-smooth((t-10.9)/.3)
   s.lean=.65*(1-lift)+.12*lift;s.crouch=.18*(1-lift)
-  s.tool=[-1.05+.25*slip+.45,2.75+.42*lift,.30];s.toolRotation=[0,Math.PI/2,0]
-  s.right=[s.tool[0]-.2,s.tool[1],.55];s.left=[s.tool[0]-.2,s.tool[1],.05]
+  const fit=lift*(1-slip),w=Math.min(t,CASE_HIT)
+  s.tool=[-1.05+.25*slip+.45+.05*fit*(.5+.5*Math.sin(w*1.7)),2.75+.42*lift+.035*fit*Math.sin(w*2.6),.30+.05*fit*Math.sin(w*1.1)];s.toolRotation=[0,Math.PI/2,0]
+  s.right=[s.tool[0]-.2,s.tool[1],s.tool[2]+.25];s.left=[s.tool[0]-.2,s.tool[1],s.tool[2]-.25];s.lean+=.05*fit*Math.sin(w*1.7)
   s.walkDistance=.25*slip;s.pitch=foot.pitch+(Math.PI/2-.32)*smooth((air-.04)/.56);s.panelDrop=0;s.held=t<CASE_HIT
   s.lean*=1-smooth((t-CASE_HIT)/.5)
  }
  if(kind==='hoist'){
   s.position=[.75,0,1.0];s.right=[.65,1.17,.62];s.left=[.55,1.30,.6];s.tool=[.65,1.17,.62];s.load=[.45*smooth(t/8),.50+1.15*smooth(t/5)-Math.min(1.07,4.9*Math.max(0,t-CASE_HIT)**2),.48*smooth((t-7)/4)];s.loadAngle=.05*Math.sin(t*1.1);s.held=t<CASE_HIT
+  // 펜던트 버튼을 짧게 끊어 누르며(엄지) 올라가는 짐을 눈으로 따라간다
+  {const w=Math.min(t,CASE_HIT),press=.012*Math.max(0,Math.sin(w*3.4));s.right=[.65,1.17-press,.62];s.tool=[.65,1.17-press,.62];s.look=mixv([s.load[0],s.load[1]+.25,s.load[2]],s.tool,glanceAt(w));s.lean=.05+.06*Math.sin(w*.9)}
   // Shoulder recoil, a failed recovery step, then hip/side impact. The body
   // never rotates as a rigid plank from the ankles at the instant of release.
   const recoil=smooth((t-11.32)/.28),buckle=smooth((t-11.52)/.48),land=smooth((t-11.88)/.72),settle=smooth((t-12.60)/.55)
@@ -98,17 +112,20 @@ export function caseMotionAt(kind,t){
  if(kind==='coil'){
   // 코일카 앞에서 펜던트 스위치로 이송하던 작업자. 코일이 흔들리다 작업자 쪽(+z)으로 넘어져 대차에서 굴러떨어지고,
   // 뒷걸음치다 뒤로 넘어진 작업자의 다리 위로 덮친다(깔림). 코일 그룹 원점 기준 코일 중심은 (0,.65,0).
-  s.position=[0,0,.95];s.tool=[-.05,1.13,.6];s.right=[-.03,1.13,.6];s.left=[-.2,1.22,.6];s.carZ=-.65*smooth(t/10)
+  {const w=Math.min(t,CASE_HIT),press=.012*Math.max(0,Math.sin(w*3.1))
+  // 펜던트를 짧게 끊어 누르며 이송되는 코일을 지켜본다(고개가 코일을 따라간다)
+  s.position=[0,0,.95];s.tool=[-.05,1.13-press,.6];s.right=[-.03,1.13-press,.6];s.left=[-.2,1.22,.6];s.carZ=-.65*smooth(t/10);s.lean=.05+.06*Math.sin(w*.8)}
   const rock=.07*Math.sin(Math.max(0,t-CASE_HIT)*9)*smooth((t-CASE_HIT)/.3)*(1-smooth((t-12.0)/.2))
   const u=Math.max(0,Math.min(1,(t-12.1)/.7)),drop=u*u,bounce=t>12.8?.05*Math.sin((t-12.8)*20)*Math.exp(-(t-12.8)*6):0
   const angle=rock*(1-u)+COIL_REST*Math.min(1,u*1.15)-bounce
   const center=[0,1.48+(COIL_LAND[1]-1.48)*drop,s.carZ+(COIL_LAND[2]-s.carZ)*smooth(u)+bounce*.2]
-  s.load=[0,center[1]-.65*Math.cos(angle),center[2]-.65*Math.sin(angle)];s.loadAngle=angle;s.held=t<CASE_HIT
+  s.load=[0,center[1]-.65*Math.cos(angle),center[2]-.65*Math.sin(angle)];s.loadAngle=angle;s.held=t<CASE_HIT;s.look=mixv([.25*Math.sin(Math.min(t,CASE_HIT)*.6),1.5,s.carZ],s.tool,glanceAt(Math.min(t,CASE_HIT)))
  }
  if(kind==='silo'){s.position=[0,0,.80];s.tool=[.08+.08*cycle,1.32,.65];s.right=[s.tool[0],1.27,.65];s.left=[s.tool[0],1.36,.43];s.toolRotation=[.1*cycle,0,0];s.flow=t<CASE_HIT?1:0;s.effect=hit;s.held=t<11.6}
  if(kind==='stove'){
   const approach=smooth((t-3)/.8),lift=smooth((t-4)/.6),move=smooth((t-5)/3),turn=smooth((t-4.6)/.4),face=smooth((t-7.5)/.5),travelYaw=Math.atan2(1.25,.25)
   s.position=[-1.7+.45*approach+1.25*move,0,.60+.25*move];s.walkDistance=.45*approach+Math.hypot(1.25,.25)*move
+  s.walkWeight=t>=3&&t<3.8?Math.sin(Math.PI*(t-3)/.8):t>=5&&t<8?Math.sin(Math.PI*(t-5)/3):0
   s.yaw=Math.PI+(travelYaw-Math.PI)*turn*(1-face)
   const fx=Math.sin(s.yaw),fz=Math.cos(s.yaw)
   s.lean=.35*(1-lift);s.tool=[s.position[0]+fx*.35,1.14,s.position[2]+fz*.35]
@@ -118,9 +135,16 @@ export function caseMotionAt(kind,t){
   if(t<3.8&&t>=3){s.right=[-1.52,.94,.22].map((v,i)=>v+(s.right[i]-v)*approach);s.left=[-1.91,.94,.22].map((v,i)=>v+(s.left[i]-v)*approach)}
   if(t<3){s.tool=[-1.62+.10*cycle,.907,.20];s.right=[s.tool[0],.94,.22];s.left=[-1.91,.94,.22];s.lean=.35}
   s.toolRotation=[-.9*smooth((t-8)/2.5),s.yaw-Math.PI,0];s.flow=t>9&&t<CASE_HIT?1:0;s.effect=hit;s.held=t<11.7;s.stage=t<3?'sanding':t<8?'carry':'pour'
+  if(t>=8){
+   const pour=smooth((t-8)/2.5)
+   s.lean+=.22*pour;s.tool[1]+=.10*pour;s.tool[2]-=.12*pour
+   const rotation=new Euler(...s.toolRotation)
+   s.right=new Vector3(.09,.035*pour,.045*pour).applyEuler(rotation).add(new Vector3(...s.tool)).toArray()
+   s.left=new Vector3(-.09,-.02-.045*pour,.035*pour).applyEuler(rotation).add(new Vector3(...s.tool)).toArray()
+  }
  }
 
- if(kind==='welder'){s.position=[0,0,.94];s.right=[.12,1.11,.51];s.left=[-.12-.09*smooth((t-8.8)/2.4),1.04+.08*smooth((t-8.8)/2.4),.49+.13*smooth((t-8.8)/2.4)];s.tool=[.12,1.12,.51];s.toolRotation=[0,.3*fine,0];s.effect=hit;s.held=t<CASE_HIT}
+ if(kind==='welder'){const w=Math.min(t,CASE_HIT),run=.07*Math.sin(w*.55),weave=.006*Math.sin(w*9);s.position=[0,0,.94];s.right=[.12+run,1.11+weave,.51];s.left=[-.12-.09*smooth((t-8.8)/2.4),1.04+.08*smooth((t-8.8)/2.4),.49+.13*smooth((t-8.8)/2.4)];s.tool=[.12+run,1.12+weave,.51];s.toolRotation=[0,.3*fine,0];s.lean=.05+.02*Math.sin(w*.55);s.effect=hit;s.held=t<CASE_HIT}
  if(kind==='washer'){s.position=[0,0,.77];s.tool=[.10*cycle,1.19,.64];s.right=[s.tool[0],1.17,.64];s.left=[s.tool[0],1.25,.43];s.toolRotation=[.12*cycle,0,0];s.flow=t<CASE_HIT?1:0;s.effect=hit;s.held=t<12}
  if(kind==='condensate'){
   // 맨홀 덮개 볼트를 렌치로 푼다: 손잡이를 끝까지 당겨 돌리고(0.7) → 렌치를 되돌려 다시 물린다(0.3), 두 번마다 다음 볼트로
@@ -138,21 +162,24 @@ export function caseMotionAt(kind,t){
  if(kind==='co2bank'){
   // 렌치로 호스 커플링을 돌린다: 오른손은 렌치 손잡이 끝(피벗 아래 0.18 m)을 잡고 같이 돌고, 왼손은 커플링을 받친다
   const turn=Math.sin(Math.min(t,11.5)*2.2),a=.4*turn // 사고 직전까지 계속 돌린다
-  s.position=[0,0,.48];s.tool=[.08,1.55,.06];s.toolRotation=[0,0,a]
-  s.right=[.08+.18*Math.sin(a),1.55-.18*Math.cos(a),.08];s.left=[-.09,1.55+.015*turn,.06]
+  s.position=[0,0,.62];s.tool=[.12*Math.sin(a),1.5-.12*Math.cos(a),.22];s.toolRotation=[0,0,a]
+  s.right=[.185*Math.sin(a),1.5-.185*Math.cos(a),.245];s.left=[.08,1.6,.285]
   s.lean=.05+.035*turn;s.flow=hit;s.effect=hit;s.held=t<11.7
  }
- if(kind==='solvent'){s.position=[0,0,.68];s.tool=[.12*cycle,1.20,.30];s.right=[s.tool[0],1.20,.30];s.left=[-.22,1.2,.3];s.lean=.10;s.effect=hit;s.held=t<11.6}
+ if(kind==='solvent'){s.position=[0,0,.56];s.tool=[.09*cycle,1.18,.16];s.right=[s.tool[0],1.162,.12];s.left=[-.27,1.132,.16];s.lean=.10;s.effect=hit;s.held=t<11.6}
  if(kind==='filling'){
   const place=smooth(t/2),press=smooth((t-2.2)/.65)*(1-smooth((t-3.2)/.65)),rest=smooth((t-3.8)/1)
   s.position=[-.32*(1-place),0,.74];s.lean=.20*(1-rest)
+  s.sideStep=place
   s.container=[-.32*(1-place),1.18+.04*Math.sin(Math.PI*place),.02];s.tool=[0,1.45,.12]
   const right=[s.container[0]+.15,1.20,.16],left=[s.container[0]-.15,1.20,.16]
   s.right=right.map((v,i)=>v+([.48,1.35,.42][i]-v)*press)
   s.left=left
   s.right=s.right.map((v,i)=>v+([.29,.92,.70][i]-v)*rest)
   s.left=s.left.map((v,i)=>v+([-.29,.92,.70][i]-v)*rest)
-  s.controlPress=press;s.relaxed=rest;s.flow=t>3.2?1:0;s.effect=hit;s.held=false
+  // 충전하는 동안 용기와 조작반을 번갈아 보며 확인하고 몸을 조금씩 옮긴다
+  {const w=Math.min(t,CASE_HIT),g=rest*smooth(.5+.5*Math.sin(w*.9-4));s.look=[.48*g,1.2+.15*g,.12+.3*g];s.lean+=.02*rest*Math.sin(w*.7)}
+  s.controlPress=press;s.relaxed=rest;s.flow=(t>3.2&&t<7.6)||t>=CASE_HIT?1:0;s.effect=hit;s.held=false
  }
  if(kind==='argon'){
   // 배관 안으로 1.45 m 걸어 들어가(받침틀 앞까지) 내시경을 좌우·위아래로 비추며 검사한다
@@ -180,12 +207,32 @@ export function caseMotionAt(kind,t){
  if(s.pitch!==undefined)s.rotation=new Euler(s.pitch,s.yaw,s.roll??0,'YXZ').reorder('XYZ').toArray().slice(0,3)
  return s
 }
+// 난로 장면에서 떨어진 신너 통이 눕는 자리(기기 좌표). 쏟아진 신너 웅덩이도 여기서 퍼진다
+export const STOVE_CAN_LAND=[.15,0,.8]
 export function toolRelease(kind){return ({lathe:Infinity,roller:Infinity,silo:11.6,stove:11.7,washer:12,condensate:11.7,co2bank:11.7,solvent:11.6,argon:11.5,filling:Infinity})[kind]??CASE_HIT}
 const ARMS_UP=['grating','roof']
 const ARM_CHAIN=['Left','Right'].flatMap(side=>['Shoulder','Arm','ForeArm','Hand'].map(n=>side+n)),_rest=new Quaternion(),_offset=new Quaternion(),_euler=new Euler()
 export function applyCaseWorker(bones,frame,root,kind,t){
  const s=caseMotionAt(kind,t)
  const armBase=ARM_CHAIN.filter(n=>bones[n]).map(n=>[n,bones[n].quaternion.clone()])
+ if(kind==='filling'&&s.sideStep>0&&s.sideStep<1){
+  root.updateWorldMatrix(true,true)
+  const targets=['Right','Left'].map((side,index)=>{
+   const foot=bones[side+'Foot'],progress=Math.max(0,Math.min(1,s.sideStep*2-index))
+   const target=frame.worldToLocal(foot.getWorldPosition(new Vector3()))
+   target.x+=.32*(smooth(progress)-s.sideStep)
+   target.y+=.055*Math.sin(Math.PI*progress)
+   return {side,target:frame.localToWorld(target),rotation:foot.getWorldQuaternion(new Quaternion())}
+  })
+  bones.Hips.position.y-=.035*Math.sin(Math.PI*s.sideStep)/bones.Hips.parent.getWorldScale(new Vector3()).y
+  root.updateWorldMatrix(true,true)
+  for(const {side,target,rotation}of targets){
+   pinFoot(bones,side,target,new Vector3(0,0,-1).transformDirection(frame.matrixWorld))
+   const foot=bones[side+'Foot']
+   foot.quaternion.copy(foot.parent.getWorldQuaternion(new Quaternion()).invert().multiply(rotation))
+   foot.updateWorldMatrix(false,true)
+  }
+ }
  if(s.crouch){bones.Hips.position.y-=s.crouch;for(const side of ['Left','Right']){bones[`${side}UpLeg`]?.rotateX(-.65*(s.crouch/.18));bones[`${side}Leg`]?.rotateX(1.3*(s.crouch/.18))}}
  bones.Spine?.rotateX(s.lean)
  if(kind==='grating')applyFootSlip(bones,t-CASE_HIT,root.parent,{x:-.8,y:2.12})
@@ -207,9 +254,21 @@ export function applyCaseWorker(bones,frame,root,kind,t){
  }else if(t>CASE_HIT&&!retreatFall&&kind!=='grating'){const p=smooth((t-CASE_HIT)/.7);bones.LeftUpLeg?.rotateX(-.25*p);bones.RightUpLeg?.rotateX(-.3*p);bones.LeftLeg?.rotateX(.5*p);bones.RightLeg?.rotateX(.55*p)}
  root.updateWorldMatrix(true,true)
  if(s.held||['lathe','roller','filling'].includes(kind)&&t<CASE_HIT+.4){
-  lookAtWorkTarget(bones,frame.localToWorld(new Vector3(...s.tool)))
-  for(const [side,target]of [['Right',s.right],['Left',s.left]])anatomicalPalm(bones,side,frame.localToWorld(new Vector3(...target)),root,kind==='roller'?frame.localToWorld(new Vector3(side==='Right'?.36:-.36,1.47,.37)):undefined)
-  if(kind==='filling'){curlFingers(bones,'Left','open');curlFingers(bones,'Right',s.controlPress>.1?'point':'open')}
+  lookAtWorkTarget(bones,frame.localToWorld(new Vector3(...(s.look??s.tool))))
+  if(kind==='co2bank'){
+   const rotation=frame.getWorldQuaternion(new Quaternion()),toolRotation=new Euler(...s.toolRotation)
+   gripTool(bones,'Right',frame.localToWorld(new Vector3(...s.right)),new Vector3(0,1,0).applyEuler(toolRotation).applyQuaternion(rotation),new Vector3(-1,0,0).applyEuler(toolRotation).applyQuaternion(rotation),false,1.6)
+   gripTool(bones,'Left',frame.localToWorld(new Vector3(...s.left)),new Vector3(.2,1,-.2).normalize().applyQuaternion(rotation),new Vector3(1,0,0).applyQuaternion(rotation),false,1.6)
+  }else if(kind==='solvent'){
+   // 걸레로 닦기: 주먹을 쥐지 않고 손바닥을 펴서 걸레 위에 얹고 누른다(손가락은 모아서 앞으로, 살짝만 굽힘)
+   for(const [side,target]of [['Right',s.right],['Left',s.left]])wipePalm(bones,side,frame,target)
+  }else for(const [side,target]of [['Right',s.right],['Left',s.left]])anatomicalPalm(bones,side,frame.localToWorld(new Vector3(...target)),root,kind==='roller'?frame.localToWorld(new Vector3(side==='Right'?.36:-.36,1.47,.37)):undefined)
+  if(kind==='filling'){
+   const rest=(s.relaxed??0)*(1-smooth((t-CASE_HIT)/.3))
+   for(const [name,neutral]of armBase)bones[name].quaternion.slerp(neutral,rest)
+   curlFingers(bones,'Left',s.relaxed>.5?'relaxed':'open');curlFingers(bones,'Right',s.relaxed>.5?'relaxed':s.controlPress>.1?'point':'open')
+   root.updateWorldMatrix(true,true)
+  }
  }else if(t>=CASE_HIT){
   const release=kind==='filling'?11.6:toolRelease(kind)
   const blend=smooth((t-release)/.55)
@@ -218,7 +277,13 @@ export function applyCaseWorker(bones,frame,root,kind,t){
    {
     const pos=root.position.clone(),rotation=root.quaternion.clone()
     root.position.set(...work.position);root.rotation.set(...work.rotation);root.updateWorldMatrix(true,true)
-    anatomicalPalm(bones,side,frame.localToWorld(new Vector3(...target)),root)
+    if(kind==='co2bank'){
+     const rotation=frame.getWorldQuaternion(new Quaternion()),toolRotation=new Euler(...work.toolRotation)
+     const forward=side==='Right'?new Vector3(0,1,0).applyEuler(toolRotation):new Vector3(.2,1,-.2).normalize()
+     const fingers=side==='Right'?new Vector3(-1,0,0).applyEuler(toolRotation):new Vector3(1,0,0)
+     gripTool(bones,side,frame.localToWorld(new Vector3(...target)),forward.applyQuaternion(rotation),fingers.applyQuaternion(rotation),false,1.6)
+    }else if(kind==='solvent')wipePalm(bones,side,frame,target)
+    else anatomicalPalm(bones,side,frame.localToWorld(new Vector3(...target)),root)
     root.position.copy(pos);root.quaternion.copy(rotation);root.updateWorldMatrix(true,true)
    }
    const chain=['Arm','ForeArm','Hand'].map(name=>bones[side+name]),prior=chain.map(b=>b.quaternion.clone())
@@ -248,9 +313,17 @@ export function updateCaseMachine(model,kind,t){
  const s=caseMotionAt(kind,t),p=model.userData.parts
  if(p.tool){
   const released=Math.max(0,t-toolRelease(kind)),at=caseMotionAt(kind,Math.min(t,toolRelease(kind)))
-  const radius=kind==='roof'?.26:.10
-  p.tool.position.set(at.tool[0]+released*.75,Math.max(radius,at.tool[1]-.5*9.8*released*released),at.tool[2]-Math.min(.8,released*.9))
+  const radius=kind==='roof'?.26:kind==='solvent'?.012:.10
+  // 놓친 공구는 떨어지면서 조금 밀려 나가다 바닥 마찰로 곧 멈춘다(계속 미끄러지지 않음)
+  const slide=1-Math.exp(-2.2*released)
+  p.tool.position.set(at.tool[0]+.34*slide,Math.max(radius,at.tool[1]-.5*9.8*released*released),at.tool[2]-.4*slide)
   p.tool.rotation.set(at.toolRotation[0]+Math.min(released,1)*2,at.toolRotation[1],at.toolRotation[2]+Math.min(released,1)*1.6)
+  // 걸레는 천이라 뒤집혀 서지 않고 펄럭이며 바닥에 납작하게 내려앉는다
+  if(kind==='solvent'&&released>0)p.tool.rotation.set(.5*Math.sin(Math.min(released,.6)*5)*(1-Math.min(1,released/.6)),.8*Math.min(released,1),0)
+  // 난로: 놓친 신너 통은 난로를 지나치지 않고 작업자 발 앞으로 떨어져 주둥이가 작업자 쪽을 향한 채 옆으로 눕는다
+  if(kind==='stove'&&released>0){const u=Math.min(1,released/.42),land=smooth((released-.42)/.25)
+   p.tool.position.set(at.tool[0]+STOVE_CAN_LAND[0]*u,Math.max(.065,at.tool[1]-4.9*released*released),at.tool[2]+(STOVE_CAN_LAND[2]-at.tool[2])*u)
+   p.tool.rotation.set(at.toolRotation[0]+(Math.PI/2-at.toolRotation[0])*Math.min(1,u*1.1),0,.35*land)}
   if(released>0&&['roof','grating'].includes(kind)){
    const settle=smooth((released-.85)/.45),travel=Math.min(released,1.3)
    p.tool.rotation.x*=1-settle;p.tool.rotation.z*=1-settle
@@ -264,12 +337,13 @@ export function updateCaseMachine(model,kind,t){
  if(p.service_hose&&p.service_hose.userData.time!==t){
   p.tool.updateMatrix();const end=new Vector3(0,kind==='washer'?-.08:-.055,kind==='washer'?.06:0).applyMatrix4(p.tool.matrix).toArray()
   const start=kind==='washer'?[1.08,.45,.6]:[-.12,1,.455]
-  const points=kind==='washer'?[start,[.88,.10,.85],[.62,.025,1.1],[.20,.025,1.18],[end[0],Math.max(.08,end[1]*.55),end[2]+.13],end]:[start,[-.24,.75,.65],[-.45,.025,1.14],[-.18,.025,1.3],[end[0],Math.max(.08,end[1]*.5),end[2]+.18],end]
+  const points=kind==='washer'?[start,[.88,.10,.85],[.62,.025,1.1],[.20,.025,1.18],[end[0],Math.max(.08,end[1]*.55),end[2]+.13],end]:[start,[-.12,1.06,.56],[-.15,1.0,.70],[-.32,.72,.78],[-.45,.025,1.14],[-.18,.025,1.3],[end[0]-.04,.55,Math.max(.78,end[2]+.3)],[end[0],end[1]-.1,Math.max(.68,end[2]+.16)],end]
   p.service_hose.geometry.dispose();p.service_hose.geometry=cableGeometry(points);p.service_hose.userData.time=t
  }
  if(p.sanding){p.sanding.visible=true;p.sanding.position.set(...caseMotionAt('stove',Math.min(t,2.999)).tool)}
  if(p.wrapped_strip){p.wrapped_strip.visible=s.wrap>0;p.wrapped_strip.position.set(s.tool[0],1.17,0);p.wrapped_strip.rotation.x=-s.wrap*4;p.wrapped_strip.scale.x=Math.max(.01,s.wrap)}
  if(kind==='lathe'&&s.strip){p.tool.rotation.set(0,0,0);p.tool.getObjectByName('sand_strip')?.userData.update(s.strip.upper,s.strip.lower)}
+ if(kind==='solvent')p.tool.getObjectByName('wipe_cloth')?.userData.update(t,t<toolRelease(kind)?1:0)
  if(kind==='roller'){p.tool.scale.z=1-.5*s.drawIn;p.tool.getObjectByName('rag')?.userData.update(t,s.drawIn)}
  if(kind==='lathe'&&p.rotor){p.rotor.rotation.x=s.rotor;p.rotor.position.set(0,1.17*(1-Math.cos(s.rotor)), -1.17*Math.sin(s.rotor))}
  if(kind==='roller')for(const [name,z,sign]of [['rotor',.12,1],['rotor2',-.28,-1]]){const a=sign*s.rotor;p[name].rotation.x=a;p[name].position.set(0,1.12-1.12*Math.cos(a)+z*Math.sin(a),z-1.12*Math.sin(a)-z*Math.cos(a))}

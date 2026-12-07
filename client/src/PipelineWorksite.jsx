@@ -4,6 +4,7 @@ import {Text} from '@react-three/drei'
 import {Group,MeshStandardMaterial,CylinderGeometry,TorusGeometry} from 'three'
 import {detailBuilder} from './referenceProps.js'
 import {pipelineFallAt} from './pipelineFall.js'
+import {PIPELINE_COLLIDERS} from './pipelineAccess.js'
 const STILL=()=>0
 function build(){
  const root=new Group(),b=detailBuilder(root,'pipeline'),steel=new MeshStandardMaterial({color:'#a0a9ab',metalness:.75,roughness:.42}),dark=new MeshStandardMaterial({color:'#384143',metalness:.6,roughness:.6}),paint=new MeshStandardMaterial({color:'#a4afb1',metalness:.65,roughness:.46})
@@ -57,13 +58,15 @@ function build(){
  b.tube(paint,[[-1.4,1.71,.25],[-1.4,1.71,.62],[-1.33,1.71,.72],[-1.16,1.71,.72]],.10)
  b.cyl(steel,.145,.04,[-1.4,1.71,.25],[Math.PI/2,0,0])
  b.box(dark,[.28,.11,.20],[-1.4,1.66,1.05])
- // Access steps on the outer deck, away from the opening.
+ const stairs=new Group();stairs.name='climb_stairs';root.add(stairs)
+ const access=detailBuilder(stairs,'pipeline_stairs')
  for(let i=0;i<4;i++){
   const y=.29+i*.29,z=2.55-i*.25
-  for(const side of [-1,1])b.box(dark,[.035,.12,.32],[-1.2+side*.32,y-.03,z])
-  for(let j=0;j<9;j++)b.box(steel,[.60,.025,.012],[-1.2,y,z-.14+j*.035])
-  b.box(yellow,[.66,.045,.025],[-1.2,y,z+.15])
+  for(const side of [-1,1])access.box(dark,[.035,.12,.32],[-1.2+side*.32,y-.03,z])
+  for(let j=0;j<9;j++)access.box(steel,[.60,.025,.012],[-1.2,y,z-.14+j*.035])
+  access.box(yellow,[.66,.045,.025],[-1.2,y,z+.15])
  }
+ access.finish();root.userData.collisionBoxes=PIPELINE_COLLIDERS
  b.finish();return root
 }
 export default function PipelineWorksite({clock=STILL,nodes={}}){

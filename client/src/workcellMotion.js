@@ -1,4 +1,6 @@
 import {dispatchCycle,createDispatchTools,updateDispatchWorker} from './dispatchMotion.js'
+import {packingCycle,createPackingTools,updatePackingWorker} from './packingMotion.js'
+import {grindingCycle,createGrindingTools,updateGrindingWorker} from './grindingMotion.js'
 import { cleaningCycle, createCleaningTools, updateCleaningWorker } from './cleaningMotion.js'
 import { conveyorCycle, conveyorStationCycle, addConveyorStation, createConveyorTools, updateConveyorWorker } from './conveyorMotion.js'
 import { Group, Mesh, MeshStandardMaterial, BoxGeometry, CylinderGeometry, Vector3, Shape, ExtrudeGeometry } from 'three'
@@ -12,6 +14,8 @@ const lerp=(a,b,f)=>a+(b-a)*f
 // One clock controls both the machine and its assigned worker. Hazard actors
 // retain the separate assessment state/LOTO controller.
 export function workcellCycle(kind,time,phase=0,operation=null){
+  if(kind==='shipping_packing')return packingCycle(time,phase)
+  if(kind==='grinding')return grindingCycle(time,phase)
   if(kind==='line_dispatch')return dispatchCycle(time)
   if(kind==='cleaning')return cleaningCycle(operation.config,time)
   if(kind.startsWith('conveyor_'))return conveyorStationCycle(operation??{kind,phase},time)
@@ -60,6 +64,8 @@ export function updateOperationMachine(model,operation,time,dt){
   return c
 }
 export function createOperationTools(kind){
+  if(kind==='shipping_packing')return createPackingTools()
+  if(kind==='grinding')return createGrindingTools()
   if(kind==='line_dispatch')return createDispatchTools()
   if(kind==='cleaning')return createCleaningTools()
   if(kind.startsWith('conveyor_'))return createConveyorTools()
@@ -89,6 +95,8 @@ export function createOperationTools(kind){
 const v=new Vector3(),r=new Vector3(),l=new Vector3(),point=new Vector3(),end=new Vector3(),axis=new Vector3(0,0,1)
 function place(root,obj,frame,p){v.set(...p);frame.localToWorld(v);root.worldToLocal(v);obj.position.copy(v)}
 export function updateOperator(root,worker,bones,operation,time){
+  if(operation.kind==='shipping_packing')return updatePackingWorker(root,worker,bones,operation,time)
+  if(operation.kind==='grinding')return updateGrindingWorker(root,worker,bones,operation,time)
   if(operation.kind==='line_dispatch')return updateDispatchWorker(root,worker,bones,operation,time)
   if(operation.kind==='cleaning')return updateCleaningWorker(root,worker,bones,operation,time)
   if(operation.kind.startsWith('conveyor_'))return updateConveyorWorker(root,worker,bones,operation,time)

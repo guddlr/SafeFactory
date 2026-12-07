@@ -3,6 +3,21 @@ import { curlFingers, gripTool, PALM_GRIP, pointAtControl } from './handGrip.js'
 import { lookAtWorkTarget } from './workerPose.js'
 
 export function inspectionProgram(spec) {
+  if(spec.task==='panel_inspection')return [
+    {do:'face',to:[0,.35]},
+    {do:'play',clip:'idle',dur:4,inspection:'point',target:[0,1.35,.3],localTarget:true},
+    {do:'play',clip:'idle',dur:5,inspection:'write'},
+    {do:'play',clip:'idle',dur:3,inspection:'point',target:[.15,.8,.3],localTarget:true},
+    {do:'play',clip:'idle',dur:4,inspection:'write'},
+  ]
+  if(spec.task==='stack_inspection')return [
+    {do:'walk',to:[1.3,.7]}, {do:'face',to:[0,.2]},
+    {do:'play',clip:'idle',dur:4,inspection:'point',target:[0,1.45,.2],localTarget:true},
+    {do:'play',clip:'idle',dur:5,inspection:'write'},
+    {do:'walk',to:[1.3,-.5]}, {do:'face',to:[0,0]},
+    {do:'play',clip:'idle',dur:4,inspection:'point',target:[0,1.8,0],localTarget:true},
+    {do:'play',clip:'idle',dur:5,inspection:'write'},
+  ]
   const [x, , z] = spec.pos
   const steps = [{ do: 'play', clip: 'idle', dur: z < -5 ? 1 : 5 }]
   for (const dz of [0, 1.4]) {
@@ -55,6 +70,7 @@ export function updateInspection(root, worker, bones, step, time, scale = 1) {
   let look = worker.localToWorld(new Vector3(0, 1.5, 3))
   if (step.inspection === 'point') {
     const target = new Vector3(...step.target)
+    if(step.localTarget)worker.parent.localToWorld(target)
     look = target
     const handTarget = worker.localToWorld(new Vector3(-.18 * scale, 1.45 * scale, .62 * scale))
     handTarget.lerp(rest, 1 - blend)

@@ -391,27 +391,6 @@
      },
      "anim": "inspect",
      "name": "조립·검사 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      0.68
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "workbench",
-      "phase": 8.599999999999998,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "조립·검사 담당 2"
     }
    ]
   },
@@ -491,27 +470,6 @@
      },
      "anim": "inspect",
      "name": "조립·검사 담당"
-    },
-    {
-     "model": "characters/worker.glb",
-     "pos": [
-      -0.25,
-      0,
-      0.68
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "workbench",
-      "phase": 12.299999999999997,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "조립·검사 담당 2"
     }
    ]
   },
@@ -593,28 +551,6 @@
      },
      "anim": "inspect",
      "name": "용접 담당",
-     "task": "welding_seam"
-    },
-    {
-     "model": "characters/worker_weld.glb",
-     "pos": [
-      0.1,
-      0,
-      0.46
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "welding_zone",
-      "phase": 8.599999999999998,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "용접 담당 2",
      "task": "welding_seam"
     }
    ]
@@ -711,28 +647,6 @@
      "anim": "inspect",
      "name": "용접 담당",
      "task": "welding_seam"
-    },
-    {
-     "model": "characters/worker_weld.glb",
-     "pos": [
-      0.1,
-      0,
-      0.46
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "welding_zone",
-      "phase": 12.299999999999997,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "용접 담당 2",
-     "task": "welding_seam"
     }
    ]
   },
@@ -827,28 +741,6 @@
      },
      "anim": "inspect",
      "name": "용접 담당",
-     "task": "welding_seam"
-    },
-    {
-     "model": "characters/worker_weld.glb",
-     "pos": [
-      0.1,
-      0,
-      0.46
-     ],
-     "yaw": 180,
-     "nodes": {
-      "hair": false,
-      "helmet": true,
-      "harness": false
-     },
-     "operation": {
-      "kind": "welding_zone",
-      "phase": 0.0,
-      "lane": 1
-     },
-     "anim": "inspect",
-     "name": "용접 담당 2",
      "task": "welding_seam"
     }
    ]
