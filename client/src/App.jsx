@@ -5,6 +5,8 @@ import HintNotebook from './HintNotebook.jsx'
 import { HintPanel, InvestigationScene, InspectionFocus, PlatformReplacement, ProximityInteraction, DialogueCamera, Dialogue, ForemanDialogue } from './Investigation.jsx'
 import { investigationTargets, freshInvestigation, hintsFor, canSelectTarget, clueTarget, safetyTasks, taskBlock, actionBlock, investigationComplete, foremanFor, foremanLocation, supplyAvoid } from './scenarioHints.js'
 import { retryState } from './endingReview.js'
+import { makeTracker } from './sessionApi.js'
+import { judgeReportLocal, ENDING_TEXT } from './reportRules.js'
 import ConveyorLine from './ConveyorLine.jsx'
 import Housekeeping from './Housekeeping.jsx'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -344,6 +346,9 @@ export default function App() {
   const actionTimer = useRef(null)
   const busy = useRef(false)
   const submitted = useRef(false)
+  // 행동 API (sessionApi.js): 시도마다 tracker 하나. 단서·조치·요청·보고를 서버에 기록하고 엔딩은 서버가 확정한다.
+  const tracker = useRef(null)
+  const [reportBusy, setReportBusy] = useState(false)
   useEffect(() => () => clearTimeout(actionTimer.current), [])
   // 사고 유형 체험이면 사례 id 로 맵 틀을 변형 (caseVariant.js)
   const sc = useMemo(
@@ -376,15 +381,25 @@ export default function App() {
     return()=>window.removeEventListener('keydown',down,true)
   },[phase,showNotebook,showSettings,showInvestigation,round.selected,confirmAction])
 
+  const caseIdOf = () => accCase?.id ?? sc.explain.case?.id ?? sc.explain.case?.boardno
+  useEffect(() => {
+    if (phase !== 'play' || tracker.current?.startedAt === round.startedAt) return
+    tracker.current = makeTracker({ scenarioId: sc.id, caseId: caseIdOf(), startedAt: round.startedAt }, tracker.current)
+  }, [phase, round.startedAt, sc.id])
+  const track = body => tracker.current?.send(body) ?? Promise.resolve({ error: 'offline', message: '서버에 연결할 수 없습니다.' })
+
   const setSelected = (key) => {
     if (phase !== 'play' || key && (busy.current || !canSelectTarget(sc,key))) return
     const recordClues=key==='records'?(hintsFor(sc)?.clues.filter(c=>clueTarget(c)==='records')??[]):[]
+    recordClues.filter(c=>!round.investigation?.seen?.[c.id]).forEach(c=>track({type:'clue',target:'records',clueId:c.id}))
+    if(key==='foreman')setRound(r=>({...r,reportFeedback:null}))
     setRound(r => ({ ...r, selected:key, investigation:{...(r.investigation??freshInvestigation()),activeClue:null,seen:{...r.investigation?.seen,...Object.fromEntries(recordClues.map(c=>[c.id,Date.now()]))}} }))
     if(key)setShowInvestigation(true)
   }
   const readClue = id => {
     const clue=hintsFor(sc)?.clues.find(c=>c.id===id)
     if(!clue || phase!=='play')return
+    if(!round.investigation?.seen?.[id])track({type:'clue',target:clueTarget(clue),clueId:id})
     setRound(r=>({...r,selected:clueTarget(clue),investigation:{...(r.investigation??freshInvestigation()),activeClue:id,seen:{...r.investigation?.seen,[id]:Date.now()}}}))
   }
   const requestTask = id => {
@@ -392,6 +407,7 @@ export default function App() {
     if(id==='verify'&&(!showInvestigation||round.selected!=='foreman'))return
     const task=safetyTasks(sc).find(t=>t.id===id)
     if(!task||taskBlock(sc,round,task))return
+    if(id!=='verify')track({type:'task',target:id})
     const r=round
       const next={...r,message:task.message,instructed:r.instructed||id==='stop',investigation:{...(r.investigation??freshInvestigation()),checks:{...r.investigation?.checks,[id]:Date.now()}}}
       // The scored stop action remains a real action in cases which require it.
@@ -401,14 +417,16 @@ export default function App() {
       }
       if(investigationComplete(sc,next))next.completedAt=Date.now()
       setRound(next)
-      if(id==='verify'&&next.completedAt){setShowInvestigation(false);finish(true,next)}
   }
 
-  const finish = (solved, r) => {
+  // ending: { kind: prevented|abandoned, source: server|local, evidence? } — 서버가 확정한 엔딩을 결과 화면(A)으로 넘긴다
+  const finish = (ending, r) => {
     if (submitted.current || busy.current) return
     submitted.current = true
+    const solved = ending.kind === 'prevented', ids = ending.source === 'server' ? tracker.current?.ids() : null
     const res = {
-      attemptId: crypto.randomUUID(), caseId: accCase?.id ?? sc.explain.case?.id ?? sc.explain.case?.boardno,
+      attemptId: ids?.attemptId ?? crypto.randomUUID(), sessionId: ids?.sessionId ?? null, ending,
+      caseId: caseIdOf(),
       id: sc.id, title: sc.title, sif: sc.hazard.sif, solved,
       penalties: r.penalties, score: scenarioScore(r.penalties, solved),
       seconds: Math.round(((r.completedAt ?? Date.now()) - r.startedAt) / 1000), log: r.log,
@@ -429,6 +447,7 @@ export default function App() {
     const spec = key === 'hazard' ? sc.hazard : sc.props[+key.slice(1)]
     const label=actionLabel(spec,actionId,key==='hazard'?round.nodes:spec.nodes)
     const { result, penalty, fix } = judge(target, actionId, sc.hazard, round.nodes)
+    track({ type: 'fix', target: 'hazard', action: actionId })
     const next = {
       ...round,
       penalties: round.penalties + penalty,
@@ -468,7 +487,31 @@ export default function App() {
     return result
   }
 
-  const skip = () => { if (!round.completedAt) finish(false, round) }
+  // 보고·포기: 서버 응답을 기다려 엔딩을 확정한다. 서버가 꺼져 있으면 같은 규칙의 임시 판정.
+  const settle = async (body, local) => {
+    if (phase !== 'play' || busy.current || submitted.current || reportBusy) return
+    setReportBusy(true)
+    const res = await track(body)
+    setReportBusy(false)
+    let out
+    if (res && !res.error) out = { ...res, source: 'server' }
+    else if (res?.error === 'offline') out = { ...local(), source: 'local' }
+    else { setRound(r => ({ ...r, reportFeedback: res?.message ?? '보고를 처리하지 못했습니다.' })); return }
+    if (!out.ending) {
+      // 할 일이 남았으면 작업반장이 거부한다: 남은 일을 알려 주고 플레이는 계속
+      const left = todoList(sc, round).filter(t => !t.done && t.kind !== 'foreman').map(t => t.label)
+      const refusal = left.length ? `${out.message} 남은 일: ${left.join(', ')}` : out.message
+      setRound(r => ({ ...r, message: refusal, reportFeedback: refusal })); return
+    }
+    const ending = { kind: out.ending.kind, source: out.source, evidence: out.ending.evidence ?? [] }
+    const r = ending.kind === 'prevented'
+      ? { ...round, completedAt: Date.now(), investigation: { ...round.investigation, checks: { ...round.investigation?.checks, verify: Date.now() } } }
+      : round
+    setRound(r); setShowInvestigation(false); finish(ending, r)
+  }
+  // 작업반장 최종 확인 = 보고. 할 일을 모두 마쳤으면 예방 엔딩 (근거 고르기는 없음, reportRules.js EVIDENCE_NEEDED)
+  const report = () => settle({ type: 'report', evidence: [] }, () => judgeReportLocal(sc, round, []))
+  const skip = () => { if (!round.completedAt) settle({ type: 'give_up' }, () => ({ ending: { kind: 'abandoned' } })) }
 
   const goNext = () => {
     if (idx + 1 >= EXAM_COUNT) { setPhase('done'); return }
@@ -734,7 +777,7 @@ export default function App() {
         </section>
       </div>}
       {phase==='play'&&showNotebook&&<HintNotebook todo={todoList(sc,round)} sc={sc} round={round} onClose={()=>setShowNotebook(false)} onHelp={()=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),helpLevel:Math.min(3,(r.investigation?.helpLevel??0)+1)}}))}/>}
-      {phase==='play'&&showInvestigation&&round.selected==='foreman'&&<ForemanDialogue sc={sc} round={round} onTask={requestTask} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
+      {phase==='play'&&showInvestigation&&round.selected==='foreman'&&<ForemanDialogue sc={sc} round={round} busy={reportBusy} feedback={round.reportFeedback} onReport={report} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
       {phase==='play'&&showInvestigation&&round.selected==='witness'&&<Dialogue key={sc.id} sc={sc} round={round} onRead={readClue} onTask={requestTask} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
       {phase==='play'&&showInvestigation&&round.selected==='records'&&<HintPanel sc={sc} round={round} onSelect={setSelected} onRead={readClue} onTask={requestTask}
         onClose={()=>{setShowInvestigation(false);setSelected(null)}}
@@ -842,7 +885,7 @@ export default function App() {
             <span>조치 <b>{todoList(sc,round).filter(t=>t.done).length}/{todoList(sc,round).length}</b></span>
             <span>점수 <b>{scenarioScore(round.penalties, true)}</b>/{POINTS_PER_SCENARIO}</span>
           </div>}
-          {!panelOpen && round.completedAt && <button style={{ ...btnPrimary, marginTop: 10, width: '100%' }} onClick={() => finish(true, round)}>해설 보기 →</button>}
+          {!panelOpen && round.completedAt && <button style={{ ...btnPrimary, marginTop: 10, width: '100%' }} onClick={() => finish({ kind: 'prevented', source: tracker.current?.ids() ? 'server' : 'local' }, round)}>해설 보기 →</button>}
           {panelOpen && <>
           <p className="interaction-instructions">단서 {Object.keys(round.investigation?.seen??{}).length}/6</p>
           {isCase ? (
@@ -859,7 +902,7 @@ export default function App() {
             <div style={successBox}>
               <b>✓ 안전 조치 완료</b>
               <div style={{ marginTop: 5, lineHeight: 1.6 }}>변경된 현장을 둘러본 뒤 해설을 확인하세요.</div>
-              <button style={{ ...btnPrimary, marginTop: 10, width: '100%' }} onClick={() => finish(true, round)}>해설 보기 →</button>
+              <button style={{ ...btnPrimary, marginTop: 10, width: '100%' }} onClick={() => finish({ kind: 'prevented', source: tracker.current?.ids() ? 'server' : 'local' }, round)}>해설 보기 →</button>
             </div>
           ) : (
             <div className="todo-block">
@@ -890,9 +933,13 @@ export default function App() {
       {phase === 'solved' && lastResult && (
         <div style={overlay}>
           <div style={{ ...card, width: 560 }}>
-            <div style={{ fontSize: 22, fontWeight: 800, color: lastResult.solved ? '#2e7d4f' : '#c0392b' }}>
-              {lastResult.solved ? '해결했습니다' : '포기한 구역'} · {lastResult.score} / {POINTS_PER_SCENARIO}점
+            {(() => { const e = ENDING_TEXT[lastResult.ending?.kind] ?? ENDING_TEXT[lastResult.solved ? 'prevented' : 'abandoned']; return <>
+            <div data-ending={lastResult.ending?.kind} style={{ fontSize: 22, fontWeight: 800, color: e.color }}>
+              {e.title} · {lastResult.score} / {POINTS_PER_SCENARIO}점
             </div>
+            <div style={{ fontSize: 14, margin: '4px 0' }}>{e.line}</div>
+            {lastResult.ending?.source === 'local' && <div style={{ fontSize: 12, color: '#a06000' }}>서버에 연결되지 않아 화면에서 임시로 판정했습니다. 기록은 저장되지 않았습니다.</div>}
+            </> })()}
             <div style={{ fontSize: 13, color: '#666' }}>
               {sc.title} · 감점 {lastResult.penalties} · {lastResult.seconds}초
             </div>

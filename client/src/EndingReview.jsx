@@ -12,7 +12,9 @@ export default function EndingReview({ sc, result }) {
     const timer = setTimeout(() => controller.abort(), 18000)
     fetch('/api/reviews', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-      body: JSON.stringify({ attemptId: result.attemptId, scenarioId: sc.id, caseId: result.caseId, solved: result.solved, seconds: result.seconds, log: result.log.map(({ target, action }) => ({ target, action })) }),
+      body: JSON.stringify({ attemptId: result.attemptId, scenarioId: sc.id, caseId: result.caseId, solved: result.solved, seconds: result.seconds, log: result.log.map(({ target, action }) => ({ target, action })),
+        // 행동 API로 확정된 시도면 서버가 이 세션의 확정 엔딩을 읽는다 (sessions.py)
+        ...(result.sessionId ? { sessionId: result.sessionId, ending: result.ending?.kind } : {}) }),
     }).then(async r => {
       if (!r.ok) throw new Error('review unavailable')
       const data = await r.json()

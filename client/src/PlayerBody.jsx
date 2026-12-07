@@ -67,6 +67,8 @@ export default function PlayerBody({ eye = 1.6 }) {
 
   const fwd = useMemo(() => new Vector3(), [])
   const jumpKind = useRef('stand'), wasAir = useRef(false)
+  // 3인칭에서 몸 전체가 바라보는 방향 (가는 쪽으로 부드럽게 돈다)
+  const bodyYaw = useRef(null)
   const v = useMemo(() => ({ f: new Vector3(), r: new Vector3(), u: new Vector3(), palm: new Vector3(), x: new Vector3(), z: new Vector3(), fingers: new Vector3(), across: new Vector3() }), [])
   useFrame(({ camera }, dt) => {
     const g = group.current
@@ -76,7 +78,9 @@ export default function PlayerBody({ eye = 1.6 }) {
     const { mixer, clips, bones } = rig
     // 걷기·달리기 섞기: 0 → 걷는 속도까지 서기→걷기, 그 위로 걷기→달리기
     const s = player.speed, inAir = player.air > 0.01
-    const back = Math.abs(player.moveYaw) > 2.0 && s > 0.3
+    const third = player.view === 'third'
+    // 3인칭은 몸 전체를 가는 쪽으로 돌려 앞으로 걷는다 (뒷걸음·옆걸음 없음)
+    const back = !third && Math.abs(player.moveYaw) > 2.0 && s > 0.3
     const move = smooth(0.15, 1.2, s), runW = smooth(WALK_SPEED * 1.05, RUN_SPEED * 0.9, s)
     // 점프: 뛰는 순간 움직이고 있었으면 달리기 점프, 서 있었으면 제자리 점프.
     // 공중 구간은 위로 솟는 속도로 진행도를 정해(0 = 발 뗌, 0.5 = 꼭대기, 1 = 착지) 그 시간의 자세를 보이고,
@@ -105,16 +109,27 @@ export default function PlayerBody({ eye = 1.6 }) {
     mixer.update(Math.min(dt, 0.1))
 
     // 몸 위치·방향: 1인칭은 카메라가 머리 바로 앞에 오도록 몸을 뒤로, 3인칭은 눈 바로 아래에 몸 전체를 세운다
-    const third = player.view === 'third', behind = third ? 0.05 : 0.15
+    const behind = third ? 0.05 : 0.15
     fwd.set(Math.sin(player.yaw), 0, Math.cos(player.yaw))
     g.position.set(player.feet[0] - fwd.x * behind, player.feet[1], player.feet[2] - fwd.z * behind)
-    g.rotation.y = player.yaw
-
-    // 옆걸음·뒷걸음: 골반(다리)은 가는 쪽으로 틀고 상체는 다시 앞을 보게
-    let twist = 0
-    if (s > 0.3) twist = back ? Math.atan2(Math.sin(player.moveYaw - Math.PI), Math.cos(player.moveYaw - Math.PI)) : player.moveYaw
-    twist = Math.max(-1.1, Math.min(1.1, twist)) * move
-    if (bones.Hips && twist) { bones.Hips.rotateY(twist); bones.Spine?.rotateY(-twist * 0.55); bones.Spine1?.rotateY(-twist * 0.45) }
+    if (third) {
+      // 3인칭: 움직이는 동안 몸 전체(머리·상체·다리)를 이동 방향으로 부드럽게 돌린다. 멈추면 마지막 방향 그대로 선다
+      if (bodyYaw.current == null) bodyYaw.current = player.yaw
+      if (s > 0.3) {
+        const goal = player.yaw + player.moveYaw
+        const d = Math.atan2(Math.sin(goal - bodyYaw.current), Math.cos(goal - bodyYaw.current))
+        bodyYaw.current += d * Math.min(1, dt * 10)
+      }
+      g.rotation.y = bodyYaw.current
+    } else {
+      bodyYaw.current = player.yaw
+      g.rotation.y = player.yaw
+      // 1인칭 옆걸음·뒷걸음: 골반(다리)은 가는 쪽으로 틀고 상체는 다시 앞을 보게 (시야가 돌지 않게)
+      let twist = 0
+      if (s > 0.3) twist = back ? Math.atan2(Math.sin(player.moveYaw - Math.PI), Math.cos(player.moveYaw - Math.PI)) : player.moveYaw
+      twist = Math.max(-1.1, Math.min(1.1, twist)) * move
+      if (bones.Hips && twist) { bones.Hips.rotateY(twist); bones.Spine?.rotateY(-twist * 0.55); bones.Spine1?.rotateY(-twist * 0.45) }
+    }
 
     // 1인칭 팔: 걷기 동작 그대로면 팔이 옆구리에 늘어져 시야 끝에 손 하나만 어색하게 걸린다.
     // 서서 앞을 볼 때는 두 손을 시야 아래쪽 앞에 가볍게 들고(손가락은 살짝 굽힘),
