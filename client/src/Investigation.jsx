@@ -147,8 +147,9 @@ export function Dialogue({sc,round,onRead,onTask,onClose}){
   </section>
 }
 
-export function ForemanDialogue({sc,round,onTask,onClose}){
-  const task=safetyTasks(sc).find(t=>t.id==='verify'),reason=taskBlock(sc,round,task)
+// 작업반장 최종 확인 = 행동 API 보고(report). 할 일을 모두 마쳤으면 예방 엔딩으로 끝나고,
+// 남은 일이 있으면 작업반장이 거부한다(feedback). 거부돼도 플레이는 계속된다 (App.jsx report).
+export function ForemanDialogue({sc,round,busy,feedback,onReport,onClose}){
   useEffect(()=>{
     const down=e=>{if(e.code==='Escape'){e.preventDefault();onClose()}}
     window.addEventListener('keydown',down)
@@ -156,8 +157,9 @@ export function ForemanDialogue({sc,round,onTask,onClose}){
   },[onClose])
   return <section className="dialogue-screen" aria-label="작업반장과 대화">
     <div className="dialogue-top">작업반장 · 최종 확인<button onClick={onClose}>대화 종료 · Esc</button></div>
-    <div className="dialogue-subtitles"><small>작업반장</small><p>{reason?'먼저 현장 작업과 설비 조치를 마쳐 주세요. '+reason:'설비 조치를 마쳤군요. 작업 조건과 점검 결과를 최종 확인하겠습니다.'}</p>
-      <div className="dialogue-actions"><button data-task="verify" disabled={!!reason||!!round.pending} onClick={()=>onTask('verify')}>최종 확인 요청 · 체험 완료</button></div>
+    <div className="dialogue-subtitles"><small>작업반장</small>
+      <p role="status" aria-live="polite" className={feedback?'foreman-refusal':undefined}>{feedback??'현장 작업과 설비 조치를 모두 마쳤으면 최종 확인을 요청하게. 하나라도 남아 있으면 확인해 줄 수 없네.'}</p>
+      <div className="dialogue-actions"><button data-task="verify" disabled={!!round.pending||busy} onClick={onReport}>최종 확인 요청 · 체험 완료</button></div>
     </div>
   </section>
 }
