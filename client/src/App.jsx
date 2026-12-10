@@ -27,6 +27,8 @@ import Stairs from './Stairs.jsx'
 import { climbFor } from './climb.js'
 import { todoList, pendingFixes } from './todoList.js'
 import { CameraStart, Factory, MapObject, Zones } from './Scene3D.jsx'
+import PodCoach from './PodCoach.jsx'
+import { CoachChat, CoachCheck, CoachReport, CoachTimeline } from './Coach.jsx'
 import { ACTIONS, POINTS_PER_SCENARIO, PASS_SCORE, equipmentActionsFor, applyFix, finalResult, isFixed, judge, scenarioScore } from './exam.js'
 import { actionLabel } from './actionLabels.js'
 import { ACTION_DURATION_MS } from './actionMotion.js'
@@ -348,6 +350,18 @@ export default function App() {
   const submitted = useRef(false)
   // 행동 API (sessionApi.js): 시도마다 tracker 하나. 단서·조치·요청·보고를 서버에 기록하고 엔딩은 서버가 확정한다.
   const tracker = useRef(null)
+  const [chat,setChat] = useState(false)
+  const [coachTarget,setCoachTarget] = useState('')
+  const openCoach = () => {
+    if(round.completedAt||round.pending||reportBusy)return
+    const nearbyPoint=actionPoints.find(p=>p.id===nearby?.use)
+    const subject=showInvestigation ? round.selected : nearby?.use??nearby?.talk
+    setCoachTarget(({records:'기록·점검표',witness:'작업자',foreman:'작업반장'})[subject]??nearbyPoint?.target??sc.hazard.name??sc.title)
+    setShowNotebook(false);setShowInvestigation(false);setSupplyMenu(false);setChat(true)
+  }
+  const recordCheck = useCallback((id,quiz) => {
+    setResults(rs=>rs.map(r=>r.attemptId===id?{...r,coachCheck:quiz,checkReady:true}:r))
+  },[])
   const [reportBusy, setReportBusy] = useState(false)
   useEffect(() => () => clearTimeout(actionTimer.current), [])
   // 사고 유형 체험이면 사례 id 로 맵 틀을 변형 (caseVariant.js)
@@ -356,10 +370,14 @@ export default function App() {
     [idx, mode, accCase],
   )
   const lastResult = results[results.length - 1]
-  useEffect(()=>{setShowNotebook(false);setShowSettings(false)},[sc.id,phase])
+  useEffect(()=>{setShowNotebook(false);setShowSettings(false);setChat(false)},[sc.id,phase])
   useEffect(()=>{
     if(phase!=='play')return
     const down=e=>{
+      if(chat)return
+      if(e.code==='KeyQ'&&!e.repeat&&!showSettings&&!confirmAction&&!round.completedAt&&!round.pending&&!reportBusy&&!e.target?.closest?.('input,textarea,select')){
+        e.preventDefault();e.stopImmediatePropagation();openCoach();return
+      }
       if(e.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return
       // Esc: 다른 창(힌트·대화·점검표·조사)이 없을 때 설정 창을 열고 닫는다
       if(showSettings){
@@ -379,7 +397,7 @@ export default function App() {
     }
     window.addEventListener('keydown',down,true)
     return()=>window.removeEventListener('keydown',down,true)
-  },[phase,showNotebook,showSettings,showInvestigation,round.selected,confirmAction])
+  },[phase,chat,showNotebook,showSettings,showInvestigation,round.selected,round.completedAt,round.pending,reportBusy,confirmAction])
 
   const caseIdOf = () => accCase?.id ?? sc.explain.case?.id ?? sc.explain.case?.boardno
   useEffect(() => {
@@ -430,7 +448,8 @@ export default function App() {
       id: sc.id, title: sc.title, sif: sc.hazard.sif, solved,
       penalties: r.penalties, score: scenarioScore(r.penalties, solved),
       seconds: Math.round(((r.completedAt ?? Date.now()) - r.startedAt) / 1000), log: r.log,
-      investigation: r.investigation,
+      investigation: r.investigation, hints:r.hints??[], startedAt:r.startedAt,
+      clueLabels:Object.fromEntries((hintsFor(sc)?.clues??[]).map(c=>[c.id,c.title])),
     }
     setResults((rs) => [...rs, res])
     setPhase('solved')
@@ -706,7 +725,7 @@ export default function App() {
         </>}
         {/* 관리자 목록은 화면을 가리므로 그동안 뒤의 현장을 만들지·그리지 않는다 (페이지를 열자마자 들어가면 현장 생성으로 수 초 멈췄음) */}
         {phase !== 'admin' && <Suspense fallback={null}>
-          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'} nearby={nearby} onPoints={setActionPoints} onPickAction={setConfirmAction} supply={supplyItems(sc).length ? { spot: supplySpotMemo, items: supplyLeft } : null} onPickItem={pickItem} onThinnerCan={takeThinner} onThinnerCabinet={storeThinner} overlay={showInvestigation||showNotebook||!!confirmAction}
+          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'&&!chat} nearby={nearby} onPoints={setActionPoints} onPickAction={setConfirmAction} supply={supplyItems(sc).length ? { spot: supplySpotMemo, items: supplyLeft } : null} onPickItem={pickItem} onThinnerCan={takeThinner} onThinnerCabinet={storeThinner} overlay={chat||showInvestigation||showNotebook||!!confirmAction}
             guide={phase==='play'&&!round.completedAt&&!showInvestigation&&!showNotebook?(isFixed(sc.hazard,round.nodes)?'foreman':'hazard'):null}
             cine={phase === 'cutscene' ? { clock: cineClock, fx: script?.fx, run: script?.fx === 'run' && vt >= CUT.moment } : null} />
           <Ready key={`ready-${sc.id}-${sc.variant?.caseId ?? 'base'}`} onReady={onMapReady} />
@@ -714,12 +733,14 @@ export default function App() {
         {phase !== 'admin' && <ItemIconBaker names={supplyItems(sc)} onIcon={onItemIcon} />}
         <DevExpose />
         <FpsMeter />
-        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!showInvestigation&&!showNotebook&&!confirmAction&&!showSettings&&!round.pending} onNearby={setNearby} onInteract={setSelected} extra={round.completedAt?[]:[...actionPoints,...supplyLeft,...thinnerPoints(sc,round)]}/>
+        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!chat&&!showInvestigation&&!showNotebook&&!confirmAction&&!showSettings&&!round.pending} onNearby={setNearby} onInteract={setSelected} extra={round.completedAt?[]:[...actionPoints,...supplyLeft,...thinnerPoints(sc,round)]}/>
         <DialogueCamera sc={sc} round={round} active={phase==='play'&&showInvestigation&&['witness','foreman'].includes(round.selected)} targetId={round.selected==='foreman'?'foreman':'witness'}/>
 
-        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(showInvestigation||showNotebook||confirmAction||showSettings))} eye={phase==='play'?EYE_HEIGHT:null} floorAt={climbFor(sc,round.nodes)?.floorAt} start={climbFor(sc)?.start} />}
+        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(chat||showInvestigation||showNotebook||confirmAction||showSettings))} eye={phase==='play'?EYE_HEIGHT:null} floorAt={climbFor(sc,round.nodes)?.floorAt} start={climbFor(sc)?.start} />}
         {/* 1인칭 플레이어 몸 (Ch18): 내가 움직이는 대로 걷기·달리기·점프 */}
         {phase === 'play' && <Suspense fallback={null}><PlayerBody eye={EYE_HEIGHT} /></Suspense>}
+        {phase === 'play' && !showInvestigation && !showNotebook && !confirmAction && !showSettings &&
+          <Suspense fallback={null}><PodCoach /></Suspense>}
         <FactoryAudio sc={sc} enabled={phase === 'play' && ambientSound} walkingEnabled={!showInvestigation && !showNotebook && !confirmAction && !showSettings && !round.pending} stopped={round.stopped} />
         {high && !directPlay && <PostFX cinematic={phase === 'cutscene'} night={!!sc.night} />}
         {!RECORD && !directPlay && <AdaptiveDpr max={high ? 1.25 : 1} min={high ? 1 : 0.85} />}
@@ -776,13 +797,13 @@ export default function App() {
             </div>}
         </section>
       </div>}
-      {phase==='play'&&showNotebook&&<HintNotebook todo={todoList(sc,round)} sc={sc} round={round} onClose={()=>setShowNotebook(false)} onHelp={()=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),helpLevel:Math.min(3,(r.investigation?.helpLevel??0)+1)}}))}/>}
+      {phase==='play'&&showNotebook&&<HintNotebook todo={todoList(sc,round)} sc={sc} round={round} onClose={()=>setShowNotebook(false)} onHelp={openCoach}/>}
       {phase==='play'&&showInvestigation&&round.selected==='foreman'&&<ForemanDialogue sc={sc} round={round} busy={reportBusy} feedback={round.reportFeedback} onReport={report} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
       {phase==='play'&&showInvestigation&&round.selected==='witness'&&<Dialogue key={sc.id} sc={sc} round={round} onRead={readClue} onTask={requestTask} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
       {phase==='play'&&showInvestigation&&round.selected==='records'&&<HintPanel sc={sc} round={round} onSelect={setSelected} onRead={readClue} onTask={requestTask}
         onClose={()=>{setShowInvestigation(false);setSelected(null)}}
         onFocus={target=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),focus:{target,at:Date.now()}}}))}
-        onHelp={()=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),helpLevel:Math.min(3,(r.investigation?.helpLevel??0)+1)}}))}/>}
+        onHelp={openCoach}/>}
       {phase==='admin'&&<AdminScenarios types={ACCIDENT_TYPES} scenarios={SCENARIOS} onOpen={openAdminCase} onClose={()=>{setAdminMode(false);toSelect()}}/>}
       {adminMode&&phase!=='admin'&&<nav className="admin-toolbar" aria-label="관리자 이동"><b>{sc.id.toUpperCase()} · {sc.title}</b><button onClick={openAdmin}>24개 목록</button><button onClick={()=>startCutscene(false)}>영상 다시 보기</button>{phase!=='play'&&<button onClick={()=>{exitFullscreen();setRound(newRound(sc));setPhase('play')}}>현장 체험</button>}</nav>}
 
@@ -874,6 +895,12 @@ export default function App() {
         </div>
       )}
 
+      {phase==='play' && !chat && !showSettings && !showNotebook && !showInvestigation && !confirmAction && !round.completedAt &&
+        <button className="pod-launch" disabled={!!round.pending||reportBusy} onClick={openCoach}>Q · 포드에게 질문</button>}
+      {phase==='play' && chat && <CoachChat key={round.startedAt} sc={sc} tracker={tracker.current}
+        target={coachTarget}
+        history={round.hints??[]} onClose={()=>setChat(false)} onDelivered={({hints,penalty})=>setRound(r=>r.startedAt===round.startedAt?
+          {...r,hints,hintPenalty:penalty,penalties:r.penalties-(r.hintPenalty??0)+penalty}:r)}/>}
       {phase === 'play' && (
         <div className={`field-panel${panelOpen ? '' : ' collapsed'}`}>
           <button className="panel-toggle" onClick={togglePanel} aria-expanded={panelOpen} title={panelOpen ? '안내 접기' : '안내 펴기'}>{panelOpen ? '접기 ▲' : '펴기 ▼'}</button>
@@ -885,7 +912,7 @@ export default function App() {
             <span>조치 <b>{todoList(sc,round).filter(t=>t.done).length}/{todoList(sc,round).length}</b></span>
             <span>점수 <b>{scenarioScore(round.penalties, true)}</b>/{POINTS_PER_SCENARIO}</span>
           </div>}
-          {!panelOpen && round.completedAt && <button style={{ ...btnPrimary, marginTop: 10, width: '100%' }} onClick={() => finish({ kind: 'prevented', source: tracker.current?.ids() ? 'server' : 'local' }, round)}>해설 보기 →</button>}
+          {!panelOpen && round.completedAt && <button style={{ ...btnPrimary, marginTop: 10, width: '100%' }} onClick={report}>해설 보기 →</button>}
           {panelOpen && <>
           <p className="interaction-instructions">단서 {Object.keys(round.investigation?.seen??{}).length}/6</p>
           {isCase ? (
@@ -902,7 +929,7 @@ export default function App() {
             <div style={successBox}>
               <b>✓ 안전 조치 완료</b>
               <div style={{ marginTop: 5, lineHeight: 1.6 }}>변경된 현장을 둘러본 뒤 해설을 확인하세요.</div>
-              <button style={{ ...btnPrimary, marginTop: 10, width: '100%' }} onClick={() => finish({ kind: 'prevented', source: tracker.current?.ids() ? 'server' : 'local' }, round)}>해설 보기 →</button>
+              <button style={{ ...btnPrimary, marginTop: 10, width: '100%' }} onClick={report}>해설 보기 →</button>
             </div>
           ) : (
             <div className="todo-block">
@@ -943,11 +970,13 @@ export default function App() {
             <div style={{ fontSize: 13, color: '#666' }}>
               {sc.title} · 감점 {lastResult.penalties} · {lastResult.seconds}초
             </div>
+            <CoachCheck key={lastResult.attemptId} sc={sc} result={lastResult} onChecked={recordCheck}/>
+            <CoachTimeline r={lastResult}/>
             <Section title="위험 상황">
               {sc.explain.unsafe} <span style={{ color: '#888' }}>({sc.explain.type}{sc.explain.sif ? ' · 사망사고급' : ''})</span>
             </Section>
             <Section title="올바른 조치">{sc.explain.fix}</Section>
-            <Section title="관찰에서 해결까지">{hintsFor(sc).deduction}<p>{hintsFor(sc).solution}</p><small>확인한 단서 {Object.keys(lastResult.investigation?.seen??{}).length}/6 · 도움말 {lastResult.investigation?.helpLevel??0}단계 사용</small></Section>
+            <Section title="관찰에서 해결까지">{hintsFor(sc).deduction}<p>{hintsFor(sc).solution}</p><small>확인한 단서 {Object.keys(lastResult.investigation?.seen??{}).length}/6 · 포드 힌트 {lastResult.hints?.length??0}회</small></Section>
             <EndingReview key={lastResult.attemptId} sc={sc} result={lastResult} />
             {sc.explain.law?.length > 0 && (
               <Section title="근거 법령">
@@ -968,12 +997,12 @@ export default function App() {
             )}
             {isCase ? (
               <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-                <button style={{ ...btn, flex: 1 }} onClick={toSelect}>사고 유형 다시 고르기</button>
-                <button style={{ ...btnPrimary, flex: 1 }} onClick={retryCase}>같은 사례 재도전</button>
-                <button style={{ ...btnPrimary, flex: 1 }} onClick={() => pickCase(accType)}>{accType.label} 다른 사례 →</button>
+                <button style={{ ...btn, flex: 1 }} disabled={!lastResult.checkReady} onClick={toSelect}>사고 유형 다시 고르기</button>
+                <button style={{ ...btnPrimary, flex: 1 }} disabled={!lastResult.checkReady} onClick={retryCase}>같은 사례 재도전</button>
+                <button style={{ ...btnPrimary, flex: 1 }} disabled={!lastResult.checkReady} onClick={() => pickCase(accType)}>{accType.label} 다른 사례 →</button>
               </div>
             ) : (
-              <button style={{ ...btnPrimary, marginTop: 14, width: '100%' }} onClick={goNext}>
+              <button style={{ ...btnPrimary, marginTop: 14, width: '100%' }} disabled={!lastResult.checkReady} onClick={goNext}>
                 {idx + 1 >= EXAM_COUNT ? '최종 결과 보기' : `다음 구역 → ${SCENARIOS[idx + 1].title}`}
               </button>
             )}
@@ -1010,6 +1039,7 @@ function Results({ results, onRestart }) {
             {f.sifZero.length > 0 && `사망사고급 구역(${f.sifZero.map((r) => r.title).join(', ')})에서 0점을 받아 과락입니다.`}
           </div>
         )}
+        <CoachReport results={results}/>
         <table style={{ width: '100%', marginTop: 12, borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
             <tr style={{ textAlign: 'left', color: '#666' }}>

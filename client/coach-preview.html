@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SafeFactory · 동행 코치</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf0eb;color:#20322f;font-family:"Malgun Gothic",sans-serif}main{max-width:1550px;margin:auto;padding:7vh 4vw}header{border-bottom:1px solid #afbcb3;padding-bottom:22px}h1{font-size:clamp(28px,4vw,56px);margin:0;letter-spacing:-.07em}header p{margin:10px 0 0;color:#50615a}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}article{background:#f9faf6;border:1px solid #c4cdc5;border-radius:15px;overflow:hidden}.stage{background:radial-gradient(ellipse at 50% 38%,#e0e9df,#c7d4cc);height:clamp(235px,32vw,460px);position:relative}.stage:before{content:'';position:absolute;bottom:16%;left:30%;width:40%;height:4%;border-radius:50%;background:#5c766c55;filter:blur(8px)}canvas{position:relative;display:block;width:100%;height:100%;touch-action:none;cursor:grab}.info{padding:20px}h2{margin:0;font-size:22px}.info p{margin:8px 0 16px;color:#51645a;font-size:14px}a{color:#245e4a;font-weight:700;font-size:13px}@media(max-width:680px){.grid{grid-template-columns:1fr}.stage{height:270px}}
+</style>
+<main><header><h1>동행 카메라 코치</h1><p>드래그해서 회전하고 스크롤로 확대하세요.</p></header><div class="grid"></div></main>
+<script type="module">
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+const variants=[
+  ['pod','포드','둥근 외장과 짧은 안테나를 단 동료형 코치'],
+  ['field','필드캠','손잡이와 보호 범퍼를 갖춘 산업용 카메라'],
+  ['orbit','오르빗','렌즈를 감싸는 링이 떠 있는 관전 카메라']
+]
+for(const [id,name,description] of variants){
+  const card=document.createElement('article')
+  const path='/models/coaches/'+id+'.glb'
+  card.innerHTML='<div class="stage"></div><div class="info"><h2>'+name+'</h2><p>'+description+'</p><a download href="'+path+'">3D 모델 받기 ↓</a></div>'
+  document.querySelector('.grid').append(card)
+  const stage=card.querySelector('.stage')
+  const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+  renderer.toneMapping=T.ACESFilmicToneMapping
+  stage.append(renderer.domElement)
+  const scene=new T.Scene()
+  const pmrem=new T.PMREMGenerator(renderer)
+  const room=new RoomEnvironment()
+  scene.environment=pmrem.fromScene(room,.04).texture
+  room.dispose();pmrem.dispose()
+  const key=new T.DirectionalLight(0xfff3d8,2)
+  key.position.set(-3,5,4);scene.add(key)
+  const camera=new T.PerspectiveCamera(32,1,.05,30)
+  camera.position.set(1.12,.62,2.85)
+  const controls=new OrbitControls(camera,renderer.domElement)
+  controls.enablePan=false;controls.minDistance=1.6;controls.maxDistance=6;controls.update()
+  new ResizeObserver(()=>{renderer.setSize(stage.clientWidth,stage.clientHeight,false);camera.aspect=stage.clientWidth/stage.clientHeight;camera.updateProjectionMatrix()}).observe(stage)
+  new GLTFLoader().load(path,({scene:model})=>{
+    scene.add(model)
+    renderer.setAnimationLoop(t=>{model.position.y=.034*Math.sin(t*.0016);renderer.render(scene,camera)})
+  })
+}
+</script></html>

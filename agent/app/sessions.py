@@ -141,6 +141,13 @@ def database():
             CREATE TABLE IF NOT EXISTS reports (
               attempt_id TEXT NOT NULL, seq INTEGER NOT NULL, evidence TEXT NOT NULL, accepted TEXT NOT NULL,
               verdict TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY (attempt_id, seq));
+            CREATE TABLE IF NOT EXISTS coach_hints (
+              attempt TEXT, request TEXT, question TEXT, target TEXT, answer TEXT, basis TEXT,
+              created REAL, delivered REAL, PRIMARY KEY(attempt,request));
+            CREATE TABLE IF NOT EXISTS coach_checks (
+              attempt TEXT PRIMARY KEY, quiz TEXT NOT NULL, choice INTEGER, answered REAL);
+            CREATE TABLE IF NOT EXISTS coach_reports (
+              signature TEXT PRIMARY KEY, feedback TEXT NOT NULL);
             ''')
             yield conn
     finally:

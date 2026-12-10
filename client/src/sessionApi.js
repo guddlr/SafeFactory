@@ -35,5 +35,5 @@ export function makeTracker({ scenarioId, caseId, startedAt }, prev) {
     last = p.catch(() => null)
     return p.catch(e => ({ error: e?.status ?? 'offline', message: e?.message ?? '서버에 연결할 수 없습니다.' }))
   }
-  return { scenarioId, caseId, startedAt, ready, send, ids: () => ids }
+  return { scenarioId, caseId, startedAt, ready, send, flush: () => last.then(() => ids), ids: () => ids }
 }

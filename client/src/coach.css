@@ -1,0 +1,9 @@
+.pod-launch,.pod-chat button,.pod-review button{cursor:pointer;border:1px solid #9eafa8;border-radius:8px;padding:8px 12px;font:inherit}
+.pod-launch{position:fixed;right:18px;bottom:72px;z-index:25;background:#163b35;color:white;font-weight:700}
+.pod-backdrop{position:fixed;inset:0;z-index:100;background:#10232022;display:flex;align-items:flex-end;justify-content:flex-end;padding:16px}
+.pod-chat{background:#fbfcf7;color:#16312b;width:min(380px,100%);padding:18px;border-radius:15px;box-shadow:0 10px 48px #10282035}
+.pod-chat header,.pod-chat form div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pod-chat h2{font-size:20px;margin:2px 0}.pod-history{overflow:auto;max-height:42vh}.pod-history section,.pod-review{border-top:1px solid #cdd7cf;margin-top:12px;padding:10px 0;font-size:14px}
+.pod-chat small,.pod-review small{color:#51675e}.pod-chat label{display:block;font-size:13px;margin:12px 0 6px}.pod-chat input{box-sizing:border-box;width:100%;padding:10px;margin-bottom:10px}
+.pod-chat button,.pod-review button{background:#f4f7f1;color:#20392e}.pod-chat .pod-primary{background:#205c45;color:white}.pod-chat button:disabled{opacity:.6}
+.pod-review button{display:block;margin:5px 0;text-align:left}.pod-review summary{cursor:pointer;font-weight:650}.pod-review li{margin:5px 0}

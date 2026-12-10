@@ -53,8 +53,8 @@ export default function HintNotebook({sc,round,todo=[],onClose,onHelp}){
     caption='현장의 점검표(기록)를 클릭해 확인한 내용입니다.'
   }else{
     body=<><h3>순서와 해결 도움말</h3>{data.help.slice(0,inv.helpLevel??0).map((h,k)=><p key={k}>{k+1}. {h}</p>)}
-      <button className="note-help" onClick={onHelp} disabled={(inv.helpLevel??0)>=3}>도움말 {Math.min(3,(inv.helpLevel??0)+1)}단계 보기</button></>
-    caption='도움말을 열어도 감점되지 않지만 기록에 남습니다.'
+      <button className="note-help" onClick={onHelp}>포드에게 질문하기</button></>
+    caption='채팅창은 자유롭게 열 수 있습니다. 요청한 힌트를 받으면 1점이 차감됩니다.'
   }
   return <div className="notebook-backdrop" onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
     <section className="work-notebook" role="dialog" aria-modal="true" aria-labelledby="notebook-title" ref={ref} tabIndex={-1} onKeyDown={e=>{
