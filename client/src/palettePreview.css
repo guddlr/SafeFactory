@@ -1,0 +1,39 @@
+@import "./typography.css";
+@import "./experience.css";
+@import "./investigation.css";
+
+@font-face{font-family:Freesentation;src:url("./fonts/freesentation/4Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Freesentation;src:url("./fonts/freesentation/8ExtraBold.woff2") format("woff2");font-weight:700 900;font-display:swap}
+
+body{margin:0;background:#e9edec;color:#26383e;font:15px/1.5 system-ui,sans-serif}
+body>main{padding:clamp(12px,2.4vw,36px);max-width:2000px;margin:auto}
+.toolbar,.controls,.controls label{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.toolbar{justify-content:space-between;border-bottom:1px solid #bfcac8;padding-bottom:16px}
+.toolbar h1{font-size:23px;margin:0}
+.controls label{gap:7px;font-weight:600}
+.controls input{width:40px;height:34px;padding:2px;border:1px solid #94a39f;border-radius:6px;cursor:pointer}
+.controls output{font:13px monospace}
+.controls select{padding:7px;border:1px solid #94a39f;border-radius:6px;background:#fff;font:inherit}
+.previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.previews h2{font-size:16px;margin:16px 0 8px}
+.viewport{overflow:hidden;position:relative;border-radius:8px;background:#c4ceca;aspect-ratio:1280/850}
+.viewport.game{aspect-ratio:1280/720}
+.stage{width:1280px;height:850px;position:absolute;top:0;left:0;transform:scale(var(--scale,0.5));transform-origin:top left;font-family:var(--game-font)}
+.game .stage{height:720px;background:url("../../output/realism/character_play.png") right center/148% auto}
+.stage .experience-overlay{background:color-mix(in srgb,var(--accent) 58%,#161e22)}
+.stage :is(.experience-card,.field-panel){background:var(--surface);color:var(--ink);border-color:var(--line);max-height:calc(100% - 36px)}
+.stage .experience-card{width:920px}
+.stage .type-grid{grid-template-columns:repeat(3,1fr)}
+.stage .type-card,.stage .quality-toggle,.stage .quality-toggle button,.stage .admin-entry,.stage .field-panel button{background:var(--raised)!important;color:var(--ink)!important;border-color:var(--line)!important}
+.stage :is(.brand,.brand-step b,.eyebrow,.type-number,.type-arrow,.field-title,.field-kicker,.todo-title){color:var(--accent-text)}
+.stage .brand-mark,.stage .quality-toggle button.on,.stage .exam-link{background:var(--accent)!important;color:var(--on-accent)!important;border-color:var(--accent)}
+.stage .exam-link small{color:var(--on-accent)}
+.stage :is(.brand small,.brand-step,.select-intro p,.type-desc,.type-count,.section-heading small,.field-controls,.interaction-instructions,.todo-list small,.quality-toggle span){color:var(--muted)}
+.stage :is(.field-controls,.section-heading){border-color:var(--line)}
+.stage .field-panel{border-top:5px solid var(--accent);width:310px}
+.stage .field-score{background:var(--raised);color:var(--ink)}
+.stage .field-score b{color:var(--accent-text)}
+.stage .field-panel div[style*="color"],.stage .todo-list li{color:var(--ink)!important}
+.stage .hotbar{position:absolute}
+.stage button{font-family:var(--game-font)}
+@media(max-width:540px){.previews{grid-template-columns:1fr}.toolbar{align-items:flex-start}}

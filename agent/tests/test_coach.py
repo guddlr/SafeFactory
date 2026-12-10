@@ -27,7 +27,11 @@ class CoachTests(unittest.TestCase):
         aid = self.play.aid
         rid = str(uuid4())
         with patch.object(coach,'ask',new=AsyncMock(side_effect=ValueError())):
-            self.assertEqual(self.send_hint(rid).status_code,503)
+            fallback = self.send_hint(rid)
+            self.assertEqual(fallback.status_code,503)
+            with sessions.database() as conn:
+                self.assertEqual(coach.snapshot(conn,aid)[-1],[])
+        rid = str(uuid4())
         with patch.object(coach,'ask',new=AsyncMock(return_value={'answer':'표시점을 관찰하세요.'})) as ask:
             self.assertEqual(self.send_hint(rid).status_code,200)
             self.assertEqual(self.send_hint(rid).status_code,200)

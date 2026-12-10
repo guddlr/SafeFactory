@@ -53,7 +53,7 @@ export default function HintNotebook({sc,round,todo=[],onClose,onHelp}){
     caption='현장의 점검표(기록)를 클릭해 확인한 내용입니다.'
   }else{
     body=<><h3>순서와 해결 도움말</h3>{data.help.slice(0,inv.helpLevel??0).map((h,k)=><p key={k}>{k+1}. {h}</p>)}
-      <button className="note-help" onClick={onHelp}>포드에게 질문하기</button></>
+      <button className="note-help" onClick={onHelp}>현장 안전 도우미에게 질문하기</button></>
     caption='채팅창은 자유롭게 열 수 있습니다. 요청한 힌트를 받으면 1점이 차감됩니다.'
   }
   return <div className="notebook-backdrop" onClick={e=>{if(e.target===e.currentTarget)onClose()}}>

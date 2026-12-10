@@ -1,0 +1,33 @@
+.factory-title { position: fixed; inset: 0; overflow: hidden; isolation: isolate; background: #25332f; color: #e9ebec; font-family: var(--game-font); }
+.assembly-scene {
+  position: absolute; left: 75%; top: 50%; z-index: -2; pointer-events: none;
+  width: max(100vw, 177.78vh); aspect-ratio: 16 / 9;
+  transform: translate(-75%, -50%); background: url('/assembly-hall.jpg') center / cover;
+  transform-origin: 70% 55%; animation: assembly-drift 38s ease-in-out infinite alternate;
+}
+/* 사진 전체가 카메라가 천천히 다가가듯 아주 조금씩 확대된다.
+   옆으로 옮기면 화면 가장자리에 빈 곳이 드러나므로 제자리(사진 안의 한 점)를 기준으로 확대만 한다.
+   위치 잡는 translate 와 같은 transform 안에서 확대해야 위치가 같이 밀리지 않는다 */
+@keyframes assembly-drift { from { transform: translate(-75%, -50%) scale(1.01); } to { transform: translate(-75%, -50%) scale(1.08); } }
+/* 창에서 비스듬히 들어오는 햇빛 줄기가 천천히 짙어졌다 옅어진다 */
+.assembly-light {
+  position: absolute; inset: 0; mix-blend-mode: screen; pointer-events: none;
+  background: repeating-linear-gradient(118deg, transparent 0 7%, #ffcf8a1f 9%, transparent 12% 15%, #ffd9a014 17%, transparent 20%);
+  mask-image: radial-gradient(ellipse 55% 60% at 55% 30%, #000 30%, transparent 75%);
+  animation: assembly-shimmer 9s ease-in-out infinite alternate;
+}
+@keyframes assembly-shimmer { from { opacity: .35; translate: -1% 0; } to { opacity: .9; translate: 1% 0; } }
+.assembly-dust { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; filter: blur(.6px); }
+@media (prefers-reduced-motion: reduce) { .assembly-scene, .assembly-light { animation: none; } }
+.factory-title::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #09110fd9, #10181288 33%, transparent 74%); }
+.title-content { box-sizing: border-box; height: 100%; overflow-y: auto; padding: 5vh 7vw; display: flex; flex-direction: column; align-items: flex-start; justify-content: safe center; text-shadow: 0 1px 6px #10181088; }
+.title-content h1 { margin: 0 0 min(6vh, 48px); font-size: clamp(52px, 6.4vw, 104px); line-height: 1.18; letter-spacing: -.045em; }
+.title-content h2 { font-size: clamp(32px, 4vw, 60px); margin: 0 0 24px; }
+.title-content nav, .title-options { display: grid; justify-items: start; gap: 8px; }
+.title-content button { position: relative; padding: 4px 0; background: none; border: 0; color: inherit; font: inherit; font-size: clamp(20px, 2.1vw, 34px); text-shadow: inherit; cursor: pointer; }
+.title-content nav button::before { content: '❯'; color: #a5bbac; position: absolute; right: 112%; opacity: 0; }
+.title-content nav:not(:hover):not(:focus-within) button:first-child::before,
+.title-content nav button:is(:hover,:focus-visible)::before { opacity: 1; }
+.title-content button:focus-visible { outline: 2px solid #b7c6bd; outline-offset: 4px; }
+.title-content .title-back { margin-top: 28px; font-size: 18px; }
+.title-content ol { max-height: 40vh; overflow-y: auto; padding-inline-start: 2em; line-height: 2; }

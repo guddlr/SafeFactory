@@ -1,4 +1,5 @@
 import './experience.css'
+import TitleScreen, { rememberInspection } from './TitleScreen.jsx'
 import AdminScenarios from './AdminScenarios.jsx'
 import EndingReview from './EndingReview.jsx'
 import HintNotebook from './HintNotebook.jsx'
@@ -51,8 +52,6 @@ function Ready({ onReady }) {
   useEffect(() => { onReady() }, [onReady])
   return null
 }
-const exitFullscreen = () => { try { if (document.fullscreenElement) document.exitFullscreen() } catch { /* 무시 */ } }
-const enterFullscreen = () => { try { document.documentElement.requestFullscreen?.().catch(() => {}) } catch { /* 창 안에서 재생 */ } }
 // 개발용: ?cut=s07&cine=12 → 그 맵의 사례로 사고 장면을 12초에 멈춰 봄
 const DEV_REVIEW = import.meta.env.DEV && new URLSearchParams(location.search).has('review')
 const ADMIN_START = new URLSearchParams(location.search).get('admin')==='1'
@@ -101,7 +100,7 @@ const CAM_OVERRIDE = (() => {
 
 // 1인칭 시점 눈높이 (m)
 const EYE_HEIGHT = 1.6
-const HOTBAR_SLOTS = 9 // 마인크래프트처럼 화면 아래 가운데 9칸: 집은 순서대로 채운다
+const HOTBAR_SLOTS = 4
 const ACTION_LABEL = Object.fromEntries(ACTIONS.map((a) => [a.id, a.label]))
 const MSG = {
   ok: (label) => `${label} 완료`,
@@ -287,8 +286,44 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, inter
 }
 
 export default function App() {
+  useEffect(() => {
+    let awaitingFirstInput = !document.fullscreenElement
+    const startFullscreen = () => {
+      if (document.fullscreenElement || !document.documentElement.requestFullscreen) return
+      return document.documentElement.requestFullscreen().catch(() => {})
+    }
+    if (awaitingFirstInput) startFullscreen()
+    const onFirstInput = event => {
+      if (!event.isTrusted || !awaitingFirstInput) return
+      awaitingFirstInput = false
+      startFullscreen()
+    }
+    const toggleFullscreen = event => {
+      if (!event.altKey || event.key !== 'Enter' || event.ctrlKey || event.metaKey) {
+        if (!event.repeat && !['Alt', 'Control', 'Meta', 'Shift', 'Escape'].includes(event.key)) onFirstInput(event)
+        return
+      }
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (event.repeat) return
+      awaitingFirstInput = false
+      const change = document.fullscreenElement
+        ? document.exitFullscreen()
+        : document.documentElement.requestFullscreen?.()
+      change?.catch(() => {}) // Embedded browsers can disallow fullscreen.
+    }
+    const onFullscreenChange = () => { if (document.fullscreenElement) awaitingFirstInput = false }
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+    window.addEventListener('click', onFirstInput, true)
+    window.addEventListener('keydown', toggleFullscreen, true)
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange)
+      window.removeEventListener('click', onFirstInput, true)
+      window.removeEventListener('keydown', toggleFullscreen, true)
+    }
+  }, [])
   // select(사고 유형) → case(사례 소개) → play → solved  |  시험 모드: intro → play → solved → … → done
-  const [phase, setPhase] = useState(ADMIN_START ? 'admin' : DEV_SKIP_INTRO ? 'play' : 'select')
+  const [phase, setPhase] = useState(ADMIN_START ? 'admin' : DEV_SKIP_INTRO ? 'play' : 'home')
   const [adminMode,setAdminMode]=useState(ADMIN_START)
   const [mode, setMode] = useState(DEV_SKIP_INTRO ? 'exam' : 'case') // case: 사고 유형 체험 | exam: 10개 상황 이수 시험
   const [accType, setAccType] = useState(null)
@@ -397,7 +432,7 @@ export default function App() {
     }
     window.addEventListener('keydown',down,true)
     return()=>window.removeEventListener('keydown',down,true)
-  },[phase,chat,showNotebook,showSettings,showInvestigation,round.selected,round.completedAt,round.pending,reportBusy,confirmAction])
+  },[phase,chat,showNotebook,showSettings,showInvestigation,round.selected,round.completedAt,round.pending,reportBusy,confirmAction,nearby,actionPoints,sc])
 
   const caseIdOf = () => accCase?.id ?? sc.explain.case?.id ?? sc.explain.case?.boardno
   useEffect(() => {
@@ -451,6 +486,7 @@ export default function App() {
       investigation: r.investigation, hints:r.hints??[], startedAt:r.startedAt,
       clueLabels:Object.fromEntries((hintsFor(sc)?.clues??[]).map(c=>[c.id,c.title])),
     }
+    rememberInspection(res)
     setResults((rs) => [...rs, res])
     setPhase('solved')
   }
@@ -566,7 +602,7 @@ export default function App() {
     cineStart.current = null; cineSound.current = false; setVideoReady(false); setVt(DEV_CINE ?? CINE_START); setPhase('cutscene')
   }
   // 사례 체험은 사례 설명 화면으로, 시험은 바로 그 구역 현장 점검으로
-  const endCutscene = () => { exitFullscreen(); if (mode === 'exam') { setRound(newRound(sc)); setPhase('play') } else setPhase('case') }
+  const endCutscene = () => { if (mode === 'exam') { setRound(newRound(sc)); setPhase('play') } else setPhase('case') }
   // 녹화된 영상으로 볼 때: 영상이 실제로 재생되기 시작한 순간부터 시계를 잰다 (자막·효과음·결과 화면이 영상과 맞게)
   const [videoReady, setVideoReady] = useState(false)
   const cineVideo = phase === 'cutscene' && !RECORD && DEV_CINE == null && VIDEO_CUTS.has(sc.id) && !(import.meta.env.DEV && window.__cineT != null)
@@ -612,7 +648,6 @@ export default function App() {
   }, [phase, cineReady])
 
   const pickCase = (type) => {
-    enterFullscreen()
     const c = randomCase(type, accCase?.id)
     if (!c) return
     clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
@@ -627,18 +662,18 @@ export default function App() {
     setResults([]); setIdx(0); setRound(newRound(SCENARIOS[0])); setPhase('intro')
   }
 
-  const toSelect = () => {
+  const toSelect = (destination) => {
     clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
-    setPhase('select')
+    setPhase(destination === 'home' ? 'home' : 'select')
   }
   // 설정 창에서 홈으로: 열린 창·대화·손에 든 물건 상태를 모두 닫고 현장 선택 화면으로
   const goHome = () => {
-    document.exitPointerLock?.(); exitFullscreen()
+    document.exitPointerLock?.()
     setShowSettings(false); setShowInvestigation(false); setShowNotebook(false); setConfirmAction(null); setSelected(null)
-    setRound(newRound(sc)); toSelect()
+    setRound(newRound(sc)); setAdminMode(false); toSelect('home')
   }
   const openAdmin=()=>{
-    exitFullscreen();clearTimeout(actionTimer.current);busy.current=false;submitted.current=false
+    clearTimeout(actionTimer.current);busy.current=false;submitted.current=false
     setAdminMode(true);setPhase('admin')
   }
   const openAdminCase=(type,c,destination)=>{
@@ -661,6 +696,9 @@ export default function App() {
   // 안전용품 보관함: 점검표·작업반장과 떨어진 빈 곳. 집은 물건은 보관함에서 빠지고 손(round.held)에 든다.
   const supplySpotMemo = useMemo(() => supplySpot(sc, supplyAvoid(sc)), [sc])
   const held = round.held ?? []
+  const heldCounts = new Map()
+  for (const name of held) heldCounts.set(name, (heldCounts.get(name) ?? 0) + 1)
+  const heldTypes = [...heldCounts.keys()]
   const supplyLeft = supplyLayout(supplySpotMemo, supplyItems(sc)).filter(it => !(round.taken ?? []).includes(it.name))
   // 손 닿는 보관함 물건: '안전용품 집기' 한 줄로 묶고, 누르면 고르는 목록(숫자 키 1~n)을 연다
   const supplyReach = phase==='play' && nearby ? supplyLeft.filter(it => (nearby.reach ?? []).includes(it.id)) : []
@@ -713,7 +751,8 @@ export default function App() {
   return (
     <>
       {/* 녹화 영상을 트는 동안에는 뒤의 3D 를 그리지 않는다(현장은 그동안 불러 둔다. 시계는 영상 재생 위치를 따른다). 녹화 모드는 화면을 지우지 않고 1배율로 그림 */}
-      <Canvas style={RECORD ? { position: 'fixed', left: 0, top: 0, width: 1280, height: 720 } : undefined} frameloop={phase==='admin'||cineVideo&&videoReady?'demand':'always'} shadows={high ? 'percentage' : true} dpr={RECORD || directPlay ? 1 : high ? [1, 1.25] : [0.85, 1]} gl={{ antialias: !high, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1, powerPreference: 'high-performance', preserveDrawingBuffer: !!RECORD }} camera={{ position: sc.camera.pos, fov: PLAY_FOV }} >
+      {phase === 'home' && <TitleScreen onPractice={() => toSelect()} onStart={startExam} onAdmin={openAdmin} sound={ambientSound} onSound={() => setAmbientSound(v => !v)} />}
+      {phase !== 'home' && <Canvas style={RECORD ? { position: 'fixed', left: 0, top: 0, width: 1280, height: 720 } : undefined} frameloop={phase==='admin'||cineVideo&&videoReady?'demand':'always'} shadows={high ? 'percentage' : true} dpr={RECORD || directPlay ? 1 : high ? [1, 1.25] : [0.85, 1]} gl={{ antialias: !high, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1, powerPreference: 'high-performance', preserveDrawingBuffer: !!RECORD }} camera={{ position: sc.camera.pos, fov: PLAY_FOV }} >
         <color attach="background" args={[bgColor]} />
         {high && <fogExp2 attach="fog" args={[sc.hazard.program==='roof' ? '#c4d9e4' : sc.night ? '#1b2124' : '#cfd4d0', sc.hazard.program==='roof' ? 0.006 : sc.night ? 0.02 : 0.013]} />}
         {high && phase !== 'admin' && <DustMotes night={!!sc.night} />}
@@ -744,7 +783,7 @@ export default function App() {
         <FactoryAudio sc={sc} enabled={phase === 'play' && ambientSound} walkingEnabled={!showInvestigation && !showNotebook && !confirmAction && !showSettings && !round.pending} stopped={round.stopped} />
         {high && !directPlay && <PostFX cinematic={phase === 'cutscene'} night={!!sc.night} />}
         {!RECORD && !directPlay && <AdaptiveDpr max={high ? 1.25 : 1} min={high ? 1 : 0.85} />}
-      </Canvas>
+      </Canvas>}
       {phase==='play'&&!showInvestigation&&!showNotebook&&!confirmAction&&nearby&&<div className="interaction-prompts">
         {nearby.talk&&<button className="interaction-prompt" onClick={()=>setSelected(nearby.talk)}><kbd>E</kbd><span>대화</span><small>{nearby.talk==='foreman'?'작업반장과 대화':'작업자와 대화'}</small></button>}
         {nearby.use&&(()=>{
@@ -763,8 +802,8 @@ export default function App() {
           </>})()}
       </div>}
       {phase==='play'&&!showInvestigation&&!showNotebook&&<div className={`hotbar${confirmAction?' over-closeup':''}`} aria-label="손에 든 물건">
-        {Array.from({length:HOTBAR_SLOTS},(_,i)=>{const n=held[i],need=confirmAction&&n&&interactionFor(sc,confirmAction).item===n;return <div key={i} className={`hotbar-slot${n?' filled':''}${need?' need':''}`} title={n?`${n} · ${ITEMS[n]?.use??''}`:'빈 칸'}>
-          <small className="hotbar-num">{i+1}</small>{n&&<><span className="hotbar-icon">{itemIcons[n]?<img src={itemIcons[n]} alt={n}/>:ITEMS[n]?.icon}</span><span className="hotbar-name">{n}</span></>}
+        {Array.from({length:HOTBAR_SLOTS},(_,i)=>{const n=heldTypes[i];return <div key={i} className={`hotbar-slot${n?' filled':''}`} title={n?`${n} · ${ITEMS[n]?.use??''}`:'빈 칸'}>
+          <small className="hotbar-num">{i+1}</small>{n&&<><span className="hotbar-icon">{itemIcons[n]?<img src={itemIcons[n]} alt=""/>:ITEMS[n]?.icon}</span><span className="hotbar-name">{n}</span>{heldCounts.get(n)>1&&<small className="hotbar-count">×{heldCounts.get(n)}</small>}</>}
         </div>})}
       </div>}
       {phase==='play'&&confirmAction&&<CloseUp key={confirmAction} sc={sc} action={confirmAction} label={actionLabel(sc.hazard,confirmAction,round.nodes)} held={held} blocked={actionBlock(sc,round,confirmAction)||(round.pending?'다른 조치를 적용하고 있습니다. 잠시 기다리세요.':null)} onDone={()=>finishCloseUp(confirmAction)} onClose={()=>setConfirmAction(null)}/>}
@@ -774,6 +813,7 @@ export default function App() {
           <div className="settings-row"><span>현장 소리</span><button className="settings-toggle" role="switch" aria-checked={ambientSound} onClick={()=>setAmbientSound(v=>!v)}>{ambientSound?'켜짐':'꺼짐'}</button></div>
           <h3>조작 방법</h3>
           <dl className="settings-keys">
+            <dt>Alt + Enter</dt><dd>전체화면 / 창 모드 전환</dd>
             <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · 방향키</dt><dd>1인칭으로 걷기 (<kbd>Shift</kbd> 누르고 있으면 달리기)</dd>
             <dt><kbd>Space</kbd></dt><dd>점프</dd>
             <dt><kbd>V</kbd></dt><dd>1인칭 ↔ 3인칭(내 몸 뒤에서 보기) 바꾸기</dd>
@@ -783,7 +823,8 @@ export default function App() {
             <dt>마우스 클릭</dt><dd>안전용품 보관함 열기 · 설비 직접 조작 · 점검표 보기</dd>
             <dt><kbd>1</kbd>~<kbd>9</kbd></dt><dd>보관함에서 안전용품 하나씩 집기 (보관함을 연 상태)</dd>
             <dt>끌어다 놓기</dt><dd>가까이 보기 화면에서 손에 든 물건을 놓을 자리로 옮기기 (물건 클릭 → 자리 클릭도 됨)</dd>
-            <dt>화면 아래 칸</dt><dd>손에 든 물건(인벤토리). 조치에 필요한 물건은 노랗게 빛남</dd>
+            <dt>화면 아래 칸</dt><dd>손에 든 물건 4칸 · 같은 물건은 수량으로 표시</dd>
+            <dt><kbd>Q</kbd></dt><dd>현장 안전 도우미 포드와 힌트 대화 열기 · 답변 한 건당 1점 차감</dd>
             <dt><kbd>H</kbd></dt><dd>힌트 보기</dd>
             <dt><kbd>Esc</kbd></dt><dd>설정 열기 · 닫기, 열린 창 닫기</dd>
           </dl>
@@ -805,7 +846,7 @@ export default function App() {
         onFocus={target=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),focus:{target,at:Date.now()}}}))}
         onHelp={openCoach}/>}
       {phase==='admin'&&<AdminScenarios types={ACCIDENT_TYPES} scenarios={SCENARIOS} onOpen={openAdminCase} onClose={()=>{setAdminMode(false);toSelect()}}/>}
-      {adminMode&&phase!=='admin'&&<nav className="admin-toolbar" aria-label="관리자 이동"><b>{sc.id.toUpperCase()} · {sc.title}</b><button onClick={openAdmin}>24개 목록</button><button onClick={()=>startCutscene(false)}>영상 다시 보기</button>{phase!=='play'&&<button onClick={()=>{exitFullscreen();setRound(newRound(sc));setPhase('play')}}>현장 체험</button>}</nav>}
+      {adminMode&&phase!=='admin'&&<nav className="admin-toolbar" aria-label="관리자 이동"><b>{sc.id.toUpperCase()} · {sc.title}</b><button onClick={openAdmin}>24개 목록</button><button onClick={()=>startCutscene(false)}>영상 다시 보기</button>{phase!=='play'&&<button onClick={()=>{setRound(newRound(sc));setPhase('play')}}>현장 체험</button>}</nav>}
 
       {cineVideo && <video ref={cineVideoEl} className="cutscene-video" src={`/videos/cutscenes/${sc.id}.mp4`} muted playsInline autoPlay preload="auto"
         onPlaying={() => setVideoReady(true)} onError={() => setVideoReady(true)} />}
@@ -818,13 +859,14 @@ export default function App() {
       {phase === 'select' && (
         <div className="experience-overlay">
           <main className="experience-card select-card">
+            <button className="secondary-button" onClick={() => setPhase('home')}>← 시작 화면</button>
             <button className="admin-entry" onClick={openAdmin}>관리자 · 24개 직접 선택 ↗</button>
             <div className="quality-toggle" role="group" aria-label="그래픽 품질">
               <span>그래픽</span>
               <button className={high ? 'on' : ''} aria-pressed={high} onClick={() => { if (!high) { setQuality('high'); location.reload() } }}>고품질</button>
               <button className={!high ? 'on' : ''} aria-pressed={!high} onClick={() => { if (high) { setQuality('low'); location.reload() } }}>저사양</button>
             </div>
-            <div className="brand"><span className="brand-mark">S</span><span>SAFEBUILD <small>안전교육</small></span><span className="brand-step">사고 유형 선택 <b>01 / 03</b></span></div>
+            <div className="brand"><span className="brand-mark">S</span><span>슬기로운 현장생활 <small>안전교육</small></span><span className="brand-step">사고 유형 선택 <b>01 / 03</b></span></div>
             <div className="select-intro"><div><span className="eyebrow">LEARN FROM REAL CASES</span><h1>안전은, 알아보는 것에서<br />시작됩니다.</h1></div><p>경험할 사고 유형을 선택해 주세요.<br />실제 사례를 바탕으로 위험을 발견하고 예방합니다.</p></div>
             <div className="section-heading"><span>사고 유형</span><small>유형을 선택하면 사례가 시작됩니다</small></div>
             <div className="type-grid">
@@ -847,7 +889,7 @@ export default function App() {
               {accType.label} · 실제 사고사례{accCase.deaths > 0 ? ` · 사망 ${accCase.deaths}명` : ''}
             </div>
             <h1 className="case-title">{accCase.title}</h1>
-            <button className="replay" onClick={() => { enterFullscreen(); startCutscene(false) }}><span className="play-icon">▶</span><span><b>사고 장면 다시 보기</b><small>13초 · 재구성 영상</small></span><span className="replay-arrow">↗</span></button>
+            <button className="replay" onClick={() => { startCutscene(false) }}><span className="play-icon">▶</span><span><b>사고 장면 다시 보기</b><small>13초 · 재구성 영상</small></span><span className="replay-arrow">↗</span></button>
             <Section title="사고 경위 (안전보건공단 국내재해사례)">
               <span style={{ fontSize: 13, color: '#444' }}>{accCase.summary}</span>
             </Section>
@@ -878,7 +920,7 @@ export default function App() {
       {phase === 'intro' && (
         <div style={overlay}>
           <div style={{ ...card, width: 520 }}>
-            <div style={{ fontSize: 26, fontWeight: 800 }}>SafeBuild 안전교육 이수 시험</div>
+            <div style={{ fontSize: 26, fontWeight: 800 }}>슬기로운 현장생활 안전교육 이수 시험</div>
             <p style={{ lineHeight: 1.6 }}>
               공장의 여러 구역 <b>{EXAM_COUNT}곳</b>을 차례로 점검합니다. 구역마다 <b>위험한 곳이 1곳</b> 숨어 있습니다.
               찾아서 올바른 조치를 하면 다음 구역으로 넘어갑니다.
@@ -890,13 +932,11 @@ export default function App() {
               <li>구역마다 그 구역에서 일어날 수 있는 사고 영상을 먼저 보고 현장에 들어갑니다</li>
               <li>이동: WASD·방향키 (Shift 빠르게) · 드래그 둘러보기 · 오른쪽 드래그 이동 · 휠 다가가기</li>
             </ul>
-            <button style={{ ...btnPrimary, marginTop: 16, width: '100%' }} onClick={() => { enterFullscreen(); startCutscene(false) }}>시작하기</button>
+            <button style={{ ...btnPrimary, marginTop: 16, width: '100%' }} onClick={() => { startCutscene(false) }}>시작하기</button>
           </div>
         </div>
       )}
 
-      {phase==='play' && !chat && !showSettings && !showNotebook && !showInvestigation && !confirmAction && !round.completedAt &&
-        <button className="pod-launch" disabled={!!round.pending||reportBusy} onClick={openCoach}>Q · 포드에게 질문</button>}
       {phase==='play' && chat && <CoachChat key={round.startedAt} sc={sc} tracker={tracker.current}
         target={coachTarget}
         history={round.hints??[]} onClose={()=>setChat(false)} onDelivered={({hints,penalty})=>setRound(r=>r.startedAt===round.startedAt?
@@ -976,7 +1016,7 @@ export default function App() {
               {sc.explain.unsafe} <span style={{ color: '#888' }}>({sc.explain.type}{sc.explain.sif ? ' · 사망사고급' : ''})</span>
             </Section>
             <Section title="올바른 조치">{sc.explain.fix}</Section>
-            <Section title="관찰에서 해결까지">{hintsFor(sc).deduction}<p>{hintsFor(sc).solution}</p><small>확인한 단서 {Object.keys(lastResult.investigation?.seen??{}).length}/6 · 포드 힌트 {lastResult.hints?.length??0}회</small></Section>
+            <Section title="관찰에서 해결까지">{hintsFor(sc).deduction}<p>{hintsFor(sc).solution}</p><small>확인한 단서 {Object.keys(lastResult.investigation?.seen??{}).length}/6 · 안전 도우미 힌트 {lastResult.hints?.length??0}회</small></Section>
             <EndingReview key={lastResult.attemptId} sc={sc} result={lastResult} />
             {sc.explain.law?.length > 0 && (
               <Section title="근거 법령">

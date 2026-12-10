@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>관리자 · 게임 색상 미리보기</title>
+<link rel="stylesheet" href="./src/palettePreview.css">
+</head>
+<body>
+<main>
+<header class="toolbar">
+<h1>게임 색상 미리보기</h1>
+<div class="controls">
+<label>바탕색 <input id="surface" type="color" value="#bdcdd4">
+<output for="surface">
+</output>
+</label>
+<label>강조색 <input id="accent" type="color" value="#385769">
+<output for="accent">
+</output>
+</label>
+<label>글꼴 <select id="font">
+<option value="serif">Noto Serif KR</option>
+<option value="free">프리젠테이션</option>
+<option value="system">시스템 고딕</option>
+</select>
+</label>
+</div>
+</header>
+<div class="previews">
+<section>
+<h2>첫 진입 화면</h2>
+<div class="viewport home">
+<div class="stage" inert>
+<div class="experience-overlay">
+<main class="experience-card select-card">
+<button class="admin-entry">관리자 · 24개 직접 선택 ↗</button>
+<div class="quality-toggle" role="group" aria-label="그래픽 품질">
+<span>그래픽</span>
+<button class="on" aria-pressed="true">고품질</button>
+<button class="" aria-pressed="false">저사양</button>
+</div>
+<div class="brand">
+<span class="brand-mark">S</span>
+<span>슬기로운 현장생활 <small>안전교육</small>
+</span>
+<span class="brand-step">사고 유형 선택 <b>01 / 03</b>
+</span>
+</div>
+<div class="select-intro">
+<div>
+<span class="eyebrow">LEARN FROM REAL CASES</span>
+<h1>안전은, 알아보는 것에서<br>시작됩니다.</h1>
+</div>
+<p>경험할 사고 유형을 선택해 주세요.<br>실제 사례를 바탕으로 위험을 발견하고 예방합니다.</p>
+</div>
+<div class="section-heading">
+<span>사고 유형</span>
+<small>유형을 선택하면 사례가 시작됩니다</small>
+</div>
+<div class="type-grid">
+<button class="type-card">
+<span class="type-top">
+<span class="type-number">01</span>
+<span class="type-arrow">↗</span>
+</span>
+<strong>기계 사고</strong>
+<span class="type-desc">끼임·말림 — 프레스, 컨베이어</span>
+<span class="type-count">실제 사례 4건</span>
+</button>
+<button class="type-card">
+<span class="type-top">
+<span class="type-number">02</span>
+<span class="type-arrow">↗</span>
+</span>
+<strong>추락 사고</strong>
+<span class="type-desc">작업발판·개구부·사다리에서 떨어짐</span>
+<span class="type-count">실제 사례 4건</span>
+</button>
+<button class="type-card">
+<span class="type-top">
+<span class="type-number">03</span>
+<span class="type-arrow">↗</span>
+</span>
+<strong>운반 사고</strong>
+<span class="type-desc">지게차 부딪힘, 쌓은 짐 무너짐</span>
+<span class="type-count">실제 사례 4건</span>
+</button>
+<button class="type-card">
+<span class="type-top">
+<span class="type-number">04</span>
+<span class="type-arrow">↗</span>
+</span>
+<strong>화재·폭발 사고</strong>
+<span class="type-desc">용접 불티, 인화성 물질, 가스 용기</span>
+<span class="type-count">실제 사례 4건</span>
+</button>
+<button class="type-card">
+<span class="type-top">
+<span class="type-number">05</span>
+<span class="type-arrow">↗</span>
+</span>
+<strong>전기 사고</strong>
+<span class="type-desc">분전함·충전부, 이동식 전동공구 감전</span>
+<span class="type-count">실제 사례 4건</span>
+</button>
+<button class="type-card">
+<span class="type-top">
+<span class="type-number">06</span>
+<span class="type-arrow">↗</span>
+</span>
+<strong>화학 사고</strong>
+<span class="type-desc">유해물질 중독·누출, 밀폐공간 질식</span>
+<span class="type-count">실제 사례 4건</span>
+</button>
+</div>
+<button class="exam-link">
+<span>
+<b>전체 이수 시험</b>
+<small>10개 구역 · 100점 만점</small>
+</span>
+<span>시험 시작하기　→</span>
+</button>
+</main>
+</div>
+</div>
+</div>
+</section>
+<section>
+<h2>게임 화면 · 현장 안내</h2>
+<div class="viewport game">
+<div class="stage" inert>
+<div class="field-panel">
+<button class="panel-toggle" aria-expanded="true" title="안내 접기">접기 ▲</button>
+<div class="field-kicker">상황 1 / 10 · 누적 0점</div>
+<div class="field-title">프레스 작업장</div>
+<p class="interaction-instructions">단서 0/6</p>
+<div style="font-size: 13px; color: rgb(68, 68, 68); margin-top: 4px;">프레스 4대와 금형 보관·검사 구역이 있는 작업장입니다. 위험한 곳 1곳을 찾아 고치세요.</div>
+<div class="field-score">이 구역 점수 <b>10</b> / 10</div>
+<div class="todo-block">
+<div class="todo-title">해야 할 조치 (0/5)</div>
+<ul class="todo-list">
+<li class="">
+<input type="checkbox" readonly="" tabindex="-1" aria-label="작업 중지·안전구역 이탈 요청">
+<div>
+<span>작업 중지·안전구역 이탈 요청</span>
+<small>작업자와 E키 대화</small>
+</div>
+</li>
+<li class="">
+<input type="checkbox" readonly="" tabindex="-1" aria-label="프레스 전원 차단">
+<div>
+<span>프레스 전원 차단</span>
+<small>현장에서 직접 조작 · 방법은 힌트(H)</small>
+</div>
+</li>
+<li class="">
+<input type="checkbox" readonly="" tabindex="-1" aria-label="전원 차단장치 잠금">
+<div>
+<span>전원 차단장치 잠금</span>
+<small>현장에서 직접 조작 · 방법은 힌트(H)</small>
+</div>
+</li>
+<li class="">
+<input type="checkbox" readonly="" tabindex="-1" aria-label="정비 중 조작 금지 표지 부착">
+<div>
+<span>정비 중 조작 금지 표지 부착</span>
+<small>현장에서 직접 조작 · 방법은 힌트(H)</small>
+</div>
+</li>
+<li class="">
+<input type="checkbox" readonly="" tabindex="-1" aria-label="작업반장에게 최종 확인 요청">
+<div>
+<span>작업반장에게 최종 확인 요청</span>
+<small>작업반장과 E키 대화</small>
+</div>
+</li>
+</ul>
+</div>
+<div class="field-controls">Esc 조작 키 안내 · 설정</div>
+<button style="padding: 6px 8px; border-radius: 6px; border: 1px solid rgb(187, 187, 187); background: rgb(247, 247, 247); cursor: pointer; margin-top: 8px; font-size: 12px;">이 구역 포기 (0점)</button>
+</div>
+<div class="hotbar" aria-label="손에 든 물건">
+<div class="hotbar-slot" title="빈 칸">
+<small class="hotbar-num">1</small>
+</div>
+<div class="hotbar-slot" title="빈 칸">
+<small class="hotbar-num">2</small>
+</div>
+<div class="hotbar-slot" title="빈 칸">
+<small class="hotbar-num">3</small>
+</div>
+<div class="hotbar-slot" title="빈 칸">
+<small class="hotbar-num">4</small>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+</main>
+<script type="module" src="./src/palettePreview.js">
+</script>
+</body>
+</html>

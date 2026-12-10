@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>포드 동행 모션</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff2ed;color:#19372f;font:16px/1.5 system-ui,sans-serif}main{max-width:1400px;margin:auto;padding:42px clamp(14px,3vw,48px)}header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,44px);letter-spacing:-.06em}h2{font-size:19px}p{color:#52695e;font-size:14px}button{font:inherit;color:inherit;background:#fafcf8;border:1px solid #acbcb1;border-radius:8px;padding:8px 14px;cursor:pointer}.grid{margin-top:24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}article{overflow:hidden;border-radius:12px;background:#fafcf8;border:1px solid #c8d4ca}.caption{padding:14px}.stage{height:clamp(185px,26vw,355px);background:linear-gradient(#e7eee6,#c9d8ce)}canvas{width:100%;height:100%;display:block}@media(max-width:700px){.grid{grid-template-columns:1fr}.stage{height:205px}}
+</style>
+<main><header><div><h1>포드 자유 공전</h1><p>세 포드 모두 작업자 중심에서 1m 거리를 유지합니다. 옅은 원은 움직일 수 있는 구면을 표시합니다.</p></div><button type="button" disabled>불러오는 중</button></header><div class="grid"></div><p role="status"></p></main>
+<script type="module">
+import * as T from 'three'
+import { createPodSwim } from './src/podOrbit.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+
+const motions = [
+  ['느긋한 공전', '넓은 호를 그리며 천천히 방향을 틉니다.', .52, .55, 2.6],
+  ['자유 유영', '높낮이와 진행 방향을 수시로 바꾸며 돌아다닙니다.', .88, 1.5, 1.3],
+  ['재빠른 선회', '짧은 간격으로 크게 꺾으며 빠르게 돕니다.', 1.32, 3.4, .65],
+]
+const button = document.querySelector('button')
+let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches
+function updateButton(){button.textContent = playing ? '모두 일시정지' : '모두 재생'}
+button.onclick = () => { playing = !playing; updateButton() }
+function ease(x){x = Math.max(0, Math.min(1,x)); return x*x*(3-2*x)}
+function walk(t){
+  t = ((t % 12) + 12) % 12
+  return {
+    x: -1.2 + 2.4*(ease(t/4)-ease((t-6)/4)),
+    yaw: Math.PI*(.5-ease((t-4.4)/1.1)+ease((t-10.4)/1.1)),
+  }
+}
+function makePanel(model, index){
+  const card = document.createElement('article')
+  card.innerHTML = '<div class="stage"></div><div class="caption"><h2></h2><p></p></div>'
+  card.querySelector('h2').textContent = motions[index][0]
+  card.querySelector('p').textContent = motions[index][1]
+  document.querySelector('.grid').append(card)
+  const stage = card.querySelector('.stage')
+  const renderer = new T.WebGLRenderer({alpha:true, antialias:true})
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+  stage.append(renderer.domElement)
+  const scene = new T.Scene()
+  const pmrem = new T.PMREMGenerator(renderer), room = new RoomEnvironment()
+  scene.environment = pmrem.fromScene(room,.04).texture
+  room.dispose(); pmrem.dispose()
+  scene.add(new T.HemisphereLight(0xfff8df,0xb1ccbf,2))
+  scene.add(new T.GridHelper(12,24,0x9eafa3,0xbacabe))
+  const camera = new T.OrthographicCamera()
+  camera.position.set(.5,2.6,5); camera.lookAt(0,.94,0)
+  new ResizeObserver(()=>{
+    const w=stage.clientWidth,h=stage.clientHeight
+    const width=Math.max(4.8,2.9*w/h)
+    Object.assign(camera,{left:-width/2,right:width/2,top:width*h/w/2,bottom:-width*h/w/2,near:.1,far:25})
+    camera.updateProjectionMatrix(); renderer.setSize(w,h,false)
+  }).observe(stage)
+  const person = new T.Group()
+  const part = (geometry,color,y,z=0)=>{
+    const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color}))
+    mesh.position.set(0,y,z);person.add(mesh);return mesh
+  }
+  part(new T.CapsuleGeometry(.19,.5),0x567469,.81)
+  part(new T.SphereGeometry(.16),0xb8a999,1.36)
+  part(new T.SphereGeometry(.18,24,12,0,Math.PI*2,0,Math.PI/2),0xe4ac4b,1.4,.025)
+  const legs=[-.1,.1].map(x=>{const leg=part(new T.CapsuleGeometry(.075,.34),0x476158,.27);leg.position.x=x;return leg})
+  const pod=model.clone();pod.scale.setScalar(.35)
+  const shell=new T.Group()
+  const radius=1
+  const ringPoints=Array.from({length:96},(_,i)=>{
+    const angle=i*Math.PI/48
+    return new T.Vector3(radius*Math.cos(angle),0,radius*Math.sin(angle))
+  })
+  const circle=new T.LineLoop(new T.BufferGeometry().setFromPoints(ringPoints),
+    new T.LineBasicMaterial({color:0x547469,transparent:true,opacity:.22}))
+  shell.add(circle)
+  for(const axis of ['x','z']){
+    const meridian=circle.clone()
+    meridian.rotation[axis]=Math.PI/2
+    shell.add(meridian)
+  }
+  scene.add(person,pod,shell)
+  const radial=new T.Vector3(.7,.4,.6).normalize()
+  const normal=new T.Vector3().crossVectors(radial,new T.Vector3(.2,1,.5)).normalize()
+  const [, , speed,turnRate,interval]=motions[index]
+  let nextTurn=0,desiredTurn=0,currentTurn=0
+  const swim=index===1?createPodSwim():null
+  return (t,dt)=>{
+    const actor=walk(t)
+    person.position.x=actor.x;person.rotation.y=actor.yaw
+    const stride=Math.sin(t*7)*Math.min(1,Math.abs(walk(t+.02).x-actor.x)*65)
+    legs.forEach((leg,i)=>leg.rotation.x=(i?1:-1)*stride*.46)
+    if(!swim && t>=nextTurn){
+      desiredTurn=(2*Math.random()-1)*turnRate
+      nextTurn=t+interval*(.65+.7*Math.random())
+    }
+    currentTurn+=(desiredTurn-currentTurn)*(1-Math.exp(-4*dt))
+    if(swim) swim(dt,radial)
+    else {
+      normal.applyAxisAngle(radial,currentTurn*dt).normalize()
+      radial.applyAxisAngle(normal,speed*dt).normalize()
+    }
+    shell.position.set(actor.x,1.24,0)
+    pod.position.copy(shell.position).addScaledVector(radial,radius)
+    pod.lookAt(shell.position)
+    renderer.render(scene,camera)
+  }
+}
+try {
+  const {scene:model}=await new GLTFLoader().loadAsync('/models/coaches/pod.glb')
+  const panels=motions.map((_,i)=>makePanel(model,i))
+  button.disabled=false;updateButton()
+  let time=0,previous=performance.now()
+  function frame(now){
+    const dt=playing?Math.min(.1,(now-previous)/1000):0
+    time+=dt
+    previous=now;panels.forEach(draw=>draw(time,dt));requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+} catch(error){document.querySelector('[role=status]').textContent='3D 미리보기를 열 수 없습니다. '+error.message}
+</script></html>

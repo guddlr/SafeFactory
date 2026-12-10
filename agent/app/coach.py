@@ -109,11 +109,20 @@ async def hint(aid: str, body: HintRequest):
     if history:
         basis.append(f'이전 힌트 {len(history)}회')
     facts = dict(target=body.target, question=body.question, title=sc['title'], state=json.loads(a['nodes']),
-                 actions=events[-40:], history=history[-6:], clues=guide['clues'], hints=guide['help'], labels=LABELS)
+                 actions=events[-40:], history=history[-6:], clues=guide['clues'],
+                 scene=guide['intro'], hazard=guide['deduction'], labels=LABELS)
     try:
-        result = await ask('동행 코치 포드다. 질문과 실제 기록에 맞춰 다음 관찰 단서 하나만 두 문장 이내로 준다. 첫 질문은 관찰 위치, 재질문은 이전 도움 뒤의 행동을 확인해 한 단계 구체화한다. 단서 목록 전체를 읽었다고 가정하지 않는다.',facts,['answer'])
+        result = await ask(
+            '현장 안전 도우미 포드로서 처음 플레이하는 사람에게 쉬운 한국어 존댓말로 답한다. '
+            '현재 질문의 의도를 먼저 파악한다. 다음 행동을 물으면 지금 할 수 있는 안전한 관찰 하나를, '
+            '이유를 물으면 해당 설비의 상태가 어떤 위험으로 이어지는지를 두 문장 안에 설명한다. '
+            '첫 문장에 실제 설비나 물건 이름을 넣고, 자료에 있는 위치·부품·표시 중 필요한 것을 짚는다. '
+            '무엇이 움직이거나 멈췄는지, 무엇과 무엇을 비교하는지 혼자 읽어도 알 수 있게 쓴다. '
+            '전문 용어는 일상어로 풀고, 막연히 이유를 찾아보라거나 자료 문장을 그대로 읽어 주지 않는다. '
+            '현재 상태와 이미 한 행동, 앞서 주고받은 대화를 반영한다. 확인하지 않은 사실이나 조작법을 만들지 않는다. '
+            '대상을 특정할 근거가 부족하면 짧게 되묻는다.', facts, ['answer'])
     except (ValueError, httpx.HTTPError, TimeoutError):
-        raise HTTPException(503, '코치 응답을 받지 못했습니다. 감점 없이 다시 요청할 수 있습니다.')
+        raise HTTPException(503, '안전 도우미가 지금 답변을 만들 수 없어요. 점수는 차감되지 않았어요.')
     with database() as conn:
         conn.execute('BEGIN IMMEDIATE')
         assert_playing(conn, aid)

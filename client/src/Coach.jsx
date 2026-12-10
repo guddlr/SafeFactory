@@ -19,6 +19,12 @@ export function CoachChat({sc,target,tracker,history,onDelivered,onClose}) {
   const pending=useRef(null)
   const locked=useRef(false)
   const end=useRef(null)
+  const dialog=useRef(null)
+  useEffect(()=>{
+    const el=dialog.current
+    el.showModal()
+    return ()=>el.close()
+  },[])
   useEffect(()=>{end.current?.scrollIntoView({block:'nearest'})},[history.length,waiting])
   async function submit(e) {
     e.preventDefault()
@@ -26,32 +32,46 @@ export function CoachChat({sc,target,tracker,history,onDelivered,onClose}) {
     locked.current=true;setWaiting(true);setError('')
     try {
       const ids=await tracker?.flush()
-      if(!ids)throw new Error('플레이 세션에 연결되지 않았습니다. 감점은 없습니다.')
       const text=question.trim()
       if(!pending.current || pending.current.question!==text){
         pending.current={question:text,target,requestId:crypto.randomUUID()}
       }
       const req=pending.current
+      if(!ids)throw new Error('플레이 세션에 연결되지 않아 질문을 보낼 수 없어요. 점수는 차감되지 않았어요.')
       await post(ids.attemptId+'/hints',req)
       const receipt=await post(ids.attemptId+'/hints/'+req.requestId+'/receive')
       onDelivered(receipt);pending.current=null;setQuestion('')
     } catch(err){setError(err.message)}
     finally{locked.current=false;setWaiting(false)}
   }
-  return <div className="pod-backdrop"><section role="dialog" aria-modal="true" aria-label="포드에게 질문" className="pod-chat" onKeyDown={e=>{
-    if(e.key==='Escape'&&!waiting){e.stopPropagation();onClose()}
-  }}>
-    <header><div><small>{sc.title}</small><h2>포드에게 질문</h2></div><button disabled={waiting} onClick={onClose}>닫기</button></header>
-    <div className="pod-history" aria-live="polite">{history.map(h=><section key={h.request}>
-      <p><b>나</b> {h.question}</p><p><b>포드</b> {h.answer}</p><small>{h.basis.join(' · ')} · 힌트 −1점</small>
-    </section>)}{waiting&&<p>포드가 현장 기록을 확인하고 있어요…</p>}<div ref={end}/></div>
-    <form onSubmit={submit}><label htmlFor="pod-input">질문 대상 · {target}</label>
-      <input id="pod-input" autoFocus maxLength={500} placeholder="지금 궁금한 점을 적으세요" value={question} disabled={waiting} onChange={e=>setQuestion(e.target.value)}/>
-      <div><button type="button" disabled={waiting} onClick={()=>setQuestion('어디를 먼저 확인할까?')}>어디를 먼저 확인할까?</button>
-      <button className="pod-primary" disabled={waiting||!question.trim()}>힌트 요청 (−1점)</button></div>
+  return <dialog ref={dialog} className="pod-chat" aria-labelledby="pod-title" onCancel={e=>{e.preventDefault();if(!waiting)onClose()}}>
+    <header>
+      <span className="pod-avatar" aria-hidden="true"><i/><i/></span>
+      <div><h2 id="pod-title">현장 안전 도우미 포드</h2><small>{sc.title} · 힌트 대화</small></div>
+      <button type="button" className="pod-close" aria-label="힌트 대화 닫기" disabled={waiting} onClick={onClose}>×</button>
+    </header>
+    <div className="pod-history" role="log" aria-label="힌트 대화 내용">
+      {!history.length&&<p className="pod-bubble"><b>포드</b>어떤 점이 궁금하세요? 현장에서 살펴볼 단서를 함께 찾아봐요.</p>}
+      {history.map(h=><div className="pod-exchange" key={h.request}>
+        <p className="pod-bubble mine"><b>나</b>{h.question}</p>
+        <p className="pod-bubble"><b>포드</b>{h.answer}<small>{h.basis.join(' · ')} · −1점</small></p>
+      </div>)}
+      {waiting&&<><p className="pod-bubble mine"><b>나</b>{question.trim()}</p><p className="pod-bubble">현장 기록을 확인하고 있어요…</p></>}
+      {!history.length&&!waiting&&<button type="button" className="pod-suggestion" onClick={()=>{setQuestion('어디를 먼저 확인할까?');dialog.current.querySelector('input').focus()}}>어디를 먼저 확인할까?</button>}
+      <div ref={end}/></div>
+    <form onSubmit={submit}><label htmlFor="pod-input">{target}에 대한 질문</label>
+      <div><input id="pod-input" autoFocus maxLength={500} placeholder="궁금한 점을 입력하세요" value={question} readOnly={waiting} onChange={e=>setQuestion(e.target.value)}
+        onKeyDown={e=>{
+          if(e.key==='Enter'&&!e.nativeEvent.isComposing&&e.nativeEvent.keyCode!==229){
+            e.preventDefault()
+            e.currentTarget.form.requestSubmit()
+          }
+        }}/>
+      <button className="pod-primary" disabled={waiting||!question.trim()}>전송</button></div>
+      <small>힌트 답변 한 건당 1점 차감</small>
       {error&&<p role="alert">{error}</p>}
     </form>
-  </section></div>
+  </dialog>
 }
 
 function localCheck(sc,result) {
@@ -85,7 +105,7 @@ export function CoachCheck({sc,result,onChecked}) {
     }catch(e){setErr(e.message)}finally{setBusy(false)}
   }
   if(quiz===null)return null
-  return <section className="pod-review" aria-live="polite"><b>포드의 이해 확인 · 감점 없음</b>
+  return <section className="pod-review" aria-live="polite"><b>현장 안전 도우미 포드의 이해 확인 · 감점 없음</b>
     {quiz===undefined?<p>이번 상황의 기록을 확인 중입니다…</p>:<><p>{quiz.question}</p>
     {quiz.options.map((s,i)=><button key={i} disabled={busy||quiz.choice!=null} onClick={()=>choose(i)}>{quiz.choice===i?'✓ ':''}{s}</button>)}
     {quiz.choice!=null&&<p>{quiz.correct?'맞았어요. ':'다시 짚어볼게요. '}{quiz.feedback}</p>}</>}
@@ -117,7 +137,7 @@ export function CoachReport({results}){
       .catch(e=>{if(alive)setError(e.message)})
     return ()=>{alive=false}
   },[results,retry])
-  return <section><h3>포드의 종합 보고서</h3>
+  return <section><h3>현장 안전 도우미 포드의 종합 보고서</h3>
     {text?Object.entries({independent:'혼자 해낸 판단',correction:'실수와 수정',assisted:'도움을 받은 지점',repeated:'다시 생각해 보기'}).map(([key,label])=>
       key==='repeated'&&/^없음[.。]?$/.test(text[key].trim())?null:<p key={key}><b>{label}</b><br/>{text[key]}</p>):
       <p role="status">{error||'포드가 상황별 기록을 비교하고 있어요…'} {error&&results.every(r=>r.sessionId)&&<button onClick={()=>setRetry(n=>n+1)}>다시 요청</button>}</p>}

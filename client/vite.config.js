@@ -36,6 +36,7 @@ export default defineConfig({
   build: { rollupOptions: { input: {
     main: fileURLToPath(new URL('./index.html', import.meta.url)),
     review: fileURLToPath(new URL('./review.html', import.meta.url)),
+    palette: fileURLToPath(new URL('./palette-preview.html', import.meta.url)),
   } } },
   // 5175 고정: 다른 프로그램이 포트를 쓰고 있으면 다른 포트로 몰래 옮기지 않고 바로 오류로 알림
   server: { port: 5175, strictPort: true, fs: { allow: ['..'] }, proxy: { '/api': 'http://127.0.0.1:8000' } },
