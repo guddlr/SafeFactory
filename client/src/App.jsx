@@ -45,7 +45,7 @@ import PostFX, { AdaptiveDpr } from './PostFX.jsx'
 import { DustMotes } from './Atmosphere.jsx'
 import { warmSurfaceMaps } from './visualMaterials.js'
 import FpsMeter from './FpsMeter.jsx'
-import { setQuality, useQuality } from './quality.js'
+import { useQuality } from './quality.js'
 
 // Suspense 가 풀리면(맵 모델 로딩 끝) 한 번 알림 → 사고 장면 시계 시작
 function Ready({ onReady }) {
@@ -325,6 +325,8 @@ export default function App() {
   // select(사고 유형) → case(사례 소개) → play → solved  |  시험 모드: intro → play → solved → … → done
   const [phase, setPhase] = useState(ADMIN_START ? 'admin' : DEV_SKIP_INTRO ? 'play' : 'home')
   const [adminMode,setAdminMode]=useState(ADMIN_START)
+  // 메인화면 오른쪽 패널: null | 'practice'(사고 유형별 연습) | 'admin'(관리자 시나리오 선택)
+  const [titlePanel,setTitlePanel]=useState(null)
   const [mode, setMode] = useState(DEV_SKIP_INTRO ? 'exam' : 'case') // case: 사고 유형 체험 | exam: 10개 상황 이수 시험
   const [accType, setAccType] = useState(null)
   const [accCase, setAccCase] = useState(null)
@@ -371,7 +373,7 @@ export default function App() {
   const quality = useQuality(), high = quality === 'high'
   const directPlay = high && phase === 'play' && !RECORD
   useEffect(() => {
-    if (phase !== 'select'&&phase!=='admin') return
+    if (!(phase === 'home' && titlePanel) && phase !== 'admin') return
     const stopWarm = warmSurfaceMaps()
     let i = 0
     const id = setInterval(() => {
@@ -379,7 +381,7 @@ export default function App() {
       useGLTF.preload(MAP_URLS[i++])
     }, 180)
     return () => { clearInterval(id); stopWarm() }
-  }, [phase])
+  }, [phase, titlePanel])
   const actionTimer = useRef(null)
   const busy = useRef(false)
   const submitted = useRef(false)
@@ -647,8 +649,8 @@ export default function App() {
     return () => clearInterval(id)
   }, [phase, cineReady])
 
-  const pickCase = (type) => {
-    const c = randomCase(type, accCase?.id)
+  const pickCase = (type, chosen) => {
+    const c = chosen ?? randomCase(type, accCase?.id)
     if (!c) return
     clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
     const i = SC_INDEX[c.scenario]
@@ -664,7 +666,8 @@ export default function App() {
 
   const toSelect = (destination) => {
     clearTimeout(actionTimer.current); busy.current = false; submitted.current = false
-    setPhase(destination === 'home' ? 'home' : 'select')
+    // 사고 유형 선택은 메인화면 오른쪽 패널에서 한다
+    setTitlePanel(destination === 'home' ? null : 'practice'); setPhase('home')
   }
   // 설정 창에서 홈으로: 열린 창·대화·손에 든 물건 상태를 모두 닫고 현장 선택 화면으로
   const goHome = () => {
@@ -674,7 +677,7 @@ export default function App() {
   }
   const openAdmin=()=>{
     clearTimeout(actionTimer.current);busy.current=false;submitted.current=false
-    setAdminMode(true);setPhase('admin')
+    setAdminMode(true);setTitlePanel('admin');setPhase('home')
   }
   const openAdminCase=(type,c,destination)=>{
     clearTimeout(actionTimer.current);busy.current=false;submitted.current=false
@@ -751,7 +754,9 @@ export default function App() {
   return (
     <>
       {/* 녹화 영상을 트는 동안에는 뒤의 3D 를 그리지 않는다(현장은 그동안 불러 둔다. 시계는 영상 재생 위치를 따른다). 녹화 모드는 화면을 지우지 않고 1배율로 그림 */}
-      {phase === 'home' && <TitleScreen onPractice={() => toSelect()} onStart={startExam} onAdmin={openAdmin} sound={ambientSound} onSound={() => setAmbientSound(v => !v)} />}
+      {phase === 'home' && <TitleScreen onStart={startExam} sound={ambientSound} onSound={() => setAmbientSound(v => !v)}
+        panel={titlePanel} onPanel={p => { setAdminMode(p === 'admin'); setTitlePanel(p) }}
+        types={ACCIDENT_TYPES} scenarios={SCENARIOS} onCase={pickCase} onAdminCase={openAdminCase} />}
       {phase !== 'home' && <Canvas style={RECORD ? { position: 'fixed', left: 0, top: 0, width: 1280, height: 720 } : undefined} frameloop={phase==='admin'||cineVideo&&videoReady?'demand':'always'} shadows={high ? 'percentage' : true} dpr={RECORD || directPlay ? 1 : high ? [1, 1.25] : [0.85, 1]} gl={{ antialias: !high, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1, powerPreference: 'high-performance', preserveDrawingBuffer: !!RECORD }} camera={{ position: sc.camera.pos, fov: PLAY_FOV }} >
         <color attach="background" args={[bgColor]} />
         {high && <fogExp2 attach="fog" args={[sc.hazard.program==='roof' ? '#c4d9e4' : sc.night ? '#1b2124' : '#cfd4d0', sc.hazard.program==='roof' ? 0.006 : sc.night ? 0.02 : 0.013]} />}
@@ -846,41 +851,16 @@ export default function App() {
         onFocus={target=>setRound(r=>({...r,investigation:{...(r.investigation??freshInvestigation()),focus:{target,at:Date.now()}}}))}
         onHelp={openCoach}/>}
       {phase==='admin'&&<AdminScenarios types={ACCIDENT_TYPES} scenarios={SCENARIOS} onOpen={openAdminCase} onClose={()=>{setAdminMode(false);toSelect()}}/>}
-      {adminMode&&phase!=='admin'&&<nav className="admin-toolbar" aria-label="관리자 이동"><b>{sc.id.toUpperCase()} · {sc.title}</b><button onClick={openAdmin}>24개 목록</button><button onClick={()=>startCutscene(false)}>영상 다시 보기</button>{phase!=='play'&&<button onClick={()=>{setRound(newRound(sc));setPhase('play')}}>현장 체험</button>}</nav>}
+      {adminMode&&phase!=='admin'&&phase!=='home'&&<nav className="admin-toolbar" aria-label="관리자 이동"><b>{sc.id.toUpperCase()} · {sc.title}</b><button onClick={openAdmin}>24개 목록</button><button onClick={()=>startCutscene(false)}>영상 다시 보기</button>{phase!=='play'&&<button onClick={()=>{setRound(newRound(sc));setPhase('play')}}>현장 체험</button>}</nav>}
 
       {cineVideo && <video ref={cineVideoEl} className="cutscene-video" src={`/videos/cutscenes/${sc.id}.mp4`} muted playsInline autoPlay preload="auto"
         onPlaying={() => setVideoReady(true)} onError={() => setVideoReady(true)} />}
       {phase === 'cutscene' && script && !RECORD && (
         <CutsceneOverlay script={script} fx={script.fx} vt={vt} ready={cineReady}
-          typeLabel={mode === 'exam' ? `이수 시험 ${idx + 1} / ${EXAM_COUNT}` : accType?.label ?? ''} title={sc.title} accCase={accCase}
+          typeLabel={mode === 'exam' ? `이수 시험 ${idx + 1} / ${EXAM_COUNT}` : accType?.label ?? ''} title={sc.title} accCase={isCase ? accCase : sc.explain.case}
           doneLabel={mode === 'exam' ? '이 구역 점검 시작하기' : undefined} onDone={endCutscene} />
       )}
 
-      {phase === 'select' && (
-        <div className="experience-overlay">
-          <main className="experience-card select-card">
-            <button className="secondary-button" onClick={() => setPhase('home')}>← 시작 화면</button>
-            <button className="admin-entry" onClick={openAdmin}>관리자 · 24개 직접 선택 ↗</button>
-            <div className="quality-toggle" role="group" aria-label="그래픽 품질">
-              <span>그래픽</span>
-              <button className={high ? 'on' : ''} aria-pressed={high} onClick={() => { if (!high) { setQuality('high'); location.reload() } }}>고품질</button>
-              <button className={!high ? 'on' : ''} aria-pressed={!high} onClick={() => { if (high) { setQuality('low'); location.reload() } }}>저사양</button>
-            </div>
-            <div className="brand"><span className="brand-mark">S</span><span>슬기로운 현장생활 <small>안전교육</small></span><span className="brand-step">사고 유형 선택 <b>01 / 03</b></span></div>
-            <div className="select-intro"><div><span className="eyebrow">LEARN FROM REAL CASES</span><h1>안전은, 알아보는 것에서<br />시작됩니다.</h1></div><p>경험할 사고 유형을 선택해 주세요.<br />실제 사례를 바탕으로 위험을 발견하고 예방합니다.</p></div>
-            <div className="section-heading"><span>사고 유형</span><small>유형을 선택하면 사례가 시작됩니다</small></div>
-            <div className="type-grid">
-              {ACCIDENT_TYPES.map((t, i) => (
-                <button key={t.id} className="type-card" onClick={() => pickCase(t)} disabled={!t.cases.length}>
-                  <span className="type-top"><span className="type-number">0{i + 1}</span><span className="type-arrow">↗</span></span>
-                  <strong>{t.label}</strong><span className="type-desc">{t.desc}</span><span className="type-count">실제 사례 {t.cases.length}건</span>
-                </button>
-              ))}
-            </div>
-            <button className="exam-link" onClick={startExam}><span><b>전체 이수 시험</b><small>{EXAM_COUNT}개 구역 · {EXAM_COUNT * POINTS_PER_SCENARIO}점 만점</small></span><span>시험 시작하기　→</span></button>
-          </main>
-        </div>
-      )}
 
       {phase === 'case' && isCase && (
         <div className="experience-overlay">
