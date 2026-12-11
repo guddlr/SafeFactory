@@ -277,7 +277,7 @@ export default function CloseUp({ sc, action, label, held, blocked, onDone, onCl
         : storingCans && !cans.length ? <p className="closeup-note">현장의 신너 통을 먼저 집어 오세요.</p>
         : missing ? <div className="closeup-need">
           <span className="closeup-need-icon"><ItemPic name={spec.item} size={72} /></span>
-          <div><b>{josa(spec.item, '이', '가')} 필요합니다.</b><p>지금 이 물건이 없어 조작할 수 없습니다. 현장의 노란색 <b>'{SUPPLY_NAME}'</b>에서 <b>{spec.item}</b>{josa(spec.item, '을', '를').slice(spec.item.length)} 찾아 클릭해 집어 온 뒤 다시 오세요.</p><small>어디 있는지 모르겠으면 H 키로 힌트를 보세요.</small></div>
+          <div><b>{josa(spec.item, '이', '가')} 필요합니다.</b><p>지금 이 물건이 없어 조작할 수 없습니다. 현장의 노란색 <b>'{SUPPLY_NAME}'</b>에서 <b>{spec.item}</b>{josa(spec.item, '을', '를').slice(spec.item.length)} 찾아 클릭해 집어 온 뒤 다시 오세요.</p></div>
         </div>
         : <>
           <ol className="closeup-steps">{spec.stages.map((x, i) => <li key={i} className={i < step ? 'done' : i === step ? 'now' : ''}>{i + 1}</li>)}</ol>

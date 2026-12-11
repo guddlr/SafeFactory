@@ -23,7 +23,7 @@ export default function FieldClipboard({heading, title, tasks, score, maxScore, 
           </li>)}
         </ul>
         {reminder && <p className="clipboard-note">{reminder}</p>}
-        <footer>막히면 <kbd>H</kbd> 힌트 · <kbd>Esc</kbd> 설정
+        <footer><kbd>Q</kbd> 도우미 · <kbd>Esc</kbd> 설정
           <details><summary aria-label="구역 안내 및 옵션" title="구역 안내 및 옵션">···</summary>
             <p>{briefing}</p>
             {!round.completedAt && <button disabled={!!round.pending} onClick={onSkip}>이 구역 포기 (0점)</button>}

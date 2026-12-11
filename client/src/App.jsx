@@ -3,7 +3,6 @@ import './experience.css'
 import TitleScreen, { rememberInspection } from './TitleScreen.jsx'
 import AdminScenarios from './AdminScenarios.jsx'
 import EndingReview from './EndingReview.jsx'
-import HintNotebook from './HintNotebook.jsx'
 import { HintPanel, InvestigationScene, InspectionFocus, PlatformReplacement, ProximityInteraction, DialogueCamera, Dialogue, ForemanDialogue } from './Investigation.jsx'
 import { investigationTargets, freshInvestigation, hintsFor, canSelectTarget, clueTarget, safetyTasks, taskBlock, actionBlock, investigationComplete, foremanFor, foremanLocation, supplyAvoid } from './scenarioHints.js'
 import { retryState } from './endingReview.js'
@@ -353,7 +352,6 @@ export default function App() {
   const [round, setRound] = useState(() => newRound(SCENARIOS[START_AT]))
   if (import.meta.env.DEV) window.__setRound = setRound // 개발 중 상태 점검용(조치 결과 화면 확인)
   const [showInvestigation, setShowInvestigation] = useState(false)
-  const [showNotebook,setShowNotebook]=useState(false)
   const [showSettings,setShowSettings]=useState(false)
   const [confirmHome,setConfirmHome]=useState(false) // 설정 → 홈으로 나가기: 진행 상황이 사라지므로 한 번 더 확인
   useEffect(()=>{if(!showSettings)setConfirmHome(false)},[showSettings])
@@ -401,7 +399,7 @@ export default function App() {
     const nearbyPoint=actionPoints.find(p=>p.id===nearby?.use)
     const subject=showInvestigation ? round.selected : nearby?.use??nearby?.talk
     setCoachTarget(({records:'기록·점검표',witness:'작업자',foreman:'작업반장'})[subject]??nearbyPoint?.target??sc.hazard.name??sc.title)
-    setShowNotebook(false);setShowInvestigation(false);setSupplyMenu(false);setChat(true)
+    setShowInvestigation(false);setSupplyMenu(false);setChat(true)
   }
   const recordCheck = useCallback((id,quiz) => {
     setResults(rs=>rs.map(r=>r.attemptId===id?{...r,coachCheck:quiz,checkReady:true}:r))
@@ -414,7 +412,7 @@ export default function App() {
     [idx, mode, accCase],
   )
   const lastResult = results[results.length - 1]
-  useEffect(()=>{setShowNotebook(false);setShowSettings(false);setChat(false)},[sc.id,phase])
+  useEffect(()=>{setShowSettings(false);setChat(false)},[sc.id,phase])
   useEffect(()=>{
     if(phase!=='play')return
     const down=e=>{
@@ -430,19 +428,15 @@ export default function App() {
         else if(!['Tab','Enter','Space'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation()}
         return
       }
-      if(e.code==='Escape'&&!showNotebook&&!showInvestigation&&!confirmAction&&!document.querySelector('.dialogue-screen,.record-sheet,.hint-panel,.closeup-backdrop')){
+      if(e.code==='Escape'&&!showInvestigation&&!confirmAction&&!document.querySelector('.dialogue-screen,.record-sheet,.hint-panel,.closeup-backdrop')){
         e.preventDefault();e.stopImmediatePropagation();setShowSettings(true);return
       }
-      if(e.code==='KeyH'||showNotebook&&e.code==='Escape'){
-        e.preventDefault();e.stopImmediatePropagation()
-        if(!e.repeat)setShowNotebook(open=>e.code==='Escape'?false:!open)
-      }else if(showNotebook&&['KeyE','Space'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation()}
-      else if(e.code==='Escape'&&confirmAction){e.preventDefault();e.stopImmediatePropagation();setConfirmAction(null)}
+      if(e.code==='Escape'&&confirmAction){e.preventDefault();e.stopImmediatePropagation();setConfirmAction(null)}
       else if(e.code==='Escape'&&showInvestigation&&round.selected==='hazard'){e.preventDefault();setShowInvestigation(false);setSelected(null)}
     }
     window.addEventListener('keydown',down,true)
     return()=>window.removeEventListener('keydown',down,true)
-  },[phase,chat,round.reason,showNotebook,showSettings,showInvestigation,round.selected,round.completedAt,round.pending,reportBusy,confirmAction,nearby,actionPoints,sc])
+  },[phase,chat,round.reason,showSettings,showInvestigation,round.selected,round.completedAt,round.pending,reportBusy,confirmAction,nearby,actionPoints,sc])
 
   const caseIdOf = () => accCase?.id ?? sc.explain.case?.id ?? sc.explain.case?.boardno
   useEffect(() => {
@@ -686,7 +680,7 @@ export default function App() {
   // 설정 창에서 홈으로: 열린 창·대화·손에 든 물건 상태를 모두 닫고 현장 선택 화면으로
   const goHome = () => {
     document.exitPointerLock?.()
-    setShowSettings(false); setShowInvestigation(false); setShowNotebook(false); setConfirmAction(null); setSelected(null)
+    setShowSettings(false); setShowInvestigation(false); setConfirmAction(null); setSelected(null)
     setRound(newRound(sc)); setAdminMode(false); toSelect('home')
   }
   const openAdmin=()=>{
@@ -719,7 +713,7 @@ export default function App() {
   const supplyLeft = supplyLayout(supplySpotMemo, supplyItems(sc)).filter(it => !(round.taken ?? []).includes(it.name))
   // 손 닿는 보관함 물건: '안전용품 집기' 한 줄로 묶고, 누르면 고르는 목록(숫자 키 1~n)을 연다
   const supplyReach = phase==='play' && nearby ? supplyLeft.filter(it => (nearby.reach ?? []).includes(it.id)) : []
-  const supplyOpen = !round.reason && supplyMenu && supplyReach.length > 0 && !showInvestigation && !showNotebook && !confirmAction
+  const supplyOpen = !round.reason && supplyMenu && supplyReach.length > 0 && !showInvestigation && !confirmAction
   useEffect(() => { if (!supplyReach.length) setSupplyMenu(false) }, [supplyReach.length])
   useEffect(() => {
     if (!supplyOpen) return
@@ -784,27 +778,27 @@ export default function App() {
         </>}
         {/* 관리자 목록은 화면을 가리므로 그동안 뒤의 현장을 만들지·그리지 않는다 (페이지를 열자마자 들어가면 현장 생성으로 수 초 멈췄음) */}
         {phase !== 'admin' && <Suspense fallback={null}>
-          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'&&!round.reason&&!chat} nearby={nearby} onPoints={setActionPoints} onPickAction={setConfirmAction} supply={supplyItems(sc).length ? { spot: supplySpotMemo, items: supplyLeft } : null} onPickItem={pickItem} onThinnerCan={takeThinner} onThinnerCabinet={()=>setConfirmAction('remove')} overlay={!!round.reason||chat||showInvestigation||showNotebook||!!confirmAction}
-            guide={phase==='play'&&!round.completedAt&&!showInvestigation&&!showNotebook?(isFixed(sc.hazard,round.nodes)?'foreman':'hazard'):null}
+          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'&&!round.reason&&!chat} nearby={nearby} onPoints={setActionPoints} onPickAction={setConfirmAction} supply={supplyItems(sc).length ? { spot: supplySpotMemo, items: supplyLeft } : null} onPickItem={pickItem} onThinnerCan={takeThinner} onThinnerCabinet={()=>setConfirmAction('remove')} overlay={!!round.reason||chat||showInvestigation||!!confirmAction}
+            guide={phase==='play'&&!round.completedAt&&!showInvestigation?(isFixed(sc.hazard,round.nodes)?'foreman':'hazard'):null}
             cine={phase === 'cutscene' ? { clock: cineClock, fx: script?.fx, run: script?.fx === 'run' && vt >= CUT.moment } : null} />
           <Ready key={`ready-${sc.id}-${sc.variant?.caseId ?? 'base'}`} onReady={onMapReady} />
         </Suspense>}
         {phase !== 'admin' && <ItemIconBaker names={supplyItems(sc)} onIcon={onItemIcon} />}
         <DevExpose />
         <FpsMeter />
-        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!round.reason&&!chat&&!showInvestigation&&!showNotebook&&!confirmAction&&!showSettings&&!round.pending} onNearby={setNearby} onInteract={setSelected} extra={round.completedAt?[]:[...actionPoints,...supplyLeft,...thinnerPoints(sc,round)]}/>
+        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!round.reason&&!chat&&!showInvestigation&&!confirmAction&&!showSettings&&!round.pending} onNearby={setNearby} onInteract={setSelected} extra={round.completedAt?[]:[...actionPoints,...supplyLeft,...thinnerPoints(sc,round)]}/>
         <DialogueCamera sc={sc} round={round} active={phase==='play'&&showInvestigation&&['witness','foreman'].includes(round.selected)} targetId={round.selected==='foreman'?'foreman':'witness'}/>
 
-        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(round.reason||chat||showInvestigation||showNotebook||confirmAction||showSettings))} eye={phase==='play'?EYE_HEIGHT:null} floorAt={climbFor(sc,round.nodes)?.floorAt} start={climbFor(sc)?.start} />}
+        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(round.reason||chat||showInvestigation||confirmAction||showSettings))} eye={phase==='play'?EYE_HEIGHT:null} floorAt={climbFor(sc,round.nodes)?.floorAt} start={climbFor(sc)?.start} />}
         {/* 1인칭 플레이어 몸 (Ch18): 내가 움직이는 대로 걷기·달리기·점프 */}
         {phase === 'play' && <Suspense fallback={null}><PlayerBody eye={EYE_HEIGHT} /></Suspense>}
-        {phase === 'play' && !showInvestigation && !showNotebook && !confirmAction && !showSettings &&
+        {phase === 'play' && !showInvestigation && !confirmAction && !showSettings &&
           <Suspense fallback={null}><PodCoach /></Suspense>}
-        <FactoryAudio sc={sc} enabled={phase === 'play' && ambientSound} walkingEnabled={!showInvestigation && !showNotebook && !confirmAction && !showSettings && !round.pending} stopped={round.stopped} />
+        <FactoryAudio sc={sc} enabled={phase === 'play' && ambientSound} walkingEnabled={!showInvestigation && !confirmAction && !showSettings && !round.pending} stopped={round.stopped} />
         {high && !directPlay && <PostFX cinematic={phase === 'cutscene'} night={!!sc.night} />}
         {!RECORD && !directPlay && <AdaptiveDpr max={high ? 1.25 : 1} min={high ? 1 : 0.85} />}
       </Canvas>}
-      {phase==='play'&&!showInvestigation&&!showNotebook&&!confirmAction&&nearby&&<div className="interaction-prompts">
+      {phase==='play'&&!showInvestigation&&!confirmAction&&nearby&&<div className="interaction-prompts">
         {nearby.talk&&<button className="interaction-prompt" onClick={()=>setSelected(nearby.talk)}><kbd>E</kbd><span>대화</span><small>{nearby.talk==='foreman'?'작업반장과 대화':'작업자와 대화'}</small></button>}
         {nearby.use&&(()=>{
           // 손 닿는 범위의 것을 모두 보여 준다: 보관함(안전용품 집기 하나로 묶음) · 조작 대상(크게 보기) · 점검표
@@ -821,7 +815,7 @@ export default function App() {
             {reach.includes('records')&&!point&&!items.length&&<button className="interaction-prompt" onClick={()=>setSelected('records')}><kbd className="mouse">🖱 클릭</kbd><span>기록·점검표</span><small>점검표를 클릭해 확인</small></button>}
           </>})()}
       </div>}
-      {phase==='play'&&!showInvestigation&&!showNotebook&&<div className={`hotbar${confirmAction?' over-closeup':''}`} aria-label="손에 든 물건">
+      {phase==='play'&&!showInvestigation&&<div className={`hotbar${confirmAction?' over-closeup':''}`} aria-label="손에 든 물건">
         {Array.from({length:HOTBAR_SLOTS},(_,i)=>{const n=heldTypes[i];return <div key={i} className={`hotbar-slot${n?' filled':''}`} title={n?`${n} · ${ITEMS[n]?.use??''}`:'빈 칸'}>
           <small className="hotbar-num">{i+1}</small>{n&&<><span className="hotbar-icon">{itemIcons[n]?<img src={itemIcons[n]} alt=""/>:ITEMS[n]?.icon}</span><span className="hotbar-name">{n}</span>{heldCounts.get(n)>1&&<small className="hotbar-count">×{heldCounts.get(n)}</small>}</>}
         </div>})}
@@ -838,7 +832,7 @@ export default function App() {
           </div>
           <div className="settings-page">
             <ControlGroup title="상호작용" rows={[['E','작업자·반장과 대화'],['클릭','보관함·설비 조작'],['끌어다 놓기','물건 옮기기']]}/>
-            <ControlGroup title="도구·도움" rows={[['1|~|9','안전용품 집기'],['H','힌트 보기'],['Q','도우미 대화(−1점)']]}/>
+            <ControlGroup title="도구·도움" rows={[['1|~|9','안전용품 집기'],['Q','도우미 대화(−1점)']]}/>
             <button className="settings-resume" onClick={()=>setShowSettings(false)}>계속하기</button>
             {/* 지금 맵에서 나가 처음(현장 선택) 화면으로. 진행 중인 조치·점수는 저장되지 않으므로 한 번 더 확인한다 */}
             {!confirmHome
@@ -850,7 +844,6 @@ export default function App() {
           </div>
         </section>
       </div>}
-      {phase==='play'&&showNotebook&&<HintNotebook todo={todoList(sc,round)} sc={sc} round={round} onClose={()=>setShowNotebook(false)} onHelp={openCoach}/>}
       {phase==='play'&&showInvestigation&&round.selected==='foreman'&&<ForemanDialogue sc={sc} round={round} busy={reportBusy} feedback={round.reportFeedback} onReport={report} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
       {phase==='play'&&showInvestigation&&round.selected==='witness'&&<Dialogue key={sc.id} sc={sc} round={round} onRead={readClue} onTask={requestTask} onClose={()=>{setShowInvestigation(false);setSelected(null)}}/>}
       {phase==='play'&&showInvestigation&&round.selected==='records'&&<HintPanel sc={sc} round={round} onSelect={setSelected} onRead={readClue} onTask={requestTask}

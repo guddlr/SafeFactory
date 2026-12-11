@@ -13,6 +13,6 @@ export default function RecordSheet({sc,round,onClose}){
       <p className="inspection-form-note">점검 당시 발견한 설비 이상과 불안전한 작업을 기록했습니다. 최초 상태는 미조치이며, 관련 조치 후 처리 상태가 갱신됩니다. 작업 중지는 설비 이상 해소와 별도로 표시합니다.</p>
       <div className="inspection-signature">작업반장 최종 확인　{inv.checks?.verify?'확인 완료':'________________ (미확인)'}</div>
     </section>
-    <p className="record-footer">{foremanLocation(sc)}에게 최종 확인을 요청하세요. 확인한 내용은 H키로 다시 볼 수 있습니다.</p>
+    <p className="record-footer">{foremanLocation(sc)}에게 최종 확인을 요청하세요.</p>
   </aside>
 }
