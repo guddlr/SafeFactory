@@ -16,6 +16,8 @@ app.include_router(review_router)
 app.include_router(sessions_router)
 from .coach import router as coach_router
 app.include_router(coach_router)
+from .report_agent import router as report_router
+app.include_router(report_router)
 
 
 @app.get("/health")

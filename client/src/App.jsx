@@ -31,6 +31,7 @@ import { todoList, pendingFixes } from './todoList.js'
 import { CameraStart, Factory, MapObject, Zones } from './Scene3D.jsx'
 import PodCoach from './PodCoach.jsx'
 import { CoachChat, CoachCheck, CoachReport, CoachTimeline } from './Coach.jsx'
+import { openReportPage } from './reportAgent.js'
 import { ACTIONS, POINTS_PER_SCENARIO, PASS_SCORE, equipmentActionsFor, applyFix, finalResult, isFixed, judge, scenarioScore } from './exam.js'
 import { actionLabel } from './actionLabels.js'
 import { ACTION_DURATION_MS } from './actionMotion.js'
@@ -989,7 +990,7 @@ export default function App() {
         </div>
       )}
 
-      {phase === 'done' && <Results results={results} onRestart={restart} />}
+      {phase === 'done' && <Results results={results} onRestart={restart} onReport={results.length >= EXAM_COUNT ? () => openReportPage(results) : null} />}
       <style>{`@keyframes action-progress { from { width: 0% } to { width: 100% } }`}</style>
     </>
   )
@@ -1004,7 +1005,7 @@ function Section({ title, children }) {
   )
 }
 
-function Results({ results, onRestart }) {
+function Results({ results, onRestart, onReport }) {
   const f = finalResult(results)
   return (
     <div style={overlay}>
@@ -1038,7 +1039,8 @@ function Results({ results, onRestart }) {
           </tbody>
         </table>
         <div style={{ fontSize: 12, color: '#888', marginTop: 6 }}>● 사망사고급 위험 구역</div>
-        <button style={{ ...btnPrimary, marginTop: 14, width: '100%' }} onClick={onRestart}>처음부터 다시</button>
+        {onReport && <button style={{ ...btnPrimary, marginTop: 14, width: '100%', background: '#b8651b' }} onClick={onReport}>보고서 작성</button>}
+        <button style={{ ...(onReport ? btn : btnPrimary), marginTop: 8, width: '100%', padding: '10px 14px' }} onClick={onRestart}>처음부터 다시</button>
       </div>
     </div>
   )

@@ -32,10 +32,11 @@ export default defineConfig({
   plugins: [react(), saveCutscenes()],
   // Keep application prebundles separate from standalone asset-export tools.
   cacheDir: 'node_modules/.vite-app',
-  optimizeDeps: { entries: ['index.html', 'review.html'] },
+  optimizeDeps: { entries: ['index.html', 'review.html', 'report.html'] },
   build: { rollupOptions: { input: {
     main: fileURLToPath(new URL('./index.html', import.meta.url)),
     review: fileURLToPath(new URL('./review.html', import.meta.url)),
+    report: fileURLToPath(new URL('./report.html', import.meta.url)),
     palette: fileURLToPath(new URL('./palette-preview.html', import.meta.url)),
   } } },
   // 5175 고정: 다른 프로그램이 포트를 쓰고 있으면 다른 포트로 몰래 옮기지 않고 바로 오류로 알림
