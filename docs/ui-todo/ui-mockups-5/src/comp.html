@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><style>
+body{margin:0;background:#0d0f10;font-family:"Malgun Gothic",sans-serif;color:#fff}
+h1{margin:0;padding:16px 24px;font-size:26px}h1 small{font-size:16px;color:#9aa;margin-left:14px;font-weight:400}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 8px 8px}
+figure{margin:0;position:relative}img{width:100%;display:block}
+figcaption{position:absolute;left:10px;top:10px;padding:4px 10px;border-radius:6px;background:#000c;font-size:15px;font-weight:700}
+</style></head><body><script>
+const t=new URLSearchParams(location.search).get('t')
+const N={1:'안전 표지 노랑 · 아래쪽 바 배치',2:'화이트·블루 · 오른쪽 서랍 배치',3:'네이비·안전조끼 주황 · 둥근 카드 배치',4:'크림 종이·딥그린 · 문서형 배치',5:'HUD 청록 · 게임 화면형 배치'}
+const L={intro:'① 시험 안내',zone:'③ 구역 패널',chat:'④ 힌트 대화',set:'⑤ 설정'}
+document.body.innerHTML=`<h1>후보 ${t}<small>${N[t]}</small></h1><div class="g">${Object.keys(L).map(s=>`<figure><img src="s-${t}-${s}.png"><figcaption>${L[s]}</figcaption></figure>`).join('')}</div>`
+</script></body></html>

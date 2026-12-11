@@ -1,0 +1,10 @@
+@import "@fontsource-variable/noto-serif-kr";
+
+:root {
+  --game-font: "Noto Serif KR Variable", "Noto Serif KR", "Batang", serif;
+  font-family: var(--game-font);
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+}

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>UI 후보 5종</title>
+<link rel="stylesheet" href="/node_modules/@fontsource-variable/noto-serif-kr/index.css">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#111}
+.bg{position:fixed;inset:0;background:url('game-bg.jpg') center/cover}
+.bg.title{background:url('/assembly-hall.jpg') 70% center/cover}
+.dim{position:fixed;inset:0;background:#0b1512a0;backdrop-filter:blur(3px)}
+button{font:inherit;cursor:pointer}
+.box{position:fixed;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:var(--r);font-family:var(--font);box-shadow:0 20px 60px #0006;backdrop-filter:blur(14px);overflow:hidden}
+.tag{font-size:12px;letter-spacing:.16em;color:var(--muted)}
+h1{font-size:34px;margin:6px 0 10px;letter-spacing:-.02em}h2{font-size:22px;margin:4px 0 8px}
+.lead{margin:0 0 18px;color:var(--muted2);line-height:1.65;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stats div{padding:14px;border:1px solid var(--line);border-radius:calc(var(--r)*.6);background:var(--soft)}
+.stats b{display:block;font-size:28px;color:var(--accentTxt)}.stats span{font-size:13px;color:var(--muted2)}
+.rules{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px;font-size:14px;color:var(--muted2)}
+.rules li::before{content:'—';color:var(--accentTxt);margin-right:8px}
+kbd{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;border-radius:5px;font:600 12px "Malgun Gothic",system-ui;background:var(--soft);border:1px solid var(--line);border-bottom-width:3px;color:var(--fg);vertical-align:middle}
+.keys{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:16px;font-size:13px;color:var(--muted2)}
+.go{display:block;width:100%;margin-top:18px;background:var(--accent);color:var(--accentFg);border:0;border-radius:calc(var(--r)*.6);padding:14px 18px;font-weight:700;font-size:16px;text-align:left}
+.sec{background:none;border:1px solid var(--line);color:var(--fg);border-radius:calc(var(--r)*.6);padding:13px 18px;font-size:15px}
+.kick{font-size:12px;color:var(--muted);letter-spacing:.06em}
+.meta{display:flex;gap:14px;font-size:13px;color:var(--muted2)}.meta b{color:var(--accentTxt);font-size:17px}
+.bar{height:6px;border-radius:9px;background:var(--soft);border:1px solid var(--line);margin:12px 0 10px;overflow:hidden}.bar i{display:block;height:100%;width:20%;background:var(--accent)}
+.todo{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.todo li{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:calc(var(--r)*.5);background:var(--soft);font-size:14px}
+.ck{flex:none;width:17px;height:17px;border-radius:4px;border:1.5px solid var(--muted)}
+.todo li.done{color:var(--muted);text-decoration:line-through}.todo li.done .ck{background:var(--accent);border-color:var(--accent)}
+.todo li.next{outline:1.5px solid var(--accent)}
+.todo small{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+.foot{margin-top:12px;font-size:12px;color:var(--muted)}
+.ch header{display:flex;align-items:center;gap:12px}
+.pod{flex:none;width:38px;height:38px;border-radius:calc(var(--r)*.6 + 4px);background:var(--accent);color:var(--accentFg);display:flex;align-items:center;justify-content:center;font-weight:800}
+.ch header b{display:block;font-size:16px}.ch header small{font-size:12px;color:var(--muted)}
+.cost{margin-left:auto;padding:4px 10px;border-radius:99px;border:1px solid var(--warn);color:var(--warn);font-size:12px;white-space:nowrap}
+.bub{padding:12px 14px;border-radius:calc(var(--r)*.7);background:var(--soft);border:1px solid var(--line);font-size:14px;line-height:1.6;margin:14px 0 10px}
+.sugs{display:grid;gap:6px}.sug{text-align:left;padding:9px 12px;border-radius:calc(var(--r)*.5);background:none;border:1px solid var(--line);color:var(--fg);font-size:13px}
+.inrow{display:flex;gap:8px;margin-top:12px}.inrow input{flex:1;min-width:0;padding:11px 13px;border-radius:calc(var(--r)*.5);border:1px solid var(--line);background:var(--soft);color:var(--fg);font:inherit;font-size:13px}
+.inrow button{background:var(--accent);color:var(--accentFg);border:0;border-radius:calc(var(--r)*.5);padding:0 16px;font-weight:700}
+.opts{display:flex;gap:10px;margin:14px 0 18px}.opts div{flex:1;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:calc(var(--r)*.6);background:var(--soft);font-size:14px}
+.tog{padding:3px 11px;border-radius:99px;background:var(--accent);color:var(--accentFg);font-size:12px;font-weight:700}
+.groups{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grp{padding:12px 14px;border:1px solid var(--line);border-radius:calc(var(--r)*.6);background:var(--soft)}
+.grp h3{margin:0 0 8px;font-size:12px;letter-spacing:.14em;color:var(--accentTxt)}
+.kr{display:grid;grid-template-columns:112px 1fr;gap:10px;align-items:center;padding:4px 0;font-size:13px;color:var(--muted2)}
+.kr .k{display:flex;gap:3px;flex-wrap:wrap;align-items:center}
+.acts{display:flex;gap:10px;margin-top:18px}.acts .go{margin:0;flex:1;text-align:center}
+.label{position:fixed;top:12px;right:14px;padding:6px 12px;border-radius:8px;background:#000c;font:600 14px "Malgun Gothic";color:#fff;z-index:9}
+
+/* ---------- 1 안전 표지 노랑 · 아래쪽 바 ---------- */
+.t1{--panel:#16181beb;--fg:#f4f4f4;--muted:#9aa0a6;--muted2:#cfd3d8;--accent:#ffc400;--accentFg:#111;--accentTxt:#ffc400;--line:#ffffff26;--soft:#ffffff0b;--r:3px;--font:"Malgun Gothic",sans-serif;--warn:#ff9466}
+.t1 .box{border-top:0}.t1 .box::before{content:'';position:absolute;left:0;right:0;top:0;height:7px;background:repeating-linear-gradient(-45deg,#ffc400 0 14px,#16181b 14px 28px)}
+.t1 h1,.t1 h2{font-weight:800}
+.t1.s-intro .box{left:0;right:0;bottom:0;border-radius:0;padding:40px 56px 34px;display:grid;grid-template-columns:1.25fr .9fr 1fr;gap:40px}
+.t1.s-intro .stats{grid-template-columns:1fr}.t1.s-intro .stats div{display:flex;justify-content:space-between;align-items:center;padding:12px 16px}.t1.s-intro .rules{margin:0}
+.t1.s-zone .box{left:0;right:0;bottom:0;border-radius:0;padding:22px 32px 18px;display:grid;grid-template-columns:270px 1fr;gap:28px;align-items:center}
+.t1.s-zone .todo{grid-template-columns:repeat(5,1fr)}.t1.s-zone .todo li{flex-direction:column;align-items:flex-start;gap:6px;min-height:78px}.t1.s-zone .todo small{margin:auto 0 0}.t1.s-zone .z3{grid-column:1/-1;margin:-6px 0 0}.t1.s-zone .bar{margin:10px 0 0}
+.t1.s-chat .box{left:50%;transform:translateX(-50%);bottom:0;width:980px;border-radius:0;padding:26px 28px 22px;display:grid;grid-template-columns:230px 1fr;gap:6px 26px}
+.t1.s-chat header{flex-direction:column;align-items:flex-start;grid-row:1/3}.t1.s-chat .cost{margin:8px 0 0}.t1.s-chat .bub{margin:0 0 8px}.t1.s-chat .sugs{grid-template-columns:repeat(3,1fr)}.t1.s-chat .inrow{grid-column:2}
+.t1.s-set .box{left:0;top:0;bottom:0;width:720px;border-radius:0;padding:40px 40px 30px;display:flex;flex-direction:column}.t1.s-set .s2{flex:1}.t1.s-set .kr{grid-template-columns:1fr;gap:3px}.t1.s-set .grp{min-height:250px}
+
+/* ---------- 2 클린 화이트·블루 · 오른쪽 서랍 ---------- */
+.t2{--panel:#fffffff7;--fg:#1b2430;--muted:#7a8595;--muted2:#4a5563;--accent:#2f6fed;--accentFg:#fff;--accentTxt:#2f6fed;--line:#e1e6ee;--soft:#f4f7fb;--r:16px;--font:"Malgun Gothic",sans-serif;--warn:#d9480f}
+.t2 .box{border:0;box-shadow:0 24px 70px #0b1a3540}
+.t2.s-intro .box{left:50%;top:50%;transform:translate(-50%,-50%);width:980px;display:grid;grid-template-columns:330px 1fr;grid-template-areas:"a b" "a c"}
+.t2.s-intro .c1{grid-area:a;background:linear-gradient(160deg,#2f6fed,#1d4fc2);color:#fff;padding:44px 34px}.t2.s-intro .c1 .tag{color:#cfe0ff}.t2.s-intro .c1 h1{font-size:38px;line-height:1.25}.t2.s-intro .c1 .lead{color:#e3ecff}
+.t2.s-intro .c2{grid-area:b;padding:34px 34px 0}.t2.s-intro .c3{grid-area:c;padding:0 34px 30px}
+.t2.s-zone .box{right:0;top:0;bottom:0;width:370px;border-radius:24px 0 0 24px;padding:30px 26px}.t2.s-zone .todo li{padding:12px}
+.t2.s-chat .box{right:0;top:0;bottom:0;width:410px;border-radius:24px 0 0 24px;padding:28px 24px;display:flex;flex-direction:column}.t2.s-chat .body{flex:1}.t2.s-chat .bub{border-radius:16px 16px 16px 4px}
+.t2.s-set .box{right:0;top:0;bottom:0;width:640px;border-radius:24px 0 0 24px;padding:40px 36px;overflow:auto}
+
+/* ---------- 3 네이비·주황 · 둥근 카드 ---------- */
+.t3{--panel:#14213de8;--fg:#eef2f8;--muted:#8f9db8;--muted2:#c4cde0;--accent:#ff7a1a;--accentFg:#fff;--accentTxt:#ff9a4d;--line:#ffffff20;--soft:#ffffff0c;--r:24px;--font:"Malgun Gothic",sans-serif;--warn:#ffb38a}
+.t3 .go{text-align:center;border-radius:99px}
+.t3.s-intro .box{left:50%;top:50%;transform:translate(-50%,-50%);width:640px;padding:40px 44px 34px}.t3.s-intro .c1{text-align:center}
+.t3.s-intro .c1::before{content:'⚠';display:flex;margin:0 auto 12px;width:64px;height:64px;border-radius:50%;background:#ff7a1a26;color:#ff9a4d;font-size:30px;align-items:center;justify-content:center}
+.t3.s-intro .stats div{text-align:center;border-radius:18px}
+.t3.s-zone .box{left:20px;top:20px;width:330px;padding:22px}.t3.s-zone .todo li{border-radius:12px}
+.t3.s-chat .box{left:28px;bottom:28px;width:380px;padding:22px;border-radius:26px 26px 26px 6px}.t3.s-chat .pod{border-radius:50%}.t3.s-chat .sug{border-radius:99px}
+.t3.s-set .box{left:50%;top:50%;transform:translate(-50%,-50%);width:900px;padding:0}
+.t3.s-set .s1{padding:30px 36px 0}.t3.s-set .s1::after{content:'일반      조작 방법      접근성';display:block;white-space:pre;margin-top:6px;padding-bottom:12px;border-bottom:1px solid var(--line);font-size:14px;color:var(--muted)}
+.t3.s-set .opts{display:none}.t3.s-set .s2{padding:18px 36px 0}.t3.s-set .groups{grid-template-columns:repeat(4,1fr)}.t3.s-set .kr{grid-template-columns:1fr;gap:2px;padding:6px 0}
+.t3.s-set .s3{padding:0 36px 30px}
+
+/* ---------- 4 크림 종이·딥그린 · 문서형 ---------- */
+.t4{--panel:#f3eee3fa;--fg:#23211c;--muted:#857d6d;--muted2:#4d483e;--accent:#1f4d3a;--accentFg:#f3eee3;--accentTxt:#1f4d3a;--line:#d6cdb9;--soft:transparent;--r:3px;--font:"Noto Serif KR Variable","Noto Serif KR",serif;--warn:#a33a2a}
+.t4 .box{box-shadow:0 30px 80px #0007}.t4 h1{font-size:46px}
+.t4 .stats div,.t4 .grp,.t4 .opts div,.t4 .todo li{border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.t4.s-intro .box{left:50%;top:50%;transform:translate(-50%,-50%);width:680px;padding:56px 60px 46px}
+.t4.s-intro .stats{grid-template-columns:1fr;gap:0}.t4.s-intro .stats div{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0}.t4.s-intro .stats b{font-size:22px}
+.t4.s-zone .box{left:22px;top:22px;width:310px;padding:22px 24px;transform:rotate(-.8deg)}.t4.s-zone .bar{display:none}.t4.s-zone .todo li{padding:9px 0;border-bottom:1px dashed var(--line)}
+.t4.s-chat .box{left:50%;bottom:26px;transform:translateX(-50%);width:680px;padding:26px 30px}
+.t4.s-chat .sugs{counter-reset:n}.t4.s-chat .sug{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 0}.t4.s-chat .sug::before{counter-increment:n;content:counter(n) '.  ';color:var(--accent);font-weight:700}
+.t4.s-set .box{left:50%;top:50%;transform:translate(-50%,-50%);width:1000px;padding:46px 50px;display:grid;grid-template-columns:280px 1fr;grid-template-areas:"a b" "c b";gap:0 44px}
+.t4.s-set .s1{grid-area:a}.t4.s-set .s2{grid-area:b}.t4.s-set .s3{grid-area:c;align-self:end}.t4.s-set .opts{flex-direction:column;gap:0}.t4.s-set .acts{flex-direction:column}
+.t4.s-set h2{font-size:40px}
+
+/* ---------- 5 HUD 청록 · 게임형 ---------- */
+.t5{--panel:#03141ad9;--fg:#d8fbf7;--muted:#5fa8a1;--muted2:#a8d9d3;--accent:#3ce0d0;--accentFg:#001a18;--accentTxt:#3ce0d0;--line:#3ce0d040;--soft:#3ce0d00c;--r:0px;--font:"Malgun Gothic",sans-serif;--warn:#ff6b6b}
+.t5 .box{clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px);border:1px solid #3ce0d066}
+.t5 .tag,.t5 .kick{font-family:Consolas,monospace;color:var(--accent)}.t5 .tag::before,.t5 .kick::before{content:'▌'}
+.t5 .go{font-family:Consolas,"Malgun Gothic",monospace;letter-spacing:.08em;text-align:center}
+.t5.s-intro .box{left:50%;top:50%;transform:translate(-50%,-50%);width:1000px;padding:36px 40px;display:grid;grid-template-columns:1fr 1.2fr;grid-template-areas:"a a" "b c";gap:10px 36px}
+.t5.s-intro .c1{grid-area:a;border-bottom:1px solid var(--line);padding-bottom:6px}.t5.s-intro .c2{grid-area:b}.t5.s-intro .c3{grid-area:c}.t5.s-intro .rules{margin:0}
+.t5.s-intro .stats{grid-template-columns:1fr}.t5.s-intro .stats div{display:flex;justify-content:space-between;align-items:center;border-left:3px solid var(--accent)}
+.t5.s-zone .box{right:20px;top:20px;width:300px;padding:18px 20px}.t5.s-zone .todo li{background:none;padding:5px 0;font-size:13px}.t5.s-zone .todo li.next{outline:0;color:var(--accent)}.t5.s-zone .todo li.next::after{content:'◀'}.t5.s-zone .todo small{display:none}
+.t5.s-chat .box{left:22px;bottom:22px;width:540px;padding:20px 22px;font-family:Consolas,"Malgun Gothic",monospace}
+.t5.s-chat .bub{border:0;border-left:3px solid var(--accent)}.t5.s-chat .bub::before{content:'> ';color:var(--accent)}
+.t5.s-chat .sugs{counter-reset:n;grid-template-columns:repeat(3,1fr)}.t5.s-chat .sug::before{counter-increment:n;content:'[' counter(n) '] ';color:var(--accent)}
+.t5.s-set .box{inset:40px;padding:40px 48px}.t5.s-set .groups{grid-template-columns:repeat(4,1fr);gap:18px}.t5.s-set .kr{grid-template-columns:1fr;gap:3px;padding:8px 0;border-bottom:1px solid var(--line)}.t5.s-set .grp{min-height:340px}
+.t5.s-set .acts{position:absolute;left:48px;right:48px;bottom:36px}
+</style></head><body>
+<script type="module">
+const q=new URLSearchParams(location.search),t=q.get('t'),s=q.get('s')
+const K=s=>s.split(' ').map(k=>k.startsWith('#')?`<kbd>${k.slice(1).replace(/_/g,' ')}</kbd>`:`<kbd>${k}</kbd>`).join('')
+const NAMES={1:'안전 표지 노랑 · 아래쪽 바',2:'화이트·블루 · 오른쪽 서랍',3:'네이비·주황 · 둥근 카드',4:'크림 종이·딥그린 · 문서형',5:'HUD 청록 · 게임 화면형'}
+const S={
+intro:`<div class="c1"><div class="tag">SAFETY EXAM</div><h1>안전교육 이수 시험</h1><p class="lead">공장 구역 10곳을 차례로 점검합니다. 구역마다 숨은 위험 1곳을 찾아 올바르게 조치하세요.</p></div>
+<div class="c2"><div class="stats"><div><b>10곳</b><span>점검할 구역</span></div><div><b>70점</b><span>통과 기준 · 100점 만점</span></div><div><b>−1점</b><span>잘못된 조치 1번마다</span></div></div></div>
+<div class="c3"><ul class="rules"><li>구역마다 사고 영상을 먼저 보고 들어갑니다</li><li>정상인 물체를 '위험 아님'으로 표시해도 감점 없음</li><li>사망사고급 위험 구역에서 0점이면 불합격</li></ul>
+<div class="keys">${K('W A S D')} 걷기 ${K('E')} 대화 ${K('Q')} 힌트 ${K('Esc')} 조작 안내</div><button class="go">시험 시작하기 →</button></div>`,
+zone:`<div class="z1"><div class="kick">구역 1 / 10 · 누적 0점</div><h2>프레스 작업장</h2><div class="meta"><span>점수 <b>10</b>/10</span><span>조치 <b>1</b>/5</span><span>단서 <b>2</b>/6</span></div></div>
+<div class="z2"><div class="bar"><i></i></div><ul class="todo"><li class="done"><span class="ck"></span>작업 중지 요청<small>대화 E</small></li><li class="next"><span class="ck"></span>프레스 전원 차단<small>직접 조작</small></li><li><span class="ck"></span>차단장치 잠금<small>직접 조작</small></li><li><span class="ck"></span>조작 금지 표지 부착<small>직접 조작</small></li><li><span class="ck"></span>작업반장 최종 확인<small>대화 E</small></li></ul></div>
+<div class="z3 foot">막히면 ${K('H')} 힌트 · ${K('Esc')} 설정 · 구역 포기</div>`,
+chat:`<header><span class="pod">◉</span><div><b>안전 도우미 포드</b><small>프레스 작업장 · 힌트 대화</small></div><span class="cost">답변 1건 −1점</span></header>
+<div class="body"><div class="bub">어떤 점이 궁금하세요? 현장에서 살펴볼 단서를 함께 찾아봐요.</div><div class="sugs"><button class="sug">어디를 먼저 확인할까?</button><button class="sug">작업자에게 뭘 물어볼까?</button><button class="sug">프레스의 위험한 부분은?</button></div></div>
+<div class="inrow"><input placeholder="프레스에 대해 궁금한 점을 입력하세요"><button>전송</button></div>`,
+set:`<div class="s1"><div class="tag">SETTINGS</div><h2>설정</h2><div class="opts"><div>현장 소리 <span class="tog">켜짐</span></div><div>전체화면 <span>${K('Alt')} + ${K('Enter')}</span></div></div></div>
+<div class="s2"><div class="groups">
+<div class="grp"><h3>이동</h3><div class="kr"><span class="k">${K('W A S D')}</span>걷기 · 방향키도 됨</div><div class="kr"><span class="k">${K('Shift')}</span>달리기</div><div class="kr"><span class="k">${K('Space')}</span>점프</div><div class="kr"><span class="k">${K('#휠')}</span>한 걸음 앞뒤</div></div>
+<div class="grp"><h3>보기</h3><div class="kr"><span class="k">${K('#드래그')}</span>고개 돌리기</div><div class="kr"><span class="k">${K('V')}</span>1인칭 ↔ 3인칭</div><div class="kr"><span class="k">${K('Esc')}</span>설정 · 창 닫기</div></div>
+<div class="grp"><h3>상호작용</h3><div class="kr"><span class="k">${K('E')}</span>작업자·반장과 대화</div><div class="kr"><span class="k">${K('#클릭')}</span>보관함 · 설비 조작</div><div class="kr"><span class="k">${K('#끌어다_놓기')}</span>물건 옮기기</div></div>
+<div class="grp"><h3>도구 · 도움</h3><div class="kr"><span class="k">${K('1')}~${K('9')}</span>안전용품 집기</div><div class="kr"><span class="k">${K('H')}</span>힌트 보기</div><div class="kr"><span class="k">${K('Q')}</span>도우미 대화 (−1점)</div></div>
+</div></div><div class="s3 acts"><button class="go">계속하기</button><button class="sec">현장에서 나가 홈으로</button></div>`}
+document.body.className=`t${t} s-${s}`
+document.body.insertAdjacentHTML('beforeend',`<div class="bg ${s==='intro'?'title':''}"></div>${s==='intro'||s==='set'?'<div class="dim"></div>':''}<div class="box ${s==='chat'?'ch':''}">${S[s]}</div>`)
+</script></body></html>

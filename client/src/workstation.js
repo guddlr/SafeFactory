@@ -26,7 +26,7 @@ function textures() {
     const screen = paintedTexture(1024, 640, (c, w, h) => {
       c.fillStyle = '#e9eef2'; c.fillRect(0, 0, w, h)
       c.fillStyle = '#253d4a'; c.fillRect(0, 0, w, 64); c.fillRect(0, 64, 172, h)
-      c.fillStyle = '#ffffff'; c.font = 'bold 25px sans-serif'; c.fillText('SafeBuild  |  Production', 24, 42)
+      c.fillStyle = '#ffffff'; c.font = 'bold 25px sans-serif'; c.fillText('슬기로운 현장생활  |  Production', 24, 42)
       c.font = '18px sans-serif'; ['Overview', 'Work orders', 'Equipment', 'Inspection'].forEach((s, i) => c.fillText(s, 20, 120 + i * 62))
       c.fillStyle = '#263e4a'; c.font = 'bold 28px sans-serif'; c.fillText('Daily production', 204, 112)
       for (let i = 0; i < 3; i++) {

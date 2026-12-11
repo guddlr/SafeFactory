@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>UI 시안</title>
+<link rel="stylesheet" href="/node_modules/@fontsource-variable/noto-serif-kr/index.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font-family:"Noto Serif KR Variable","Noto Serif KR",Batang,serif;color:#e9ebec;background:#111}
+.bg{position:fixed;inset:0;background:url('game-bg.jpg') center/cover}
+.bg.title{background:url('/assembly-hall.jpg') 70% center/cover}
+.dim{position:fixed;inset:0;background:#0b1512a6;backdrop-filter:blur(3px)}
+.label{position:fixed;top:12px;right:14px;padding:6px 12px;border-radius:8px;background:#000b;font:600 14px system-ui;color:#fff;z-index:9}
+kbd{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 7px;border-radius:6px;font:600 13px system-ui;vertical-align:middle}
+.dark kbd{background:#ffffff14;border:1px solid #ffffff33;border-bottom-width:3px;color:#fff}
+.light kbd{background:#fff;border:1px solid #c9d3cc;border-bottom-width:3px;color:#22332b}
+.glass{background:#0e1a16d0;border:1px solid #ffffff22;backdrop-filter:blur(14px);box-shadow:0 20px 60px #0008;border-radius:18px}
+.paper{background:#f8faf7f7;color:#1f3129;border:1px solid #fff;box-shadow:0 16px 48px #0f241a40;border-radius:16px}
+.tag{font-size:12px;letter-spacing:.14em;color:#a5bbac}
+.light .tag{color:#4f8467}
+.lime{background:#d9e87a;color:#16241d;border:0;border-radius:10px;font:inherit;font-weight:700}
+.green{background:#23744e;color:#fff;border:0;border-radius:10px;font:inherit;font-weight:700}
+.muted{color:#a9b7ae}.light .muted{color:#6c7f74}
+button{font:inherit;cursor:pointer}
+.center{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+
+/* 1 시험 안내 */
+.introA{width:760px;padding:34px 38px 28px;position:relative}
+.introA h1{margin:6px 0 8px;font-size:34px;letter-spacing:-.03em}
+.introA .lead{margin:0 0 22px;font-size:16px;color:#cdd8d1;line-height:1.6}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{padding:16px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff18}
+.stat b{display:block;font-size:30px;color:#d9e87a}
+.stat span{font-size:14px;color:#cdd8d1}
+.rules{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:8px;font-size:15px;color:#dfe6e1}
+.rules li::before{content:'·';color:#d9e87a;margin-right:8px;font-weight:700}
+.keys{display:flex;flex-wrap:wrap;gap:14px;margin-top:18px;padding-top:16px;border-top:1px solid #ffffff1c;font-size:14px;color:#cdd8d1;align-items:center}
+.x{position:absolute;top:18px;right:20px;width:36px;height:36px;border-radius:50%;border:0;background:#ffffff14;color:#fff;font-size:18px}
+.light .x{background:#e8eee9;color:#33463c}
+.introA .go{margin-top:20px;width:100%;padding:15px;font-size:17px;display:flex;justify-content:space-between}
+.introB{width:900px;display:grid;grid-template-columns:1fr 1.05fr;overflow:hidden;position:relative}
+.introB .l{padding:38px 34px;background:#1d5c40;color:#fff}
+.introB .l h1{font-size:32px;margin:8px 0 14px;line-height:1.3}
+.introB .l p{color:#d6e8dd;line-height:1.7;font-size:15px}
+.introB .l .pass{margin-top:24px;padding:14px;border-radius:12px;background:#ffffff1a;font-size:14px;line-height:1.6}
+.introB .l .pass b{color:#e4f08d;font-size:18px}
+.introB .r{padding:34px 34px 28px}
+.steps{display:grid;gap:12px;margin:10px 0 18px}
+.step{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start}
+.step i{font-style:normal;width:36px;height:36px;border-radius:50%;background:#e3efe7;color:#1d5c40;display:flex;align-items:center;justify-content:center;font-weight:800}
+.step b{display:block;font-size:16px}.step small{font-size:13px;color:#6c7f74;line-height:1.5}
+.introB .go{width:100%;padding:14px;font-size:16px}
+
+/* 3 구역 패널 */
+.zoneA{position:fixed;top:18px;left:18px;width:330px;padding:18px 18px 14px}
+.zoneA .top{display:flex;justify-content:space-between;align-items:center}
+.zoneA h2{margin:4px 0 2px;font-size:22px}
+.score{display:flex;gap:6px;align-items:baseline}.score b{font-size:26px;color:#d9e87a}
+.bar{height:6px;border-radius:9px;background:#ffffff1a;margin:12px 0 4px;overflow:hidden}.bar i{display:block;height:100%;width:20%;background:#d9e87a}
+.prog{display:flex;justify-content:space-between;font-size:12px;color:#a9b7ae}
+.todo{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:4px}
+.todo li{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:#ffffff0b;font-size:14px}
+.todo li .ck{width:18px;height:18px;border-radius:5px;border:1.5px solid #ffffff55}
+.todo li.done{color:#93a299;text-decoration:line-through}.todo li.done .ck{background:#d9e87a;border-color:#d9e87a}
+.todo li.next{background:#d9e87a1f;outline:1px solid #d9e87a88}
+.todo small{font-size:11px;color:#a5bbac;white-space:nowrap}
+.zfoot{display:flex;justify-content:space-between;margin-top:12px;font-size:12px;color:#93a299}
+.zfoot .more{border:1px solid #ffffff2a;background:none;color:#cdd8d1;border-radius:7px;padding:3px 9px;font-size:12px}
+.zoneB{position:fixed;top:16px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:18px;padding:10px 12px 10px 20px;border-radius:99px}
+.zoneB .t b{font-size:17px}.zoneB .t small{display:block;font-size:11px;color:#6c7f74}
+.pill{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:#eef4ef;font-size:13px}
+.pill b{color:#1d6747;font-size:15px}
+.nextcard{position:fixed;top:78px;left:50%;transform:translateX(-50%);width:460px;padding:12px 16px;border-radius:14px;display:flex;align-items:center;gap:12px}
+.nextcard .n{font-size:11px;color:#4f8467;letter-spacing:.1em}
+.nextcard b{font-size:16px}
+.nextcard .how{margin-left:auto;font-size:12px;color:#6c7f74;text-align:right}
+
+/* 4 힌트 대화 */
+.chatA{position:fixed;right:24px;bottom:24px;width:400px;overflow:hidden}
+.chatA header{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid #ffffff1a}
+.pod{width:38px;height:38px;border-radius:12px;background:#d9e87a;display:flex;align-items:center;justify-content:center;color:#16241d;font-weight:800}
+.chatA header b{display:block;font-size:17px}.chatA header small{font-size:12px;color:#a9b7ae}
+.cost{margin-left:auto;padding:4px 10px;border-radius:99px;background:#e8735a26;color:#f3a08e;font-size:12px;white-space:nowrap}
+.chatA .body{padding:16px 18px;display:grid;gap:10px}
+.bub{padding:12px 14px;border-radius:14px 14px 14px 4px;background:#ffffff12;font-size:15px;line-height:1.6;max-width:92%}
+.sugs{display:grid;gap:6px}
+.sug{text-align:left;padding:10px 12px;border-radius:10px;background:none;border:1px solid #d9e87a66;color:#e9ebec;font-size:14px}
+.sug span{float:right;color:#d9e87a}
+.inrow{display:flex;gap:8px;padding:14px 18px 16px;border-top:1px solid #ffffff1a}
+.inrow input{flex:1;padding:11px 14px;border-radius:10px;border:1px solid #ffffff2a;background:#00000040;color:#fff;font:inherit;font-size:14px}
+.inrow button{padding:0 16px}
+.chatB{position:fixed;right:24px;bottom:24px;width:360px;padding:16px}
+.chatB header{display:flex;align-items:center;gap:10px}
+.chatB header b{font-size:16px}
+.chatB .warn{margin:12px 0;padding:9px 12px;border-radius:10px;background:#fff4e5;color:#8a5a12;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:7px 12px;border-radius:99px;border:1px solid #bcd3c4;background:#fff;color:#1f3129;font-size:13px}
+.chatB .inrow{padding:12px 0 0;border:0}
+.chatB .inrow input{background:#fff;border-color:#cfdad2;color:#1f3129}
+
+/* 5 설정 */
+.setA{width:880px;max-height:88vh;padding:28px 32px;position:relative}
+.setA h2{margin:0 0 4px;font-size:28px}
+.setA .opts{display:flex;gap:10px;margin:16px 0 20px}
+.opt{flex:1;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff18;font-size:15px}
+.tog{padding:4px 12px;border-radius:99px;background:#d9e87a;color:#16241d;font-size:13px;font-weight:700}
+.groups{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grp{padding:14px 16px;border-radius:12px;background:#ffffff09;border:1px solid #ffffff14}
+.grp h3{margin:0 0 10px;font-size:13px;letter-spacing:.12em;color:#a5bbac}
+.kr{display:grid;grid-template-columns:120px 1fr;gap:10px;align-items:center;padding:6px 0;font-size:14px;color:#dfe6e1}
+.kr .k{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.kr .m{font:600 12px system-ui;color:#fff;padding:5px 8px;border-radius:6px;background:#ffffff14;border:1px solid #ffffff33}
+.setA .acts{display:flex;gap:10px;margin-top:18px}
+.setA .acts button{padding:13px 20px;font-size:15px}
+.ghost{background:none;border:1px solid #ffffff33;color:#e9ebec;border-radius:10px}
+.setB{width:760px;padding:0;overflow:hidden;position:relative}
+.setB .tabs{display:flex;gap:4px;padding:18px 22px 0;border-bottom:1px solid #e1e8e3}
+.setB .tabs span{padding:10px 16px;font-size:15px;color:#6c7f74;border-bottom:3px solid transparent}
+.setB .tabs span.on{color:#1d5c40;font-weight:700;border-color:#23744e}
+.setB .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:18px 22px}
+.kc{padding:12px;border-radius:12px;background:#fff;border:1px solid #e1e8e3}
+.kc .k{display:flex;gap:4px;margin-bottom:8px;min-height:30px;align-items:center}
+.kc b{display:block;font-size:14px}.kc small{font-size:12px;color:#6c7f74;line-height:1.5}
+.kc .m{font:600 12px system-ui;padding:5px 8px;border-radius:6px;background:#eef3ef;border:1px solid #c9d3cc;color:#22332b}
+.setB .acts{display:flex;justify-content:space-between;padding:0 22px 20px}
+.setB .acts button{padding:12px 20px;font-size:15px}
+.ghostL{background:none;border:1px solid #c9d3cc;color:#7a3b2f;border-radius:10px}
+</style>
+</head>
+<body>
+<script type="module">
+const q=new URLSearchParams(location.search), v=q.get('v')
+const K=s=>s.split(' ').map(k=>k.startsWith('#')?`<span class="m">${k.slice(1).replace(/_/g,' ')}</span>`:`<kbd>${k}</kbd>`).join('')
+const V={
+'intro-A':{bg:'title',dim:1,cls:'dark',label:'① 시험 안내 · 시안 A (요약 숫자 카드)',html:`<div class="center"><div class="glass introA"><button class="x">✕</button>
+ <span class="tag">SAFETY EXAM</span><h1>안전교육 이수 시험</h1>
+ <p class="lead">공장 구역 10곳을 차례로 점검합니다. 구역마다 숨은 위험 1곳을 찾아 올바르게 조치하세요.</p>
+ <div class="stats"><div class="stat"><b>10곳</b><span>점검할 구역</span></div><div class="stat"><b>70점</b><span>통과 기준 (100점 만점)</span></div><div class="stat"><b>−1점</b><span>잘못된 조치 1번마다</span></div></div>
+ <ul class="rules"><li>구역마다 일어날 수 있는 사고 영상을 먼저 보고 들어갑니다</li><li>정상인 물체를 '위험 아님'으로 표시해도 감점이 없습니다</li><li>사망사고급 위험 구역에서 0점을 받으면 점수와 관계없이 불합격입니다</li></ul>
+ <div class="keys">${K('W A S D')} 걷기 ${K('Shift')} 달리기 ${K('#마우스_드래그')} 둘러보기 ${K('E')} 대화 ${K('Esc')} 조작 안내</div>
+ <button class="lime go"><span>시험 시작하기</span><span>→</span></button></div></div>`},
+'intro-B':{bg:'title',dim:1,cls:'light',label:'① 시험 안내 · 시안 B (진행 순서 안내)',html:`<div class="center"><div class="paper introB"><button class="x">✕</button>
+ <div class="l"><span class="tag" style="color:#bfe0cc">SAFETY EXAM</span><h1>안전교육<br>이수 시험</h1><p>공장 구역 10곳에 숨은 위험을 찾아 고치는 시험입니다. 구역당 10점, 100점 만점입니다.</p>
+ <div class="pass"><b>통과 조건</b><br>70점 이상<br>사망사고급 위험 구역에서 0점이 없을 것</div></div>
+ <div class="r"><span class="tag">이렇게 진행됩니다</span><div class="steps">
+ <div class="step"><i>1</i><div><b>사고 영상 보기</b><small>그 구역에서 일어날 수 있는 사고를 먼저 봅니다.</small></div></div>
+ <div class="step"><i>2</i><div><b>현장 점검</b><small>작업자와 대화하고 설비를 살펴 위험 1곳을 찾습니다. 정상인 물체는 '위험 아님'으로 표시해도 감점이 없습니다.</small></div></div>
+ <div class="step"><i>3</i><div><b>올바른 조치</b><small>잘못된 조치 1번마다 1점이 깎입니다. 조치를 마치면 다음 구역으로 넘어갑니다.</small></div></div></div>
+ <div class="keys" style="border-color:#e1e8e3;color:#4d6157;margin:0 0 16px">${K('W A S D')} 걷기 ${K('E')} 대화 ${K('Q')} 힌트 ${K('Esc')} 조작 안내</div>
+ <button class="green go">시험 시작하기 →</button></div></div></div>`},
+'zone-A':{bg:'game',cls:'dark',label:'③ 구역 패널 · 시안 A (작고 진행률 중심)',html:`<aside class="glass zoneA" style="border-radius:16px"><div class="top"><span class="tag">구역 1 / 10 · 누적 0점</span><button class="zfoot more">접기</button></div>
+ <h2>프레스 작업장</h2><div class="muted" style="font-size:13px">위험한 곳 1곳을 찾아 고치세요 · 단서 2/6</div>
+ <div style="display:flex;justify-content:space-between;align-items:end;margin-top:10px"><span class="muted" style="font-size:13px">이 구역 점수</span><span class="score"><b>10</b><span class="muted">/ 10</span></span></div>
+ <div class="bar"><i></i></div><div class="prog"><span>해야 할 조치</span><span>1 / 5</span></div>
+ <ul class="todo"><li class="done"><span class="ck"></span>작업 중지·안전구역 이탈 요청<small>대화 E</small></li><li class="next"><span class="ck"></span>프레스 전원 차단<small>직접 조작</small></li><li><span class="ck"></span>전원 차단장치 잠금<small>직접 조작</small></li><li><span class="ck"></span>정비 중 조작 금지 표지 부착<small>직접 조작</small></li><li><span class="ck"></span>작업반장에게 최종 확인 요청<small>대화 E</small></li></ul>
+ <div class="zfoot"><span>막히면 ${K('H')} 힌트 · ${K('Esc')} 설정</span><button class="more">⋯ 포기</button></div></aside>`},
+'zone-B':{bg:'game',cls:'light',label:'③ 구역 패널 · 시안 B (위쪽 가로 바 + 다음 할 일)',html:`<div class="paper zoneB"><div class="t"><small>구역 1 / 10 · 누적 0점</small><b>프레스 작업장</b></div><span class="pill">점수 <b>10</b>/10</span><span class="pill">조치 <b>1</b>/5</span><span class="pill">단서 <b>2</b>/6</span><button class="pill" style="border:0">전체 목록 ▾</button></div>
+ <div class="paper nextcard"><div><div class="n">다음 할 일</div><b>프레스 전원 차단</b></div><div class="how">현장에서 직접 조작<br>막히면 ${K('H')} 힌트</div></div>`},
+'chat-A':{bg:'game',cls:'dark',label:'④ 힌트 대화 · 시안 A (추천 질문 여러 개)',html:`<div class="glass chatA"><header><span class="pod">••</span><div><b>안전 도우미 포드</b><small>프레스 작업장 · 힌트 대화</small></div><span class="cost">답변 1건 −1점</span></header>
+ <div class="body"><div class="bub">어떤 점이 궁금하세요? 현장에서 살펴볼 단서를 함께 찾아봐요.</div>
+ <div class="sugs"><button class="sug">어디를 먼저 확인할까?<span>→</span></button><button class="sug">작업자에게 무엇을 물어볼까?<span>→</span></button><button class="sug">프레스에서 위험한 부분은?<span>→</span></button></div></div>
+ <div class="inrow"><input placeholder="프레스에 대해 궁금한 점을 입력하세요"><button class="lime">전송</button></div></div>`},
+'chat-B':{bg:'game',cls:'light',label:'④ 힌트 대화 · 시안 B (작고 감점 경고 강조)',html:`<div class="paper chatB"><header><span class="pod" style="background:#23744e;color:#fff">••</span><b>안전 도우미 포드</b><button class="x" style="position:static;margin-left:auto;width:30px;height:30px;font-size:14px">✕</button></header>
+ <div class="warn">⚠ 답변을 받을 때마다 이 구역 점수가 <b>1점</b> 깎입니다.</div>
+ <div class="chips"><button class="chip">어디를 먼저 볼까?</button><button class="chip">누구와 대화할까?</button><button class="chip">이 설비의 위험은?</button></div>
+ <div class="inrow"><input placeholder="직접 질문하기"><button class="green">전송</button></div></div>`},
+'set-A':{bg:'game',dim:1,cls:'dark',label:'⑤ 설정 · 시안 A (묶음 2단 + 키 모양 통일)',html:`<div class="center"><div class="glass setA"><button class="x">✕</button><span class="tag">SETTINGS</span><h2>설정</h2>
+ <div class="opts"><div class="opt">현장 소리 <span class="tog">켜짐</span></div><div class="opt">전체화면 <span class="muted" style="font-size:13px">${K('Alt')} + ${K('Enter')}</span></div></div>
+ <div class="groups">
+ <div class="grp"><h3>이동</h3><div class="kr"><span class="k">${K('W A S D')}</span>걷기 · 방향키도 됨</div><div class="kr"><span class="k">${K('Shift')}</span>누르고 있으면 달리기</div><div class="kr"><span class="k">${K('Space')}</span>점프</div><div class="kr"><span class="k">${K('#휠')}</span>한 걸음 앞뒤</div></div>
+ <div class="grp"><h3>보기</h3><div class="kr"><span class="k">${K('#드래그')}</span>고개 돌리기</div><div class="kr"><span class="k">${K('V')}</span>1인칭 ↔ 3인칭</div><div class="kr"><span class="k">${K('Esc')}</span>설정 · 열린 창 닫기</div></div>
+ <div class="grp"><h3>상호작용</h3><div class="kr"><span class="k">${K('E')}</span>작업자·작업반장과 대화</div><div class="kr"><span class="k">${K('#클릭')}</span>보관함 · 설비 조작 · 점검표</div><div class="kr"><span class="k">${K('#끌어다_놓기')}</span>물건을 놓을 자리로 옮기기</div></div>
+ <div class="grp"><h3>도구 · 도움</h3><div class="kr"><span class="k">${K('1')}~${K('9')}</span>보관함에서 안전용품 집기</div><div class="kr"><span class="k">${K('H')}</span>힌트 보기</div><div class="kr"><span class="k">${K('Q')}</span>도우미 포드 대화 (답변당 −1점)</div></div>
+ </div><div class="acts"><button class="lime" style="flex:1">계속하기</button><button class="ghost">현장에서 나가 홈으로</button></div></div></div>`},
+'set-B':{bg:'game',dim:1,cls:'light',label:'⑤ 설정 · 시안 B (탭 + 키 카드)',html:`<div class="center"><div class="paper setB"><button class="x">✕</button>
+ <div class="tabs"><span>일반</span><span class="on">조작 방법</span></div>
+ <div class="grid">
+ <div class="kc"><div class="k">${K('W A S D')}</div><b>걷기</b><small>방향키도 됩니다</small></div>
+ <div class="kc"><div class="k">${K('Shift')}</div><b>달리기</b><small>누르고 있는 동안</small></div>
+ <div class="kc"><div class="k">${K('Space')}</div><b>점프</b><small> </small></div>
+ <div class="kc"><div class="k">${K('#마우스_드래그')}</div><b>고개 돌리기</b><small> </small></div>
+ <div class="kc"><div class="k">${K('V')}</div><b>시점 바꾸기</b><small>1인칭 ↔ 3인칭</small></div>
+ <div class="kc"><div class="k">${K('E')}</div><b>대화</b><small>작업자·작업반장, 대화 넘기기</small></div>
+ <div class="kc"><div class="k">${K('#클릭')}</div><b>조작 · 보기</b><small>보관함, 설비, 점검표</small></div>
+ <div class="kc"><div class="k">${K('1')}<span style="color:#6c7f74">~</span>${K('9')}</div><b>안전용품 집기</b><small>보관함을 연 상태에서</small></div>
+ <div class="kc"><div class="k">${K('H')} ${K('Q')}</div><b>힌트 · 도우미</b><small>Q 답변은 1건당 −1점</small></div>
+ </div><div class="acts"><button class="ghostL">현장에서 나가 홈으로</button><button class="green">계속하기</button></div></div></div>`},
+}
+const d=V[v]; document.body.className=d.cls
+document.body.insertAdjacentHTML('beforeend',`<div class="bg ${d.bg==='title'?'title':''}"></div>${d.dim?'<div class="dim"></div>':''}${d.html}<div class="label">${d.label}</div>`)
+</script>
+</body>
+</html>

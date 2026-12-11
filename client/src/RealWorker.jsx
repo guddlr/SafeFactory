@@ -33,6 +33,7 @@ import { CeilingWorkLight, Stand, WeldJig, Workstation, WorkQuality, workBoxAsse
 import {
   AnimationClip, AnimationMixer, AnimationUtils, DoubleSide, LoopOnce, LoopRepeat, MeshStandardMaterial,
   NumberKeyframeTrack, Quaternion, QuaternionKeyframeTrack, Vector3, Frustum, Matrix4, Sphere,
+  BufferAttribute, BufferGeometry, Matrix3, Mesh,
 } from 'three'
 
 // 실사형 작업자 (Mixamo Ch17 + 모션캡처 동작). 변환: tools/3d/convert_mixamo.py
@@ -61,6 +62,76 @@ const SEATED = new Set(['work_bench', 'typing'])
 // 줍기·내려놓기에서 쓸 구간(초)과 손에 붙이는/떼는 순간 (Mixamo 원본 측정값)
 const PICK = { from: 0.4, to: 3.6, grab: 2.3 }
 const PUT = { from: 4.3, to: 7.4, release: 5.9 }
+
+// 스킨 메시의 정점을 머리 뼈대 하나에만 붙인다. 복제한 작업자들은 형상을 함께 쓰므로 한 번만 고친다.
+// skullOnly: 머리 뼈대 높이보다 위에 있고 머리 뼈대를 주로 따르는 정점(두피·얼굴 윗부분)만 고친다 → 목·턱 밑은 그대로 부드럽게 접힌다.
+function bindRigidToHead(mesh, skullOnly = false) {
+  const g = mesh.geometry
+  if (g.userData.rigidHead) return
+  const head = mesh.skeleton.bones.findIndex((b) => /Head$/.test(b.name))
+  if (head < 0) return
+  const idx = g.attributes.skinIndex, w = g.attributes.skinWeight, pos = g.attributes.position
+  // 정점과 머리 뼈대를 같은 기준(바인드 자세)으로 비교한다
+  const headY = new Matrix4().copy(mesh.skeleton.boneInverses[head]).invert().elements[13]
+  const v = new Vector3()
+  for (let i = 0; i < idx.count; i++) {
+    if (skullOnly) {
+      let hw = 0
+      for (let k = 0; k < 4; k++) if (idx.getComponent(i, k) === head) hw += w.getComponent(i, k)
+      if (hw < 0.5 || v.fromBufferAttribute(pos, i).applyMatrix4(mesh.bindMatrix).y < headY) continue
+    }
+    idx.setXYZW(i, head, 0, 0, 0)
+    w.setXYZW(i, 1, 0, 0, 0)
+  }
+  idx.needsUpdate = w.needsUpdate = true
+  g.userData.rigidHead = true
+}
+
+// 안전모를 스킨 메시에서 머리 뼈대에 직접 붙인 일반 메시로 바꾼다 (보안경과 같은 방식).
+// 스킨 메시는 뼈대 행렬을 따로 올려 그리는데, 걷는 작업자에서 안전모만 한 프레임씩 늦게 그려져
+// 머리 뒤로 밀렸다 돌아오며 깜빡였다. 머리 뼈대의 자식이면 머리와 항상 같은 프레임에 움직인다.
+// 모양(머리 뼈대 기준 좌표)은 원본 형상마다 한 번만 만들어 모든 작업자가 함께 쓴다.
+const rigidHelmetCache = new WeakMap()
+function rigidHelmetGeometry(mesh) {
+  const src = mesh.geometry
+  if (rigidHelmetCache.has(src)) return rigidHelmetCache.get(src)
+  const head = mesh.skeleton.bones.findIndex((b) => /Head$/.test(b.name))
+  if (head < 0) return null
+  // 메시 좌표 → 바인드 자세 월드 → 머리 뼈대 좌표
+  const toHead = new Matrix4().multiplyMatrices(mesh.skeleton.boneInverses[head], mesh.bindMatrix)
+  const nrm = new Matrix3().getNormalMatrix(toHead)
+  const p = src.attributes.position, n = src.attributes.normal, uv = src.attributes.uv
+  const pos = new Float32Array(p.count * 3), nor = n ? new Float32Array(p.count * 3) : null
+  const v = new Vector3()
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(toHead).toArray(pos, i * 3)
+    if (n) v.fromBufferAttribute(n, i).applyMatrix3(nrm).normalize().toArray(nor, i * 3)
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(pos, 3))
+  if (nor) g.setAttribute('normal', new BufferAttribute(nor, 3))
+  if (uv) {
+    const u = new Float32Array(uv.count * 2)
+    for (let i = 0; i < uv.count; i++) { u[i * 2] = uv.getX(i); u[i * 2 + 1] = uv.getY(i) }
+    g.setAttribute('uv', new BufferAttribute(u, 2))
+  }
+  if (src.index) g.setIndex(src.index)
+  g.computeBoundingSphere()
+  rigidHelmetCache.set(src, g)
+  return g
+}
+function attachRigidHelmet(skinned, headBone) {
+  const g = rigidHelmetGeometry(skinned)
+  if (!g || !headBone) return skinned
+  const helmet = new Mesh(g, skinned.material)
+  helmet.name = skinned.name
+  helmet.castShadow = skinned.castShadow
+  helmet.receiveShadow = skinned.receiveShadow
+  helmet.raycast = () => {}
+  headBone.add(helmet)
+  skinned.removeFromParent()
+  return helmet
+}
 
 // ---------------------------------------------------------------- 동작 준비 (모든 작업자가 공유)
 let CLIPS = null
@@ -285,6 +356,12 @@ export default function RealWorker({ spec, nodes, frozen = false, standing = fal
       }
     })
     varyCharacter(meshes, r)
+    // 안전모는 머리 뼈대만 따르는데 머리카락은 일부가 목·등 뼈대도 따른다(받은 모델의 가중치).
+    // 그러면 걷거나 고개를 돌릴 때 머리카락만 따로 움직여 안전모 밖으로 삐져나온다 → 머리카락을 머리 뼈대에 고정한다.
+    // 두피·얼굴 윗부분도 일부가 목을 따라 안전모와 어긋나며 두피가 드러난다 → 같이 고정한다.
+    if (meshes.Ch17_Hair) bindRigidToHead(meshes.Ch17_Hair)
+    if (meshes.Ch17_Body) bindRigidToHead(meshes.Ch17_Body, true)
+    if (meshes.Ch17_Helmet?.isSkinnedMesh) meshes.Ch17_Helmet = attachRigidHelmet(meshes.Ch17_Helmet, bones.Head)
     // Hair and beard are one mesh. Keep each worker's appearance stable, and
     // allow a scenario to explicitly choose it with spec.beard.
     if (meshes.Ch17_Hair && (spec.beard ?? r < 0.5)) {
@@ -755,23 +832,23 @@ export default function RealWorker({ spec, nodes, frozen = false, standing = fal
 
     if (step.do === 'walk') {
       const id = step.carry ? 'carry_walk' : 'walk'
-      play(id)
       const waypoint=workerWaypoint(worldScene,g,step.to,navigation.current,clock.elapsedTime,!!step.carry,stations?[spec.route[0],spec.route.at(-1)]:[])
+      if (waypoint.blocked) play(step.carry ? 'carry' : 'idle')
+      else if (!waypoint.arrived) play(id)
       const tx=waypoint.target.x,tz=waypoint.target.z
       const dx = tx - g.position.x
       const dz = tz - g.position.z
       const dist = Math.hypot(dx, dz)
       // 방향 전환: 목표 방향으로 부드럽게 회전, 크게 돌 때는 속도를 줄여 발이 미끄러지지 않게
-      const want = Math.atan2(dx, dz)
-      let diff = ((want - s.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI
-      s.yaw += Math.sign(diff) * Math.min(Math.abs(diff), dt * 3.5)
-      const speed = (clips[id]?.speed || 0.9) * (s.action?.timeScale ?? 1) * (Math.abs(diff) > 0.8 ? 0.25 : 1)
-      const stepLen = Math.min(dist, speed * dt)
       if (dist > 0.03) {
+        const want = Math.atan2(dx, dz)
+        const diff = Math.atan2(Math.sin(want - s.yaw), Math.cos(want - s.yaw))
+        s.yaw += Math.sign(diff) * Math.min(Math.abs(diff), dt * 3.5)
+        const speed = (clips[id]?.speed || 0.9) * (s.action?.timeScale ?? 1) * (Math.abs(diff) > 0.8 ? 0.25 : 1)
+        const stepLen = Math.min(dist, speed * dt)
         g.position.x += (dx / dist) * stepLen
         g.position.z += (dz / dist) * stepLen
       }
-      if(waypoint.blocked)play(step.carry?'carry':'idle')
       if (waypoint.arrived) next()
     } else if (step.do === 'face') {
       const want = Math.atan2(step.to[0] - g.position.x, step.to[1] - g.position.z)

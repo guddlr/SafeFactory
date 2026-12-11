@@ -14,6 +14,8 @@ from .review import router as review_router
 from .sessions import router as sessions_router
 app.include_router(review_router)
 app.include_router(sessions_router)
+from .coach import router as coach_router
+app.include_router(coach_router)
 
 
 @app.get("/health")

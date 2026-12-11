@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>메인화면 배경 영상 후보</title>
+<style>
+  body { margin: 0; background: #111; color: #eee; font-family: system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 0 16px 16px; }
+  figure { margin: 0; background: #1c1c1c; border-radius: 8px; overflow: hidden; }
+  video { width: 100%; display: block; aspect-ratio: 16/9; background: #000; }
+  figcaption { padding: 8px 12px; font-size: 14px; }
+  figcaption b { color: #ffcc4d; margin-right: 6px; }
+</style>
+</head>
+<body>
+<h1>메인화면 배경 영상 후보 6개 (15초, 720p)</h1>
+<div class="grid">
+  <figure><video src="1-busy-morning.mp4" muted loop autoplay playsinline controls></video><figcaption><b>1</b>바쁜 오전 근무</figcaption></figure>
+  <figure><video src="2-crane.mp4" muted loop autoplay playsinline controls></video><figcaption><b>2</b>크레인 운반</figcaption></figure>
+  <figure><video src="3-forklift.mp4" muted loop autoplay playsinline controls></video><figcaption><b>3</b>지게차 통과</figcaption></figure>
+  <figure><video src="4-shift-change.mp4" muted loop autoplay playsinline controls></video><figcaption><b>4</b>해 질 녘 교대</figcaption></figure>
+  <figure><video src="5-safety-inspector.mp4" muted loop autoplay playsinline controls></video><figcaption><b>5</b>안전 점검 순찰</figcaption></figure>
+  <figure><video src="6-calm.mp4" muted loop autoplay playsinline controls></video><figcaption><b>6</b>잔잔한 버전</figcaption></figure>
+</div>
+</body>
+</html>
