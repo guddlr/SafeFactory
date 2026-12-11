@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { Box3, Vector3 } from 'three'
+import { cabinetFront, thinnerTask } from './thinnerTask.js'
 import { toWorld } from './cutscene.js'
 import { SHIPPING_FENCE_X,SHIPPING_SAFE_STAND } from './shippingLayout.js'
 import { actionLocalPosition } from './actionLocations.js'
@@ -43,6 +44,7 @@ function placeAll(sc, anchor, points, checks) {
   const elevated = ['roof', 'grating'].includes(sc.hazard.program)
   let k = 0
   return points.map((p, i) => {
+    if (p.action === 'remove' && thinnerTask(sc)) return cabinetFront(sc, 1)
     const local=actionLocalPosition(sc,p.action,checks)
     if(local)return toWorld(sc.hazard,local)
     if (found[i]) return found[i]

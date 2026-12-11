@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {useMemo,useRef,useState} from 'react'
 import {Shape} from 'three'
 import {useFrame} from '@react-three/fiber'
 import {Text,Html} from '@react-three/drei'
@@ -105,13 +105,11 @@ export default function ThinnerTask({sc,round,reach=[],onCan,onCabinet,labels=tr
  const state=round.thinner??{taken:[],stored:0}
  const done=!!round.nodes.fuel_removed
  const [peek,setPeek]=useState(false)
- const holding=(round.held??[]).includes('신너 통')
- useEffect(()=>{if(!state.stored)return;setPeek(true);const t=setTimeout(()=>setPeek(false),6000);return ()=>clearTimeout(t)},[state.stored])
  const cabinet=useMemo(()=>task&&cabinetWorld(sc),[sc,task])
  if(!task)return null
  const stored=done?task.cans.length:state.stored
  const cursor=on=>{document.body.style.cursor=on?'pointer':''}
- const nearCabinet=reach.includes('thinner:cabinet')
+ const nearCabinet=reach.includes(done?'thinner:cabinet':'act:remove')
  return <group name="thinner_isolation">
   {!done&&task.cans.map((can,i)=>state.taken.includes(i)?null:<group key={i} position={toWorld(sc.hazard,can.pos)} rotation-y={(sc.hazard.yaw??0)*Math.PI/180+can.yaw} userData={{noCollide:true}}
    onClick={e=>{if(e.delta>6||!reach.includes(`thinner:${i}`))return;e.stopPropagation();onCan(i)}}
@@ -122,10 +120,10 @@ export default function ThinnerTask({sc,round,reach=[],onCan,onCabinet,labels=tr
    {labels&&reach.includes(`thinner:${i}`)&&<Html position={[0,.42,0]} center zIndexRange={[39,0]} style={{pointerEvents:'none'}}><div className="action-point-tag">신너 통 집기 (클릭)</div></Html>}
   </group>)}
   <group position={cabinet.pos} rotation-y={cabinet.yaw}
-   onClick={e=>{if(e.delta>6||!nearCabinet)return;e.stopPropagation();if(holding)onCabinet();else setPeek(v=>!v)}}
+   onClick={e=>{if(e.delta>6||!nearCabinet)return;e.stopPropagation();if(done)setPeek(v=>!v);else onCabinet()}}
    onPointerOver={e=>{if(nearCabinet){e.stopPropagation();cursor(true)}}} onPointerOut={()=>cursor(false)}>
-   <FlammableCabinet open={peek||nearCabinet&&holding} stored={stored}/>
-   {labels&&nearCabinet&&<Html position={[0,1.85,.3]} center zIndexRange={[39,0]} style={{pointerEvents:'none'}}><div className="action-point-tag">{holding?'신너 통 넣기 (클릭)':done?'격리 보관 완료 · 클릭하여 내부 확인':'인화성 물질 저장 캐비닛'}</div></Html>}
+   <FlammableCabinet open={done&&peek} stored={stored}/>
+   {labels&&done&&nearCabinet&&<Html position={[0,1.85,.3]} center zIndexRange={[39,0]} style={{pointerEvents:'none'}}><div className="action-point-tag">격리 보관 완료 · 클릭하여 내부 확인</div></Html>}
   </group>
  </group>
 }

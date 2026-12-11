@@ -1,3 +1,4 @@
+import { thinnerTask } from './thinnerTask.js'
 // 설비에서 직접 하는 조치(hazard.fix)를 "직접 조작" 미니 화면으로 바꾸는 정의. 24개 시나리오 공통.
 // - target: 현장에서 가까이 가면 보이는 대상 이름 (예: "밸브")
 // - item:   현장의 '안전용품 보관함'에서 가져와야 하는 물건 (없으면 맨손)
@@ -64,7 +65,7 @@ const SPEC = {
   s04: { install: fit('해체 구간', '임시 작업발판'), lock: harness('독립 지지점') },
   s05: { install: fit('배관 사이 개구부', '개구부 덮개'), tag: sign('개구부 주변', '추락 위험 표지') },
   s06: { install: fit('사다리', '이동식 작업대', 2, []), replace: fit('사다리', '이동식 작업대', 2) },
-  s07: { remove: { target: '신너 용기', stages: [{ t: 'drag', things: ['신너 통', '신너 통'], zone: '격리 보관함' }] }, install: fit('용접 구역', '불티 차단막', 2) },
+  s07: { remove: { target: '인화성 물질 저장 보관함', stages: [{ t: 'drag', things: ['신너 통', '신너 통'], zone: '격리 보관함' }] }, install: fit('용접 구역', '불티 차단막', 2) },
   s08: { power_off: press('충전 설비 스위치'), install: fit('충전부', '차폐 커버'), replace: swap('누출 연결부', '새 연결부', '연결부', 4, [{ t: 'hold', button: '누설 시험', text: "'누설 시험' 버튼을 게이지가 다 찰 때까지 누르고 있어 새는 곳이 없는지 확인하세요." }]) },
   s09: { lock: lock('분전함 문', [{ t: 'press', button: '문 닫기', door: true }]), remove: { target: '바닥 물기', item: '대걸레', stages: [{ t: 'scrub' }] } },
   s10: { remove: { target: '불안정한 적재물', stages: [{ t: 'drag', things: ['상자', '상자', '상자'], zone: '바닥 팔레트' }] } },
@@ -77,7 +78,7 @@ const SPEC = {
   s17: { replace: swap('인양물 연결 줄걸이', '인증 줄걸이', 'PP로프'), install: fit('인양물 아래 출입통제 경계', '출입통제 펜스', 2) },
   s18: { install: fit('코일카', '전도 방지 지지대'), tag: sign('언코일러 작업구역', '위험 표지') },
   s19: { power_off: lever('사일로 설비 스위치'), replace: { target: '청소 구역', item: '방폭 집진청소기', stages: [{ t: 'drag', things: ['압축공기 건'], zone: '공구함' }, { t: 'place', slot: '청소기 자리' }, { t: 'press', button: '집진 ON' }] }, gas_check: { target: '작업허가서 보드', item: '작업허가서', stages: [{ t: 'place', slot: '허가서 보드' }, { t: 'check', rows: ['분진 위험성 평가 완료', '점화원 차단 확인', '방폭 장비 사용'] }] } },
-  s20: { remove: { target: '신너 용기 격리 보관함', stages: [{ t: 'drag', things: ['신너 통', '신너 통'], zone: '격리 보관함' }] }, replace: swap('난로', '안전 난방기', '기름 난로', 2) },
+  s20: { remove: { target: '인화성 물질 저장 보관함', stages: [{ t: 'drag', things: ['신너 통', '신너 통'], zone: '격리 보관함' }] }, replace: swap('난로', '안전 난방기', '기름 난로', 2) },
   s21: { power_off: lever('용접기 1차측 스위치'), lock: lock('전원 차단장치'), gas_check: measure('용접기 단자', '검전기', '출력 단자', '전압 0 V · 무전압') },
   s22: { power_off: lever('세척기 전원 스위치'), replace: swap('손상된 케이블', '새 케이블', '누전 케이블'), install: fit('분전반', '누전차단기', 2, [{ t: 'press', button: '시험(TEST)', text: "누전차단기의 '시험(TEST)' 버튼을 눌러 바로 끊기는지 확인하세요." }]) },
   s23: { lock: valveLock('유입 밸브'), clean_purge: { target: '배출 밸브', stages: [{ t: 'turn', dir: -1, text: '배출 밸브 핸들을 반시계 방향으로 돌려 여세요.' }, { t: 'hold', button: '배출·냉각', text: "'배출·냉각' 버튼을 누르고 있어 압력이 0이 될 때까지 응축수를 빼세요." }] }, gas_check: measure('압력·온도계', '표면 온도계', '탑 표면', '압력 0 bar · 38 ℃ 안전') },
@@ -162,6 +163,7 @@ export function stageText(s, spec) {
 export function fixGuide(sc, action) {
   const spec = interactionFor(sc, action)
   const steps = []
+  if (action === 'remove' && thinnerTask(sc)) steps.push('현장의 신너 통을 클릭해 집은 뒤 보관함으로 가져가세요.')
   if (spec.item) steps.push(`현장의 노란색 '${SUPPLY_NAME}'에서 ${josa(spec.item, '을', '를')} 클릭해 집어 오세요.${sc.id === 's09' && spec.item === '대걸레' ? ' 빗자루로는 물기가 닦이지 않습니다.' : ''}`)
   steps.push(`${sc.hazard.name}의 '${spec.target}' 표시(주황색 점)로 가까이 가서 클릭하면 크게 보입니다.`)
   if(sc.id==='s04'&&action==='install')steps.push('발판 중앙의 직사각형 빈 구멍이 해체 구간입니다. 주황색 테두리 안쪽 표시를 선택하세요.')

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { interactionFor, stageText, ITEMS, SUPPLY_NAME, josa } from './interactions.js'
+import { thinnerTask, THINNER_ITEM } from './thinnerTask.js'
 import { itemIconUrl } from './SupplyCart.jsx'
 
 // 물건 그림: 보관함·핫바와 같은 3D 모형 이미지 (아직 못 찍었으면 이모티콘)
@@ -260,7 +261,10 @@ export default function CloseUp({ sc, action, label, held, blocked, onDone, onCl
   const finished = step >= spec.stages.length
   useEffect(() => { ref.current?.focus() }, [])
   useEffect(() => { if (finished) { const t = setTimeout(onDone, 700); return () => clearTimeout(t) } }, [finished])
-  const s = spec.stages[step], next = () => setStep(v => v + 1)
+  const stage = spec.stages[step], next = () => setStep(v => v + 1)
+  const storingCans = action === 'remove' && !!thinnerTask(sc)
+  const cans = storingCans ? held.filter(name => name === THINNER_ITEM) : []
+  const s = storingCans && stage?.t === 'drag' ? {...stage, things:cans} : stage
   const props = { s, spec, svg, done: next }
   const Stage = s && { press: Press, lever: Lever, turn: Turn, place: Place, snap: Snap, measure: Measure, hold: Hold, drag: Drag, check: Check }[s.t]
   return <div className="closeup-backdrop" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
@@ -270,6 +274,7 @@ export default function CloseUp({ sc, action, label, held, blocked, onDone, onCl
         <button onClick={onClose}>그만두기 · Esc</button>
       </header>
       {blocked ? <p className="closeup-note block">{blocked}</p>
+        : storingCans && !cans.length ? <p className="closeup-note">현장의 신너 통을 먼저 집어 오세요.</p>
         : missing ? <div className="closeup-need">
           <span className="closeup-need-icon"><ItemPic name={spec.item} size={72} /></span>
           <div><b>{josa(spec.item, '이', '가')} 필요합니다.</b><p>지금 이 물건이 없어 조작할 수 없습니다. 현장의 노란색 <b>'{SUPPLY_NAME}'</b>에서 <b>{spec.item}</b>{josa(spec.item, '을', '를').slice(spec.item.length)} 찾아 클릭해 집어 온 뒤 다시 오세요.</p><small>어디 있는지 모르겠으면 H 키로 힌트를 보세요.</small></div>

@@ -11,6 +11,11 @@
 .title-content h1 { margin: 0 0 min(6vh, 48px); font-size: clamp(52px, 6.4vw, 104px); line-height: 1.18; letter-spacing: -.045em; }
 .title-content h2 { font-size: clamp(32px, 4vw, 60px); margin: 0 0 24px; }
 .title-content nav, .title-options { display: grid; justify-items: start; gap: 8px; }
+.title-fullscreen-hint { margin: clamp(18px, 3vh, 32px) 0 0; font-size: clamp(14px, 1.2vw, 18px); }
+@media (prefers-reduced-motion: no-preference) {
+  .title-fullscreen-hint { animation: fullscreen-hint-pulse 2.8s ease-in-out infinite; }
+  @keyframes fullscreen-hint-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+}
 .title-content button { position: relative; padding: 4px 0; background: none; border: 0; color: inherit; font: inherit; font-size: clamp(20px, 2.1vw, 34px); text-shadow: inherit; cursor: pointer; }
 .title-content nav button::before { content: '❯'; color: #a5bbac; position: absolute; right: 112%; opacity: 0; }
 .title-content nav:not(:hover):not(:focus-within) button:first-child::before,

@@ -146,6 +146,10 @@ def database():
               created REAL, delivered REAL, PRIMARY KEY(attempt,request));
             CREATE TABLE IF NOT EXISTS coach_checks (
               attempt TEXT PRIMARY KEY, quiz TEXT NOT NULL, choice INTEGER, answered REAL);
+            CREATE TABLE IF NOT EXISTS action_reasons (
+              attempt TEXT NOT NULL, seq INTEGER NOT NULL, topic TEXT NOT NULL,
+              quiz TEXT, choice INTEGER, penalty INTEGER NOT NULL DEFAULT 0, answered REAL,
+              PRIMARY KEY(attempt,seq));
             CREATE TABLE IF NOT EXISTS coach_reports (
               signature TEXT PRIMARY KEY, feedback TEXT NOT NULL);
             ''')
@@ -202,6 +206,7 @@ class ActionIn(BaseModel):
     clueId: str | None = Field(default=None, max_length=40)
     action: str | None = Field(default=None, max_length=40)
     evidence: list[str] = Field(default_factory=list, max_length=12)
+    reasonCheck: bool = False
 
 
 @router.post('')
@@ -243,8 +248,9 @@ def confirmed_ending(session_id, attempt_id):
 
 @router.post('/{session_id}/actions')
 def post_action(session_id: str, body: ActionIn):
-    payload = body.model_dump_json()
+    payload = body.model_dump_json(exclude={'reasonCheck'} if not body.reasonCheck else set())
     with database() as conn:
+        conn.execute('BEGIN IMMEDIATE')
         s = _session(conn, session_id)
         if body.attemptId != s['current_attempt']:
             raise HTTPException(409, '현재 시도가 아닙니다. 재도전으로 새 시도가 시작됐을 수 있습니다.')
@@ -260,8 +266,19 @@ def post_action(session_id: str, body: ActionIn):
         a = conn.execute('SELECT * FROM attempts WHERE id=?', (body.attemptId,)).fetchone()
         if a['state'] != 'playing':
             raise HTTPException(409, '이미 엔딩이 확정된 시도입니다.')
+        if body.type == 'report' and conn.execute(
+            """SELECT 1 FROM action_reasons WHERE attempt=?
+            AND (choice IS NULL OR choice != json_extract(quiz,'$.correct'))""",(a['id'],)).fetchone():
+            raise HTTPException(409, '조치 이유를 먼저 선택하세요.')
         result, message, ending = apply_action(conn, s, a, body)
         response = dict(result=result, message=message, ending=None, attempt=None)
+        if body.reasonCheck and (result == 'prevented' or result == 'ok' and body.type in ('task','fix')):
+            topic = 'verify' if result == 'prevented' else body.target
+            if body.type == 'fix':
+                _, fix = judge(scenario(s['scenario_id'])['hazard'], json.loads(a['nodes']), body.action)
+                topic = 'stop' if body.action == 'instruct_worker' else fix['node']
+            conn.execute('INSERT INTO action_reasons(attempt,seq,topic) VALUES(?,?,?)',(a['id'],body.seq,topic))
+            response['reasonSeq'] = body.seq
         if ending:
             kind, detail = ending
             conn.execute('UPDATE attempts SET state=?,ending=?,ending_detail=?,ended_at=? WHERE id=?',
@@ -309,7 +326,9 @@ def apply_action(conn, s, a, body):
             result, fix = judge(hazard, nodes, 'instruct_worker')
             if fix:
                 conn.execute('UPDATE attempts SET nodes=? WHERE id=?', (json.dumps(apply_fix(nodes, fix)), aid))
-        conn.execute('INSERT OR IGNORE INTO checks(attempt_id,task,at) VALUES (?,?,?)', (aid, body.target, now))
+        inserted = conn.execute('INSERT OR IGNORE INTO checks(attempt_id,task,at) VALUES (?,?,?)', (aid, body.target, now)).rowcount
+        if not inserted:
+            return 'already', '이미 완료한 요청입니다.', None
         return 'ok', '요청을 기록했습니다.', None
 
     if body.type == 'report':

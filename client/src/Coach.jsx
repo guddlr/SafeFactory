@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { hintsFor } from './scenarioHints.js'
+import REASONS from '../../shared/action_reasons.json'
 import './coach.css'
 
 async function post(path, body) {
   const res = await fetch('/api/coach/' + path, {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body),
-    signal:AbortSignal.timeout(30000),
+    signal:AbortSignal.timeout(45000),
   })
   const data = await res.json().catch(()=>null)
   if (!res.ok) throw new Error(typeof data?.detail==='string' ? data.detail : '코치 서버에 연결할 수 없습니다.')
   return data
 }
 
-export function CoachChat({sc,target,tracker,history,onDelivered,onClose}) {
+export function CoachChat({sc,target,tasks,tracker,history,onDelivered,onClose}) {
   const [question,setQuestion]=useState('')
   const [waiting,setWaiting]=useState(false)
   const [error,setError]=useState('')
@@ -34,7 +35,8 @@ export function CoachChat({sc,target,tracker,history,onDelivered,onClose}) {
       const ids=await tracker?.flush()
       const text=question.trim()
       if(!pending.current || pending.current.question!==text){
-        pending.current={question:text,target,requestId:crypto.randomUUID()}
+        pending.current={question:text,target,requestId:crypto.randomUUID(),
+          instructions:Object.fromEntries(tasks.map(({id,label,how})=>[id,{label,how}]))}
       }
       const req=pending.current
       if(!ids)throw new Error('플레이 세션에 연결되지 않아 질문을 보낼 수 없어요. 점수는 차감되지 않았어요.')
@@ -73,6 +75,82 @@ export function CoachChat({sc,target,tracker,history,onDelivered,onClose}) {
       <button className="pod-primary" disabled={waiting||!question.trim()}>전송</button></div>
       {error&&<p role="alert">{error}</p>}
     </form>
+  </dialog>
+}
+
+function localReason(sc, event) {
+  const entry=REASONS[event.topic]
+  const {options,correct}=entry[sc.id]??entry.default
+  return {question:'이 조치를 한 이유는 무엇인가요?',options,choice:null,wrongChoices:[],penalty:0,local:true,right:options[correct]}
+}
+
+export function ActionReason({sc,event,tracker,onPenalty,onDone}) {
+  const dialog=useRef(null)
+  const locked=useRef(false)
+  const request=useRef(null)
+  const [quiz,setQuiz]=useState(null)
+  const [error,setError]=useState('')
+  const [saving,setSaving]=useState(false)
+  const [retry,setRetry]=useState(0)
+  useEffect(()=>{
+    const el=dialog.current
+    el.showModal()
+    return ()=>el.close()
+  },[])
+  useEffect(()=>{
+    let active=true
+    async function load(){
+      const ack=await (retry && event.ack.retry ? event.ack.retry() : event.ack)
+      const ids=tracker?.ids()
+      if(!ids)return localReason(sc,event)
+      if(!ack.reasonSeq)throw new Error(ack.message??'조치 기록을 확인할 수 없습니다.')
+      const path=ids.attemptId+'/reasons/'+ack.reasonSeq
+      return {...await post(path),path}
+    }
+    // StrictMode remounts effects. Reuse the question request for this action.
+    if(request.current?.event!==event || request.current.retry!==retry){
+      request.current={event,retry,promise:load()}
+    }
+    request.current.promise.then(q=>{if(active)setQuiz(q)}).catch(e=>{if(active)setError(e.message)})
+    return ()=>{active=false}
+  },[sc,event,tracker,retry])
+  useEffect(()=>{
+    if(quiz)onPenalty(quiz.penalty)
+  },[quiz,onPenalty])
+  async function choose(i){
+    if(locked.current||quiz.correct||quiz.wrongChoices.includes(i))return
+    locked.current=true;setSaving(true);setError('')
+    try{
+      let reply
+      if(quiz.local){
+        const correct=quiz.options[i]===quiz.right
+        const wrongChoices=correct?quiz.wrongChoices:[...quiz.wrongChoices,i]
+        reply={choice:i,correct,feedback:correct?quiz.right:null,wrongChoices,penalty:wrongChoices.length,at:Date.now()/1000}
+      }else{
+        reply=await post(quiz.path+'/choice',{choice:i})
+      }
+      setQuiz({...quiz,...reply})
+    }catch(e){
+      setError(e.message)
+      if(quiz.path){
+        const saved=await post(quiz.path).catch(()=>null)
+        if(saved?.choice!=null){setQuiz({...quiz,...saved});setError('')}
+      }
+    }
+    finally{locked.current=false;setSaving(false)}
+  }
+  return <dialog ref={dialog} className="reason-dialog" aria-labelledby="reason-title" onCancel={e=>e.preventDefault()}>
+    <small>{sc.title} · 조치 이유 확인</small><h2 id="reason-title">{event.label}</h2>
+    <p>이 조치를 한 이유를 하나 선택하세요. 오답은 1점 감점됩니다.</p>
+    {!quiz&&!error&&<p role="status">선택지를 준비하고 있어요…</p>}
+    {quiz?.options.map((text,i)=><button key={i} disabled={saving||quiz.correct||quiz.wrongChoices.includes(i)} onClick={()=>choose(i)}>
+      {quiz.wrongChoices.includes(i)?'✕ ':quiz.choice===i?'✓ ':''}{text}</button>)}
+    {error&&<p role="alert">{error}</p>}
+    {!quiz&&error&&<button onClick={()=>{setError('');setRetry(r=>r+1)}}>다시 불러오기</button>}
+    {quiz?.correct===false&&<p role="status">오답입니다. 다른 답을 골라 주세요. 이 문항 누적 −{quiz.penalty}점</p>}
+    {quiz?.correct&&<><p role="status"><b>정답입니다.</b> {quiz.feedback}</p>
+      <button onClick={()=>onDone({seq:quiz.seq,label:event.label,question:quiz.question,options:quiz.options,
+        choice:quiz.choice,correct:quiz.correct,wrongChoices:quiz.wrongChoices,penalty:quiz.penalty,at:quiz.at})}>계속하기</button></>}
   </dialog>
 }
 
@@ -120,6 +198,7 @@ export function CoachTimeline({r}){
     ...Object.entries(r.investigation?.seen??{}).map(([id,t])=>({t,text:'단서 확인 · '+(r.clueLabels?.[id]??id)})),
     ...Object.entries(r.investigation?.checks??{}).map(([id,t])=>({t,text:'작업 요청 · '+({stop:'작업 중지',isolate:'격리',verify:'최종 확인'}[id]??id)})),
     ...r.log.map(e=>({t:e.t,text:(verdict[e.result]??e.result)+' · '+e.label+(e.penalty?' (−'+e.penalty+'점)':'')})),
+    ...(r.reasons??[]).map(q=>({t:q.at*1000,text:q.label+' · '+q.options[q.choice]+' · '+(q.correct?'정답':'오답')+(q.penalty?' (−'+q.penalty+'점)':'')})),
     ...(r.hints??[]).map(h=>({t:h.at*1000,text:'힌트 −1점 · '+h.question+' → '+h.answer})),
   ].sort((a,b)=>a.t-b.t)
   return <details className="pod-review"><summary>{r.title} · {r.score}점 · 행동 기록</summary>
