@@ -45,22 +45,25 @@ export function CoachChat({sc,target,tracker,history,onDelivered,onClose}) {
     finally{locked.current=false;setWaiting(false)}
   }
   return <dialog ref={dialog} className="pod-chat" aria-labelledby="pod-title" onCancel={e=>{e.preventDefault();if(!waiting)onClose()}}>
-    <header>
+    <section className="pod-conversation"><header>
       <span className="pod-avatar" aria-hidden="true"><i/><i/></span>
-      <div><h2 id="pod-title">현장 안전 도우미 포드</h2><small>{sc.title} · 힌트 대화</small></div>
-      <button type="button" className="pod-close" aria-label="힌트 대화 닫기" disabled={waiting} onClick={onClose}>×</button>
+      <div><h2 id="pod-title">안전 도우미 포드</h2><small>{sc.title} · 힌트 대화</small></div>
+      <button type="button" className="pod-close" aria-label="힌트 대화 닫기" title="닫기 · Esc" disabled={waiting} onClick={onClose}>⬡→□</button>
     </header>
+    <span className="pod-cost">답변 1건 −1점</span>
     <div className="pod-history" role="log" aria-label="힌트 대화 내용">
-      {!history.length&&<p className="pod-bubble"><b>포드</b>어떤 점이 궁금하세요? 현장에서 살펴볼 단서를 함께 찾아봐요.</p>}
+      {!history.length&&<p className="pod-bubble">어떤 점이 궁금하세요? 현장에서 살펴볼 단서를 함께 찾아봐요.</p>}
       {history.map(h=><div className="pod-exchange" key={h.request}>
         <p className="pod-bubble mine"><b>나</b>{h.question}</p>
         <p className="pod-bubble"><b>포드</b>{h.answer}<small>{h.basis.join(' · ')} · −1점</small></p>
       </div>)}
       {waiting&&<><p className="pod-bubble mine"><b>나</b>{question.trim()}</p><p className="pod-bubble">현장 기록을 확인하고 있어요…</p></>}
-      {!history.length&&!waiting&&<button type="button" className="pod-suggestion" onClick={()=>{setQuestion('어디를 먼저 확인할까?');dialog.current.querySelector('input').focus()}}>어디를 먼저 확인할까?</button>}
-      <div ref={end}/></div>
-    <form onSubmit={submit}><label htmlFor="pod-input">{target}에 대한 질문</label>
-      <div><input id="pod-input" autoFocus maxLength={500} placeholder="궁금한 점을 입력하세요" value={question} readOnly={waiting} onChange={e=>setQuestion(e.target.value)}
+      <div ref={end}/></div></section>
+    <form onSubmit={submit}>
+      <div className="pod-suggestions">{['어디를 먼저 확인할까?', '작업자에게 뭘 물어볼까?', (sc.hazard.name || '현장')+'의 위험한 부분은?'].map(prompt=>
+        <button key={prompt} type="button" disabled={waiting} onClick={()=>{setQuestion(prompt);dialog.current.querySelector('input').focus()}}>{prompt}</button>
+      )}</div>
+      <div className="pod-compose"><input id="pod-input" aria-label={target+'에 대한 질문'} autoFocus maxLength={500} placeholder={target+'에 대해 궁금한 점을 입력하세요'} value={question} readOnly={waiting} onChange={e=>setQuestion(e.target.value)}
         onKeyDown={e=>{
           if(e.key==='Enter'&&!e.nativeEvent.isComposing&&e.nativeEvent.keyCode!==229){
             e.preventDefault()
@@ -68,7 +71,6 @@ export function CoachChat({sc,target,tracker,history,onDelivered,onClose}) {
           }
         }}/>
       <button className="pod-primary" disabled={waiting||!question.trim()}>전송</button></div>
-      <small>힌트 답변 한 건당 1점 차감</small>
       {error&&<p role="alert">{error}</p>}
     </form>
   </dialog>

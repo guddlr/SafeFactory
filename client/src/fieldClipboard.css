@@ -1,0 +1,59 @@
+.field-clipboard {
+  position:absolute; z-index:42; top:20px; left:16px; width:min(316px,calc(100vw - 32px));
+  color:#302f23; font:16px/1.45 var(--game-font); transform:rotate(.7deg); transform-origin:top left;
+  border-radius:2px; background:#8d8063; box-shadow:-6px 5px 0 #776c54,2px 7px 12px #1115;
+}
+.clipboard-sheet {
+  box-sizing:border-box; max-height:calc(100dvh - 102px); overflow:auto; overscroll-behavior:contain;
+  padding:19px 22px 20px; border:solid #d8cba8; border-width:0 4px 5px 0;
+  background:repeating-linear-gradient(0deg,transparent 0 31px,#aa9c7624 32px,transparent 33px),#f8efd6;
+  scrollbar-width:thin; scrollbar-color:#a59d82 #f8efd6;
+}
+.clipboard-clip {
+  position:absolute; z-index:1; top:-15px; left:35%; width:30%; height:27px;
+  padding:0; border:0; background:transparent; cursor:pointer;
+}
+.clipboard-clip::before {
+  content:''; position:absolute; inset:3px 0 7px; border-radius:3px;
+  background:linear-gradient(#696d62,#d1d1bc 24%,#aaa998 54%,#64685e);
+  box-shadow:0 2px 3px #29271e73;
+}
+.field-clipboard :focus-visible {outline:2px solid #506743; outline-offset:2px}
+.clipboard-sheet header small,.clipboard-sheet header p {color:#575742; font-size:15px}
+.clipboard-sheet h2 {font-size:26px; line-height:1.3; margin:4px 0}
+.clipboard-sheet header p {margin:0}
+.clipboard-sheet progress {
+  display:block; width:100%; height:6px; margin:9px 0 12px; appearance:none;
+  border:0; border-radius:4px; overflow:hidden; background:#a8a289; color:#ac392e;
+}
+.clipboard-sheet progress::-webkit-progress-bar {background:#a8a289}
+.clipboard-sheet progress::-webkit-progress-value {background:#ac392e}
+.clipboard-sheet progress::-moz-progress-bar {background:#ac392e}
+.clipboard-tasks {padding:0; margin:0; list-style:none}
+.clipboard-tasks li {
+  display:flex; align-items:baseline; gap:9px; padding:5px 7px; line-height:1.45;
+  border-bottom:1px dashed #bcb296; overflow-wrap:anywhere;
+}
+.clipboard-box {display:inline-grid; flex:none; place-items:center; width:13px; height:13px; align-self:flex-start;
+  margin-top:5px; border:1px solid #938b70; border-radius:3px; font:bold 14px/1 system-ui}
+.clipboard-tasks .finished {color:#65624f}
+.clipboard-tasks .current {color:#a73328; font-weight:750; background:#dfd9bd88;
+  border:1.5px solid #ab382e; border-radius:16px 19px 13px 17px}
+.current .clipboard-box {background:#ac392e; border-color:#ac392e}
+.clipboard-sheet footer {margin-top:9px; font-size:14px; color:#575742; position:relative; padding-right:24px}
+.clipboard-sheet kbd {font:700 13px system-ui; border:1px solid #aca38a; border-bottom-width:2px;
+  background:#e7dfc4; color:#353629; border-radius:4px; padding:2px 5px}
+.clipboard-sheet summary {position:absolute; top:0; right:0; cursor:pointer; list-style:none; font-weight:800; padding:0 4px}
+.clipboard-sheet summary::-webkit-details-marker {display:none}
+.clipboard-sheet details p,.clipboard-note {margin:8px 0; font-size:13px}
+.clipboard-sheet button {background:#e8dec0; border:1px solid #9d9479; border-radius:5px;
+  color:#39372b; padding:5px 9px; font:inherit; cursor:pointer}
+.clipboard-pending {height:4px; background:#bcb59c; margin-top:6px}
+.clipboard-pending i {display:block; height:100%; width:0; background:#536d4c; animation:action-progress linear forwards}
+.clipboard-result {display:flex; align-items:center; justify-content:space-between; margin-top:8px; font-size:14px}
+@media(max-width:600px),(max-height:520px) {
+  .field-clipboard {top:15px; left:10px; width:min(280px,calc(100vw - 24px)); font-size:14px}
+  .clipboard-sheet {padding:14px 14px 12px; max-height:57dvh}
+  .clipboard-sheet h2 {font-size:22px}
+  .clipboard-sheet header small,.clipboard-sheet header p {font-size:13px}
+}

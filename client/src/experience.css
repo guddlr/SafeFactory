@@ -25,3 +25,41 @@
 .quality-toggle button{border:1px solid #ccd8cf;border-radius:999px;background:#fff;color:#54806a;padding:4px 10px;font-size:12px;cursor:pointer}
 .quality-toggle button.on{background:#2f6b4c;border-color:#2f6b4c;color:#fff}
 .quality-toggle button:focus-visible{outline:3px solid #8abda0;outline-offset:2px}
+
+.exam-briefing {
+  position:fixed; inset:0; z-index:50; display:flex; overflow:auto;
+  box-sizing:border-box; padding:clamp(14px,4vw,52px);
+  background:#10181080; backdrop-filter:blur(3px);
+  font:16px/1.6 var(--game-font); color:#f4f8ed;
+}
+.exam-briefing-pages {
+  width:min(100%,1020px); margin:auto; display:grid;
+  grid-template-columns:1.05fr 1fr; gap:6px;
+}
+.exam-page {
+  min-width:0; padding:clamp(20px,3vw,36px);
+  background:#173522; border:2px solid #91ad7d; word-break:keep-all;
+}
+.exam-page h1 {margin:0 0 12px; font-size:clamp(29px,3vw,40px); line-height:1.25}
+.exam-page h2 {margin:0 0 8px; color:#d9fc68; font-size:18px}
+.exam-page p {margin:0}
+.exam-page>p {padding-bottom:20px; margin-bottom:18px; border-bottom:1px solid #536f58}
+.exam-controls {margin:0; display:grid; gap:5px}
+.exam-controls div {display:grid; grid-template-columns:minmax(125px,auto) 1fr; align-items:center; gap:12px}
+.exam-controls dd {margin:0}
+.exam-controls kbd {
+  display:inline-block; padding:1px 6px; background:#294433; color:#fff;
+  border:1px solid #59715d; border-bottom-width:2px; border-radius:4px; font:600 14px/1.5 var(--game-font);
+}
+.exam-rules {display:flex; flex-direction:column; gap:8px}
+.exam-rules>div {background:#294433; padding:15px 17px; border-radius:6px}
+.exam-rules button {
+  display:flex; align-items:center; justify-content:space-between; margin-top:auto; padding:13px 20px;
+  border:0; border-radius:8px; background:#d9fc68; color:#172719; font:700 20px/1.4 var(--game-font); cursor:pointer;
+}
+.exam-rules button:hover {background:#e5ff91}
+.exam-rules button:focus-visible {outline:3px solid #fff; outline-offset:3px}
+@media (max-width:720px) {
+  .exam-briefing-pages {grid-template-columns:1fr}
+  .exam-rules button {margin-top:4px}
+}

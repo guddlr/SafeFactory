@@ -1,3 +1,4 @@
+import FieldClipboard from './FieldClipboard.jsx'
 import './experience.css'
 import TitleScreen, { rememberInspection } from './TitleScreen.jsx'
 import AdminScenarios from './AdminScenarios.jsx'
@@ -283,6 +284,14 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, inter
       {!cine && <CameraStart pos={playView?.pos ?? (CAM_OVERRIDE ?? sc.camera).pos} target={playView?.target ?? (CAM_OVERRIDE ?? sc.camera).target} />}
     </>
   )
+}
+
+function ControlGroup({title, rows}) {
+  return <section className="settings-group"><h3>{title}</h3><dl>
+    {rows.map(([keys, action])=><div key={action}>
+      <dt>{keys.split('|').map(key=>key==='~'?' ~ ':<kbd key={key}>{key}</kbd>)}</dt><dd>{action}</dd>
+    </div>)}
+  </dl></section>
 }
 
 export default function App() {
@@ -812,35 +821,27 @@ export default function App() {
         </div>})}
       </div>}
       {phase==='play'&&confirmAction&&<CloseUp key={confirmAction} sc={sc} action={confirmAction} label={actionLabel(sc.hazard,confirmAction,round.nodes)} held={held} blocked={actionBlock(sc,round,confirmAction)||(round.pending?'다른 조치를 적용하고 있습니다. 잠시 기다리세요.':null)} onDone={()=>finishCloseUp(confirmAction)} onClose={()=>setConfirmAction(null)}/>}
-      {phase==='play'&&showSettings&&<div className="notebook-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowSettings(false)}}>
+      {phase==='play'&&showSettings&&<div className="notebook-backdrop settings-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowSettings(false)}}>
         <section className="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-          <header><h2 id="settings-title">설정</h2><button onClick={()=>setShowSettings(false)}>닫기 · Esc</button></header>
-          <div className="settings-row"><span>현장 소리</span><button className="settings-toggle" role="switch" aria-checked={ambientSound} onClick={()=>setAmbientSound(v=>!v)}>{ambientSound?'켜짐':'꺼짐'}</button></div>
-          <h3>조작 방법</h3>
-          <dl className="settings-keys">
-            <dt>Alt + Enter</dt><dd>전체화면 / 창 모드 전환</dd>
-            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · 방향키</dt><dd>1인칭으로 걷기 (<kbd>Shift</kbd> 누르고 있으면 달리기)</dd>
-            <dt><kbd>Space</kbd></dt><dd>점프</dd>
-            <dt><kbd>V</kbd></dt><dd>1인칭 ↔ 3인칭(내 몸 뒤에서 보기) 바꾸기</dd>
-            <dt>마우스 드래그</dt><dd>고개 돌리기</dd>
-            <dt>마우스 휠</dt><dd>한 걸음 앞뒤</dd>
-            <dt><kbd>E</kbd></dt><dd>가까운 작업자·작업반장과 대화, 대화 넘기기</dd>
-            <dt>마우스 클릭</dt><dd>안전용품 보관함 열기 · 설비 직접 조작 · 점검표 보기</dd>
-            <dt><kbd>1</kbd>~<kbd>9</kbd></dt><dd>보관함에서 안전용품 하나씩 집기 (보관함을 연 상태)</dd>
-            <dt>끌어다 놓기</dt><dd>가까이 보기 화면에서 손에 든 물건을 놓을 자리로 옮기기 (물건 클릭 → 자리 클릭도 됨)</dd>
-            <dt>화면 아래 칸</dt><dd>손에 든 물건 4칸 · 같은 물건은 수량으로 표시</dd>
-            <dt><kbd>Q</kbd></dt><dd>현장 안전 도우미 포드와 힌트 대화 열기 · 답변 한 건당 1점 차감</dd>
-            <dt><kbd>H</kbd></dt><dd>힌트 보기</dd>
-            <dt><kbd>Esc</kbd></dt><dd>설정 열기 · 닫기, 열린 창 닫기</dd>
-          </dl>
-          <button className="settings-resume" onClick={()=>setShowSettings(false)}>계속하기</button>
-          {/* 지금 맵에서 나가 처음(현장 선택) 화면으로. 진행 중인 조치·점수는 저장되지 않으므로 한 번 더 확인한다 */}
-          {!confirmHome
-            ?<button className="settings-home" onClick={()=>setConfirmHome(true)}>현장에서 나가 홈으로</button>
-            :<div className="settings-home-confirm" role="alert">
-              <p>지금 현장에서 한 조치와 점수는 저장되지 않습니다. 홈으로 나갈까요?</p>
-              <div><button onClick={()=>setConfirmHome(false)}>취소</button><button className="danger" onClick={goHome}>홈으로 나가기</button></div>
-            </div>}
+          <div className="settings-page">
+            <header><h2 id="settings-title">설정</h2><button className="settings-done" aria-label="설정 닫기" title="닫기 · Esc" onClick={()=>setShowSettings(false)}><span aria-hidden="true">A</span>–<span aria-hidden="true">✓</span></button></header>
+            <div className="settings-row"><span>현장 소리</span><button className="settings-toggle" role="switch" aria-checked={ambientSound} onClick={()=>setAmbientSound(v=>!v)}>{ambientSound?'켜짐':'꺼짐'}</button></div>
+            <div className="settings-row"><span>전체화면</span><span><kbd>Alt</kbd> + <kbd>Enter</kbd></span></div>
+            <ControlGroup title="이동" rows={[['W|A|S|D','걷기'],['Shift','달리기'],['Space','점프'],['휠','한 걸음 앞뒤']]}/>
+            <ControlGroup title="보기" rows={[['드래그','고개 돌리기'],['V','1인칭↔3인칭'],['Esc','창 닫기']]}/>
+          </div>
+          <div className="settings-page">
+            <ControlGroup title="상호작용" rows={[['E','작업자·반장과 대화'],['클릭','보관함·설비 조작'],['끌어다 놓기','물건 옮기기']]}/>
+            <ControlGroup title="도구·도움" rows={[['1|~|9','안전용품 집기'],['H','힌트 보기'],['Q','도우미 대화(−1점)']]}/>
+            <button className="settings-resume" onClick={()=>setShowSettings(false)}>계속하기</button>
+            {/* 지금 맵에서 나가 처음(현장 선택) 화면으로. 진행 중인 조치·점수는 저장되지 않으므로 한 번 더 확인한다 */}
+            {!confirmHome
+              ?<button className="settings-home" onClick={()=>setConfirmHome(true)}>현장에서 나가 홈으로</button>
+              :<div className="settings-home-confirm" role="alert">
+                <p>지금 현장에서 한 조치와 점수는 저장되지 않습니다. 홈으로 나갈까요?</p>
+                <div><button onClick={()=>setConfirmHome(false)}>취소</button><button className="danger" onClick={goHome}>홈으로 나가기</button></div>
+              </div>}
+          </div>
         </section>
       </div>}
       {phase==='play'&&showNotebook&&<HintNotebook todo={todoList(sc,round)} sc={sc} round={round} onClose={()=>setShowNotebook(false)} onHelp={openCoach}/>}
@@ -898,85 +899,43 @@ export default function App() {
       )}
 
       {phase === 'intro' && (
-        <div style={overlay}>
-          <div style={{ ...card, width: 520 }}>
-            <div style={{ fontSize: 26, fontWeight: 800 }}>슬기로운 현장생활 안전교육 이수 시험</div>
-            <p style={{ lineHeight: 1.6 }}>
-              공장의 여러 구역 <b>{EXAM_COUNT}곳</b>을 차례로 점검합니다. 구역마다 <b>위험한 곳이 1곳</b> 숨어 있습니다.
-              찾아서 올바른 조치를 하면 다음 구역으로 넘어갑니다.
-            </p>
-            <ul style={{ lineHeight: 1.7, paddingLeft: 18, margin: 0 }}>
-              <li>구역당 {POINTS_PER_SCENARIO}점, 잘못된 조치 1번마다 <b>-1점</b></li>
-              <li>정상인 물체는 '위험 아님'으로 표시해도 감점이 없습니다</li>
-              <li>통과: {PASS_SCORE}점 이상 + 사망사고급 위험 구역에서 0점이 없을 것</li>
-              <li>구역마다 그 구역에서 일어날 수 있는 사고 영상을 먼저 보고 현장에 들어갑니다</li>
-              <li>이동: WASD·방향키 (Shift 빠르게) · 드래그 둘러보기 · 오른쪽 드래그 이동 · 휠 다가가기</li>
-            </ul>
-            <button style={{ ...btnPrimary, marginTop: 16, width: '100%' }} onClick={() => { startCutscene(false) }}>시작하기</button>
+        <main className="exam-briefing" aria-labelledby="exam-title">
+          <div className="exam-briefing-pages">
+            <section className="exam-page">
+              <h1 id="exam-title">안전교육 이수하기</h1>
+              <p>공장 {EXAM_COUNT}개 구역을 차례로 점검합니다. 각 구역의 사고 영상을 본 뒤 현장에 들어가 위험한 곳 한 곳을 찾아 조치하세요.</p>
+              <h2>조작 방법</h2>
+              <dl className="exam-controls">
+                <div><dt><kbd>WASD</kbd> · <kbd>방향키</kbd></dt><dd>걷기</dd></div>
+                <div><dt><kbd>Shift</kbd></dt><dd>누른 채 달리기</dd></div>
+                <div><dt><kbd>드래그</kbd></dt><dd>둘러보기</dd></div>
+                <div><dt><kbd>오른쪽 드래그</kbd></dt><dd>이동</dd></div>
+                <div><dt><kbd>휠</kbd></dt><dd>한 걸음 앞뒤</dd></div>
+              </dl>
+            </section>
+            <section className="exam-page exam-rules" aria-label="시험 안내">
+              <div><h2>채점 기준</h2>
+                <p>구역당 {POINTS_PER_SCENARIO}점이며, 잘못된 조치를 할 때마다 1점씩 차감됩니다. 정상인 물체를 ‘위험 아님’으로 표시하면 감점이 없습니다.</p></div>
+              <div><h2>이수 조건</h2>
+                <p>총점 <strong>{PASS_SCORE}점 이상</strong>을 받고, 사망사고급 위험 구역에서는 모두 0점을 넘어야 합니다.</p></div>
+              <button onClick={() => startCutscene(false)}>시험 시작하기 <span aria-hidden="true">→</span></button>
+            </section>
           </div>
-        </div>
+        </main>
       )}
 
       {phase==='play' && chat && <CoachChat key={round.startedAt} sc={sc} tracker={tracker.current}
         target={coachTarget}
         history={round.hints??[]} onClose={()=>setChat(false)} onDelivered={({hints,penalty})=>setRound(r=>r.startedAt===round.startedAt?
           {...r,hints,hintPenalty:penalty,penalties:r.penalties-(r.hintPenalty??0)+penalty}:r)}/>}
-      {phase === 'play' && (
-        <div className={`field-panel${panelOpen ? '' : ' collapsed'}`}>
-          <button className="panel-toggle" onClick={togglePanel} aria-expanded={panelOpen} title={panelOpen ? '안내 접기' : '안내 펴기'}>{panelOpen ? '접기 ▲' : '펴기 ▼'}</button>
-          <div className="field-kicker">
-            {isCase ? `${accType.label} · 실제 사례 기반` : `상황 ${idx + 1} / ${EXAM_COUNT} · 누적 ${totalSoFar}점`}
-          </div>
-          <div className="field-title">{sc.title}</div>
-          {!panelOpen && <div className="panel-mini">
-            <span>조치 <b>{todoList(sc,round).filter(t=>t.done).length}/{todoList(sc,round).length}</b></span>
-            <span>점수 <b>{scenarioScore(round.penalties, true)}</b>/{POINTS_PER_SCENARIO}</span>
-          </div>}
-          {!panelOpen && round.completedAt && <button style={{ ...btnPrimary, marginTop: 10, width: '100%' }} onClick={report}>해설 보기 →</button>}
-          {panelOpen && <>
-          <p className="interaction-instructions">단서 {Object.keys(round.investigation?.seen??{}).length}/6</p>
-          {isCase ? (
-            <div style={{ fontSize: 13, color: '#444', marginTop: 4 }}>
-              <span style={{ color: '#c0392b' }}>사례: {accCase.title}</span>
-              <div style={{ marginTop: 3 }}>이런 사고가 일어나지 않도록 위험한 곳 1곳을 찾아 고치세요.</div>
-            </div>
-          ) : <div style={{ fontSize: 13, color: '#444', marginTop: 4 }}>{sc.briefing}</div>}
-          <div className="field-score">
-            이 구역 점수 <b>{scenarioScore(round.penalties, true)}</b> / {POINTS_PER_SCENARIO}
-            {round.penalties > 0 && <span style={{ color: '#c0392b' }}> (감점 -{round.penalties})</span>}
-          </div>
-          {round.completedAt ? (
-            <div style={successBox}>
-              <b>✓ 안전 조치 완료</b>
-              <div style={{ marginTop: 5, lineHeight: 1.6 }}>변경된 현장을 둘러본 뒤 해설을 확인하세요.</div>
-              <button style={{ ...btnPrimary, marginTop: 10, width: '100%' }} onClick={report}>해설 보기 →</button>
-            </div>
-          ) : (
-            <div className="todo-block">
-              <div className="todo-title">해야 할 조치 ({todoList(sc,round).filter(t=>t.done).length}/{todoList(sc,round).length})</div>
-              <ul className="todo-list">
-                {todoList(sc,round).map(t=><li key={t.id} className={t.done?'done':''}>
-                  <input type="checkbox" checked={t.done} readOnly tabIndex={-1} aria-label={t.label}/>
-                  <div><span>{t.label}</span><small>{t.kind==='fix'?'현장에서 직접 조작 · 방법은 힌트(H)':t.kind==='foreman'?'작업반장과 E키 대화':'작업자와 E키 대화'}</small></div>
-                </li>)}
-              </ul>
-            </div>
-          )}
-          {!round.completedAt&&isFixed(sc.hazard,round.nodes)&&<div className="hint-pending">설비 조치를 완료했습니다. {foremanLocation(sc)}에게 다가가 E키로 대화하고 최종 확인을 요청하세요. 노란 안전모를 찾아보세요.</div>}
-          {round.message && <div role="status" aria-live="polite" style={msg}>
-            {round.message}
-            {round.pending && <div style={progressTrack}><div key={round.log.length} style={{ ...progressBar, animation: `action-progress ${ACTION_DURATION_MS}ms linear forwards` }} /></div>}
-          </div>}
-          {/* 키·클릭 안내는 Esc 설정 창에 모아 두고 여기서는 여는 방법만 알려 준다 */}
-          <div className="field-controls">Esc 조작 키 안내 · 설정</div>
-          
-          
-          {!round.completedAt && <button disabled={!!round.pending} style={{ ...btn, marginTop: 8, fontSize: 12, ...(round.pending ? disabledBtn : {}) }} onClick={skip}>이 구역 포기 (0점)</button>}
-          </>}
-          {!panelOpen && round.message && <div role="status" aria-live="polite" className="panel-mini-msg">{round.message}</div>}
-        </div>
-      )}
-
+      {phase === 'play' && <FieldClipboard
+        heading={isCase ? accType.label + ' · 실제 사례 기반' : `구역 ${idx + 1} / ${EXAM_COUNT} · 누적 ${totalSoFar}점`}
+        title={sc.title} tasks={todoList(sc,round)} score={scenarioScore(round.penalties,true)} maxScore={POINTS_PER_SCENARIO}
+        clues={Object.keys(round.investigation?.seen??{}).length} clueTotal={hintsFor(sc).clues.length}
+        briefing={isCase ? accCase.title + ' · 이런 사고가 일어나지 않도록 위험한 곳 한 곳을 찾아 고치세요.' : sc.briefing}
+        reminder={!round.completedAt && isFixed(sc.hazard,round.nodes) ? `설비 조치를 완료했습니다. ${foremanLocation(sc)}에게 다가가 E키로 최종 확인을 요청하세요. 노란 안전모를 찾아보세요.` : ''}
+        round={round} pendingDuration={ACTION_DURATION_MS} open={panelOpen} onToggle={togglePanel} onReport={report} onSkip={skip}
+      />}
       {phase === 'solved' && lastResult && (
         <div style={overlay}>
           <div style={{ ...card, width: 560 }}>
@@ -1101,12 +1060,7 @@ const card = {
 const grid = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }
 const btn = { padding: '6px 8px', borderRadius: 6, border: '1px solid #bbb', background: '#f7f7f7', cursor: 'pointer' }
 const btnPrimary = { padding: '10px 14px', borderRadius: 8, border: 'none', background: '#1f6f4a', color: '#fff', fontSize: 15, fontWeight: 700, cursor: 'pointer' }
-const msg = { marginTop: 8, padding: '6px 8px', background: '#f1f4f8', borderRadius: 6, fontSize: 13 }
-const disabledBtn = { opacity: 0.5, cursor: 'wait' }
-const successBox = { marginTop: 12, padding: 12, borderRadius: 8, background: '#eaf6ef', color: '#1f6f4a', fontSize: 13 }
 const actionBadge = { padding: '4px 7px', borderRadius: 5, background: '#eaf6ef' }
-const progressTrack = { height: 4, background: '#dce6e0', borderRadius: 3, overflow: 'hidden', marginTop: 8 }
-const progressBar = { height: '100%', background: '#2e9365', width: 0 }
 const typeGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8 }
 const typeBtn = { textAlign: 'left', padding: '12px 12px', borderRadius: 10, border: '1px solid #cfd8d3', background: '#f6f9f7', cursor: 'pointer' }
 const sceneBox = { marginTop: 12, padding: '22px 14px', borderRadius: 8, background: '#1d2622', color: '#f2f5f3', textAlign: 'center' }

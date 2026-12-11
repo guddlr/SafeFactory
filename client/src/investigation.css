@@ -18,8 +18,31 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:30px
 @media(max-width:600px){.notebook-backdrop{padding:10px}.hint-notebook header{padding:16px;align-items:flex-start}.hint-notebook h2{font-size:20px}.notebook-content{padding:0 16px 20px}.inspection-form th,.inspection-form td{padding:7px 4px;font-size:12px}.inspection-form-title b{font-size:18px}}
 .inspection-form .finding-part{width:20%;font-size:12px;text-align:left;color:#62533e}.inspection-form tbody th{width:auto;line-height:1.65}.inspection-form td:last-child{width:17%;white-space:nowrap}.finding-status{display:inline-block;padding:4px 7px;border-radius:4px;font-size:12px;font-weight:700}.finding-status.unresolved{color:#9a4e27;background:#f7e5d4}.finding-status.resolved{color:#2d654c;background:#e3eee3}.record-footer{font-size:12px;color:#6f624a;line-height:1.7}.notebook-findings{margin-top:24px}.notebook-findings>h3{border-bottom:2px solid #b5c0b3;padding-bottom:12px}
 
-.settings-panel{background:#f8f6ef;color:#293b35;width:min(460px,100%);max-height:88vh;overflow:auto;border-radius:14px;box-shadow:0 24px 80px #0007;padding:22px 26px;box-sizing:border-box;font-family:var(--game-font)}.settings-panel header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid #d6d7ca}.settings-panel h2{margin:0;font-size:22px}.settings-panel h3{margin:20px 0 8px;font-size:14px;color:#53836a}.settings-panel button{cursor:pointer;border:1px solid #adbcad;background:#fff;color:#285442;padding:8px 12px;border-radius:7px;font:inherit;font-size:13px}.settings-panel button:focus-visible{outline:3px solid #31886b;outline-offset:3px}.settings-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid #e4e4d8;font-size:15px}.settings-toggle[aria-checked="true"]{background:#23744e;border-color:#23744e;color:#fff}.settings-keys{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;margin:0;font-size:13px;align-items:center}.settings-keys dt{font-weight:700;color:#2f4a3c;white-space:nowrap}.settings-keys dd{margin:0;color:#4f6357}.settings-keys kbd{display:inline-block;min-width:18px;padding:1px 6px;margin-right:2px;border:1px solid #b9c3b9;border-bottom-width:2px;border-radius:5px;background:#fff;font:600 12px system-ui;text-align:center}.settings-resume{width:100%;margin-top:20px;background:#23744e!important;border-color:#23744e!important;color:#fff!important;padding:11px!important;font-size:14px!important}
-.settings-home{width:100%;margin-top:10px;background:#fff!important;border-color:#c9a3a0!important;color:#9b3328!important;padding:10px!important;font-size:14px!important}.settings-home-confirm{margin-top:12px;padding:12px 14px;border:1px solid #e2b8b2;border-radius:9px;background:#fbefed}.settings-home-confirm p{margin:0 0 10px;font-size:13px;color:#6f2a22}.settings-home-confirm div{display:flex;gap:8px;justify-content:flex-end}.settings-panel .settings-home-confirm button.danger{background:#b3372b;border-color:#b3372b;color:#fff}
+.settings-backdrop{background:#10181075;backdrop-filter:blur(3px)}
+.settings-panel{box-sizing:border-box;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:min(1112px,100%);max-height:calc(100dvh - 40px);overflow:auto;font:16px/1.45 var(--game-font);color:#f4f8ed}
+.settings-page{padding:18px 20px 22px;background:#173522;border:2px solid #91ad7d}
+.settings-panel header,.settings-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.settings-panel h2{margin:0;font-size:38px;line-height:1.35}
+.settings-panel button{cursor:pointer;color:inherit;background:transparent;border:1px solid #536f58;border-radius:8px;padding:8px 12px;font:inherit}
+.settings-panel button:focus-visible,.pod-chat :focus-visible{outline:2px solid #94c54c;outline-offset:2px}
+.settings-panel .settings-done{border:0;color:#a3c28e;padding:0 10px;font-size:20px}
+.settings-done span{display:inline-grid;place-items:center;width:38px;height:38px;border:2px solid currentColor;border-radius:3px;font:28px system-ui}
+.settings-row{border-bottom:1px solid #546f59;min-height:40px;font-size:18px}
+.settings-row .settings-toggle{display:flex;align-items:center;gap:7px;border:0;padding:4px;font-size:16px}
+.settings-toggle:before{content:'';width:34px;height:20px;border-radius:20px;background:radial-gradient(circle at 9px 50%,#193622 0 6px,transparent 7px),#91a08e}
+.settings-toggle[aria-checked=true]:before{background:radial-gradient(circle at 25px 50%,#193622 0 6px,transparent 7px),#d9fc68}
+.settings-group{margin-top:6px;padding:8px 10px 10px;background:#294433;border-radius:6px}
+.settings-row+.settings-group{margin-top:12px}
+.settings-group h3{margin:0 0 3px;font-size:18px;color:#d9fc68}
+.settings-group dl,.settings-group dd{margin:0}
+.settings-group dl>div{display:flex;align-items:center;gap:7px;min-height:29px}
+.settings-panel kbd{display:inline-block;padding:1px 5px;margin-right:2px;border:1px solid #536e59;border-bottom-width:2px;border-radius:4px;background:#2d4637;color:#fff;font:700 14px/1.55 system-ui}
+.settings-panel .settings-resume,.settings-panel .settings-home{width:100%;margin-top:9px;min-height:48px}
+.settings-panel .settings-resume{min-height:53px;background:#d9fc68;color:#172719;font-size:20px;font-weight:bold}
+.settings-home-confirm{margin-top:9px;padding:10px;background:#294433;border-radius:6px}
+.settings-home-confirm p{margin:0 0 8px}
+.settings-home-confirm button+button{margin-left:8px}
+@media(max-width:720px){.settings-panel{grid-template-columns:1fr}.settings-page{padding:14px}.settings-panel h2{font-size:30px}}
 /* 어디로 가야 하는지: 목표 위 화살표 이름표 */
 .target-marker-tag{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px;border:3px solid #ff6a00;border-radius:12px;background:#111827e6;color:#fff;white-space:nowrap;box-shadow:0 6px 24px #0006;user-select:none}
 .target-marker-tag small{font-size:13px;color:#ffb37a;font-weight:700;letter-spacing:.04em}
