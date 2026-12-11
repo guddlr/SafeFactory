@@ -28,12 +28,17 @@ export function makeTracker({ scenarioId, caseId, startedAt }, prev) {
   let last = ready
   const send = body => {
     const n = ++seq
-    const p = last.then(() => ready).then(got => {
+    const submit = async () => {
+      const got = await ready
       if (!got) throw { status: 'offline', message: '서버에 연결할 수 없습니다.' }
       return post(`/api/sessions/${got.sessionId}/actions`, { attemptId: got.attemptId, seq: n, ...body })
-    })
+    }
+    const p = last.then(submit)
     last = p.catch(() => null)
-    return p.catch(e => ({ error: e?.status ?? 'offline', message: e?.message ?? '서버에 연결할 수 없습니다.' }))
+    const failure = e => ({ error: e?.status ?? 'offline', message: e?.message ?? '서버에 연결할 수 없습니다.' })
+    const receipt = p.catch(failure)
+    receipt.retry = () => submit().catch(failure)
+    return receipt
   }
   return { scenarioId, caseId, startedAt, ready, send, flush: () => last.then(() => ids), ids: () => ids }
 }

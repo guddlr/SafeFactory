@@ -38,6 +38,7 @@ export default function TitleScreen({ onStart, sound, onSound, panel, onPanel, t
           <button onClick={() => setPage('history')}>내 점검 기록</button>
           <button onClick={() => setPage('settings')}>설정</button>
         </nav>
+        <p className="title-fullscreen-hint">Alt + Enter로 전체화면 / 창 모드 전환</p>
       </> : <>
         <h2>{page === 'settings' ? '설정' : '내 점검 기록'}</h2>
         {page === 'settings' ? <div className="title-options">

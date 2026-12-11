@@ -64,7 +64,7 @@ test('thinner cans are picked up in the field and the cabinet stands outside the
   // 캐비닛은 열원(설비 원점)에서 4 m 이상 떨어져 있다
   assert.ok(Math.hypot(task.cabinet.pos[0],task.cabinet.pos[2])>4)
   const points=thinnerPoints(sc,{nodes:{},thinner:{taken:[0],stored:0}})
-  assert.deepEqual(points.map(p=>p.id),['thinner:1','thinner:cabinet'])
+  assert.deepEqual(points.map(p=>p.id),['thinner:1'])
   assert.deepEqual(thinnerPoints(sc,{nodes:{fuel_removed:true}}).map(p=>p.id),['thinner:cabinet'])
  }
  const angles=[]

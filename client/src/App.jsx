@@ -30,7 +30,7 @@ import { climbFor } from './climb.js'
 import { todoList, pendingFixes } from './todoList.js'
 import { CameraStart, Factory, MapObject, Zones } from './Scene3D.jsx'
 import PodCoach from './PodCoach.jsx'
-import { CoachChat, CoachCheck, CoachReport, CoachTimeline } from './Coach.jsx'
+import { ActionReason, CoachChat, CoachCheck, CoachReport, CoachTimeline } from './Coach.jsx'
 import { ACTIONS, POINTS_PER_SCENARIO, PASS_SCORE, equipmentActionsFor, applyFix, finalResult, isFixed, judge, scenarioScore } from './exam.js'
 import { actionLabel } from './actionLabels.js'
 import { ACTION_DURATION_MS } from './actionMotion.js'
@@ -277,7 +277,7 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, inter
       {!cine && interactive && supply && <SupplyCart spot={supply.spot} items={supply.items} labels={!overlay} reach={!overlay ? nearby?.reach : []} onPick={onPickItem} />}
       {/* 신너 통은 현장에서 직접 집어 인화성 물질 저장 캐비닛에 넣는다 (thinnerTask.js) */}
       {!cine && <ThinnerTask sc={sc} round={round} reach={interactive && !overlay ? nearby?.reach ?? [] : []} labels={interactive && !overlay} onCan={onThinnerCan} onCabinet={onThinnerCabinet} />}
-      {interactive && !cine && !overlay && !round.completedAt && <ActionPoints sc={sc} anchor={hazardRef} points={pendingFixes(sc, round).filter(p => !(thinnerTask(sc) && p.action === 'remove'))} checks={round.investigation?.checks} reach={nearby?.reach} onPoints={onPoints} onPick={onPickAction} />}
+      {interactive && !cine && !overlay && !round.completedAt && <ActionPoints sc={sc} anchor={hazardRef} points={pendingFixes(sc, round)} checks={round.investigation?.checks} reach={nearby?.reach} onPoints={onPoints} onPick={onPickAction} />}
       {interactive && !cine && guide === 'hazard' && <TargetMarker anchor={hazardRef} x={sc.hazard.pos[0]} z={sc.hazard.pos[2]} kicker="여기를 조사하세요" label={sc.hazard.name} />}
       {interactive && !cine && guide === 'foreman' && <TargetMarker x={foreman.pos[0]} z={foreman.pos[2]} minTop={foreman.pos[1] + 2.1} kicker="최종 확인 요청" label="작업반장" color="#f5c518" />}
       {interactive && <InspectionFocus sc={sc} round={round} focus={round.investigation?.focus} />}
@@ -296,38 +296,31 @@ function ControlGroup({title, rows}) {
 
 export default function App() {
   useEffect(() => {
-    let awaitingFirstInput = !document.fullscreenElement
-    const startFullscreen = () => {
-      if (document.fullscreenElement || !document.documentElement.requestFullscreen) return
-      return document.documentElement.requestFullscreen().catch(() => {})
-    }
-    if (awaitingFirstInput) startFullscreen()
-    const onFirstInput = event => {
-      if (!event.isTrusted || !awaitingFirstInput) return
-      awaitingFirstInput = false
-      startFullscreen()
+    const keyboard = navigator.keyboard
+    const onFullscreenChange = () => {
+      if (!keyboard?.lock) return
+      if (document.fullscreenElement) {
+        keyboard.lock(['Escape']).catch(() => {}) // Browser permission controls Escape capture.
+      } else {
+        keyboard.unlock()
+      }
     }
     const toggleFullscreen = event => {
-      if (!event.altKey || event.key !== 'Enter' || event.ctrlKey || event.metaKey) {
-        if (!event.repeat && !['Alt', 'Control', 'Meta', 'Shift', 'Escape'].includes(event.key)) onFirstInput(event)
-        return
-      }
+      if (!event.altKey || event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.shiftKey) return
       event.preventDefault()
       event.stopImmediatePropagation()
       if (event.repeat) return
-      awaitingFirstInput = false
       const change = document.fullscreenElement
         ? document.exitFullscreen()
         : document.documentElement.requestFullscreen?.()
       change?.catch(() => {}) // Embedded browsers can disallow fullscreen.
     }
-    const onFullscreenChange = () => { if (document.fullscreenElement) awaitingFirstInput = false }
     document.addEventListener('fullscreenchange', onFullscreenChange)
-    window.addEventListener('click', onFirstInput, true)
+    if (document.fullscreenElement) onFullscreenChange()
     window.addEventListener('keydown', toggleFullscreen, true)
     return () => {
       document.removeEventListener('fullscreenchange', onFullscreenChange)
-      window.removeEventListener('click', onFirstInput, true)
+      if (document.fullscreenElement) keyboard?.unlock?.()
       window.removeEventListener('keydown', toggleFullscreen, true)
     }
   }, [])
@@ -397,9 +390,13 @@ export default function App() {
   // 행동 API (sessionApi.js): 시도마다 tracker 하나. 단서·조치·요청·보고를 서버에 기록하고 엔딩은 서버가 확정한다.
   const tracker = useRef(null)
   const [chat,setChat] = useState(false)
+  const recordReasonPenalty = useCallback(penalty=>setRound(r=>{
+    const counted=r.reasonPenalty??0
+    return !r.reason||counted===penalty?r:{...r,reasonPenalty:penalty,penalties:r.penalties-counted+penalty}
+  }),[])
   const [coachTarget,setCoachTarget] = useState('')
   const openCoach = () => {
-    if(round.completedAt||round.pending||reportBusy)return
+    if(round.reason||round.completedAt||round.pending||reportBusy)return
     const nearbyPoint=actionPoints.find(p=>p.id===nearby?.use)
     const subject=showInvestigation ? round.selected : nearby?.use??nearby?.talk
     setCoachTarget(({records:'기록·점검표',witness:'작업자',foreman:'작업반장'})[subject]??nearbyPoint?.target??sc.hazard.name??sc.title)
@@ -420,7 +417,8 @@ export default function App() {
   useEffect(()=>{
     if(phase!=='play')return
     const down=e=>{
-      if(chat)return
+      if(chat||round.reason)return
+      if(e.code==='Escape'&&e.repeat){e.preventDefault();e.stopImmediatePropagation();return}
       if(e.code==='KeyQ'&&!e.repeat&&!showSettings&&!confirmAction&&!round.completedAt&&!round.pending&&!reportBusy&&!e.target?.closest?.('input,textarea,select')){
         e.preventDefault();e.stopImmediatePropagation();openCoach();return
       }
@@ -443,7 +441,7 @@ export default function App() {
     }
     window.addEventListener('keydown',down,true)
     return()=>window.removeEventListener('keydown',down,true)
-  },[phase,chat,showNotebook,showSettings,showInvestigation,round.selected,round.completedAt,round.pending,reportBusy,confirmAction,nearby,actionPoints,sc])
+  },[phase,chat,round.reason,showNotebook,showSettings,showInvestigation,round.selected,round.completedAt,round.pending,reportBusy,confirmAction,nearby,actionPoints,sc])
 
   const caseIdOf = () => accCase?.id ?? sc.explain.case?.id ?? sc.explain.case?.boardno
   useEffect(() => {
@@ -471,9 +469,10 @@ export default function App() {
     if(id==='verify'&&(!showInvestigation||round.selected!=='foreman'))return
     const task=safetyTasks(sc).find(t=>t.id===id)
     if(!task||taskBlock(sc,round,task))return
-    if(id!=='verify')track({type:'task',target:id})
+    const ack=id!=='verify' && track({type:'task',target:id,reasonCheck:true})
     const r=round
       const next={...r,message:task.message,instructed:r.instructed||id==='stop',investigation:{...(r.investigation??freshInvestigation()),checks:{...r.investigation?.checks,[id]:Date.now()}}}
+      if(ack)next.reason={topic:id,label:task.label,ack}
       // The scored stop action remains a real action in cases which require it.
       if(id==='stop'){
         const v=judge({kind:'hazard'},'instruct_worker',sc.hazard,r.nodes)
@@ -494,7 +493,7 @@ export default function App() {
       id: sc.id, title: sc.title, sif: sc.hazard.sif, solved,
       penalties: r.penalties, score: scenarioScore(r.penalties, solved),
       seconds: Math.round(((r.completedAt ?? Date.now()) - r.startedAt) / 1000), log: r.log,
-      investigation: r.investigation, hints:r.hints??[], startedAt:r.startedAt,
+      investigation: r.investigation, reasons:r.reasons??[], hints:r.hints??[], startedAt:r.startedAt,
       clueLabels:Object.fromEntries((hintsFor(sc)?.clues??[]).map(c=>[c.id,c.title])),
     }
     rememberInspection(res)
@@ -513,7 +512,7 @@ export default function App() {
     const spec = key === 'hazard' ? sc.hazard : sc.props[+key.slice(1)]
     const label=actionLabel(spec,actionId,key==='hazard'?round.nodes:spec.nodes)
     const { result, penalty, fix } = judge(target, actionId, sc.hazard, round.nodes)
-    track({ type: 'fix', target: 'hazard', action: actionId })
+    const ack=track({ type: 'fix', target: 'hazard', action: actionId, reasonCheck:result==='ok' })
     const next = {
       ...round,
       penalties: round.penalties + penalty,
@@ -534,6 +533,7 @@ export default function App() {
       setTimeout(() => setRound((r) => (r.flash?.at === at ? { ...r, flash: null } : r)), FLASH_MS)
     }
     if (fix) {
+      next.reason={topic:actionId==='instruct_worker'?'stop':fix.node,label,ack}
       next.nodes = applyFix(round.nodes, fix)
       if (motionEnabled) {
         busy.current = true
@@ -557,7 +557,8 @@ export default function App() {
   const settle = async (body, local) => {
     if (phase !== 'play' || busy.current || submitted.current || reportBusy) return
     setReportBusy(true)
-    const res = await track(body)
+    const ack = track(body)
+    const res = await ack
     setReportBusy(false)
     let out
     if (res && !res.error) out = { ...res, source: 'server' }
@@ -573,10 +574,13 @@ export default function App() {
     const r = ending.kind === 'prevented'
       ? { ...round, completedAt: Date.now(), investigation: { ...round.investigation, checks: { ...round.investigation?.checks, verify: Date.now() } } }
       : round
-    setRound(r); setShowInvestigation(false); finish(ending, r)
+    setShowInvestigation(false)
+    if(ending.kind==='prevented'){
+      setRound({...r,reason:{topic:'verify',label:'작업반장 최종 확인 요청',ack},reasonEnding:ending})
+    }else{setRound(r);finish(ending,r)}
   }
   // 작업반장 최종 확인 = 보고. 할 일을 모두 마쳤으면 예방 엔딩 (근거 고르기는 없음, reportRules.js EVIDENCE_NEEDED)
-  const report = () => settle({ type: 'report', evidence: [] }, () => judgeReportLocal(sc, round, []))
+  const report = () => settle({ type: 'report', evidence: [], reasonCheck:true }, () => judgeReportLocal(sc, round, []))
   const skip = () => { if (!round.completedAt) settle({ type: 'give_up' }, () => ({ ending: { kind: 'abandoned' } })) }
 
   const goNext = () => {
@@ -714,7 +718,7 @@ export default function App() {
   const supplyLeft = supplyLayout(supplySpotMemo, supplyItems(sc)).filter(it => !(round.taken ?? []).includes(it.name))
   // 손 닿는 보관함 물건: '안전용품 집기' 한 줄로 묶고, 누르면 고르는 목록(숫자 키 1~n)을 연다
   const supplyReach = phase==='play' && nearby ? supplyLeft.filter(it => (nearby.reach ?? []).includes(it.id)) : []
-  const supplyOpen = supplyMenu && supplyReach.length > 0 && !showInvestigation && !showNotebook && !confirmAction
+  const supplyOpen = !round.reason && supplyMenu && supplyReach.length > 0 && !showInvestigation && !showNotebook && !confirmAction
   useEffect(() => { if (!supplyReach.length) setSupplyMenu(false) }, [supplyReach.length])
   useEffect(() => {
     if (!supplyOpen) return
@@ -749,12 +753,13 @@ export default function App() {
     const count = (round.held ?? []).filter(n => n === THINNER_ITEM).length
     if (!count) return
     const state = round.thinner ?? { taken: [], stored: 0 }, stored = state.stored + count
-    if (stored >= task.cans.length) act('remove')
+    if (stored >= task.cans.length && act('remove') !== 'ok') return
     setRound(r => ({ ...r, thinner: { ...state, stored }, held: (r.held ?? []).filter(n => n !== THINNER_ITEM),
       message: stored >= task.cans.length ? r.message : `신너 통 ${stored}개를 캐비닛에 넣었습니다. 남은 신너 통 ${task.cans.length - stored}개도 옮기세요.` }))
   }
   const finishCloseUp = action => {
     setConfirmAction(null)
+    if (action === 'remove' && thinnerTask(sc)) { storeThinner(); return }
     const result = act(action), item = interactionFor(sc, action).item
     // 조치가 실제로 적용됐을 때만 물건을 쓴다 (순서가 틀리면 손에 그대로)
     if (result === 'ok' && item) setRound(r => ({ ...r, held: (r.held ?? []).filter(n => n !== item) }))
@@ -778,7 +783,7 @@ export default function App() {
         </>}
         {/* 관리자 목록은 화면을 가리므로 그동안 뒤의 현장을 만들지·그리지 않는다 (페이지를 열자마자 들어가면 현장 생성으로 수 초 멈췄음) */}
         {phase !== 'admin' && <Suspense fallback={null}>
-          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'&&!chat} nearby={nearby} onPoints={setActionPoints} onPickAction={setConfirmAction} supply={supplyItems(sc).length ? { spot: supplySpotMemo, items: supplyLeft } : null} onPickItem={pickItem} onThinnerCan={takeThinner} onThinnerCabinet={storeThinner} overlay={chat||showInvestigation||showNotebook||!!confirmAction}
+          <MapScene key={`${sc.id}-${sc.variant?.caseId ?? 'base'}`} sc={sc} round={round} setSelected={setSelected} motionEnabled={motionEnabled} detailed={detailed} interactive={phase==='play'&&!round.reason&&!chat} nearby={nearby} onPoints={setActionPoints} onPickAction={setConfirmAction} supply={supplyItems(sc).length ? { spot: supplySpotMemo, items: supplyLeft } : null} onPickItem={pickItem} onThinnerCan={takeThinner} onThinnerCabinet={()=>setConfirmAction('remove')} overlay={!!round.reason||chat||showInvestigation||showNotebook||!!confirmAction}
             guide={phase==='play'&&!round.completedAt&&!showInvestigation&&!showNotebook?(isFixed(sc.hazard,round.nodes)?'foreman':'hazard'):null}
             cine={phase === 'cutscene' ? { clock: cineClock, fx: script?.fx, run: script?.fx === 'run' && vt >= CUT.moment } : null} />
           <Ready key={`ready-${sc.id}-${sc.variant?.caseId ?? 'base'}`} onReady={onMapReady} />
@@ -786,10 +791,10 @@ export default function App() {
         {phase !== 'admin' && <ItemIconBaker names={supplyItems(sc)} onIcon={onItemIcon} />}
         <DevExpose />
         <FpsMeter />
-        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!chat&&!showInvestigation&&!showNotebook&&!confirmAction&&!showSettings&&!round.pending} onNearby={setNearby} onInteract={setSelected} extra={round.completedAt?[]:[...actionPoints,...supplyLeft,...thinnerPoints(sc,round)]}/>
+        <ProximityInteraction sc={sc} round={round} enabled={phase==='play'&&!round.reason&&!chat&&!showInvestigation&&!showNotebook&&!confirmAction&&!showSettings&&!round.pending} onNearby={setNearby} onInteract={setSelected} extra={round.completedAt?[]:[...actionPoints,...supplyLeft,...thinnerPoints(sc,round)]}/>
         <DialogueCamera sc={sc} round={round} active={phase==='play'&&showInvestigation&&['witness','foreman'].includes(round.selected)} targetId={round.selected==='foreman'?'foreman':'witness'}/>
 
-        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(chat||showInvestigation||showNotebook||confirmAction||showSettings))} eye={phase==='play'?EYE_HEIGHT:null} floorAt={climbFor(sc,round.nodes)?.floorAt} start={climbFor(sc)?.start} />}
+        {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(round.reason||chat||showInvestigation||showNotebook||confirmAction||showSettings))} eye={phase==='play'?EYE_HEIGHT:null} floorAt={climbFor(sc,round.nodes)?.floorAt} start={climbFor(sc)?.start} />}
         {/* 1인칭 플레이어 몸 (Ch18): 내가 움직이는 대로 걷기·달리기·점프 */}
         {phase === 'play' && <Suspense fallback={null}><PlayerBody eye={EYE_HEIGHT} /></Suspense>}
         {phase === 'play' && !showInvestigation && !showNotebook && !confirmAction && !showSettings &&
@@ -924,7 +929,14 @@ export default function App() {
         </main>
       )}
 
+      {phase==='play' && round.reason && !round.pending && <ActionReason sc={sc} event={round.reason} tracker={tracker.current} onPenalty={recordReasonPenalty}
+        onDone={answer=>{
+          const updated={...round,reason:null,reasonPenalty:0,penalties:round.penalties-(round.reasonPenalty??0)+answer.penalty,reasons:[...(round.reasons??[]),answer]}
+          setRound(updated)
+          if(round.reasonEnding)finish(round.reasonEnding,updated)
+        }}/>}
       {phase==='play' && chat && <CoachChat key={round.startedAt} sc={sc} tracker={tracker.current}
+        tasks={todoList(sc,round)}
         target={coachTarget}
         history={round.hints??[]} onClose={()=>setChat(false)} onDelivered={({hints,penalty})=>setRound(r=>r.startedAt===round.startedAt?
           {...r,hints,hintPenalty:penalty,penalties:r.penalties-(r.hintPenalty??0)+penalty}:r)}/>}

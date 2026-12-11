@@ -32,3 +32,8 @@
 @media(max-width:720px){.pod-chat[open]{grid-template-columns:1fr}.pod-conversation,.pod-chat form{padding:12px}.pod-chat h2{font-size:21px}.pod-chat header small{font-size:14px}.pod-history{max-height:24dvh}}
 .pod-review{border-top:1px solid #cdd7cf;margin-top:12px;padding:10px 0;font-size:14px}
 .pod-review button{display:block;margin:5px 0;text-align:left}.pod-review summary{cursor:pointer;font-weight:650}.pod-review li{margin:5px 0}
+.reason-dialog{box-sizing:border-box;width:min(92vw,540px);max-height:85dvh;overflow:auto;padding:24px;border:1px solid #73856c;border-radius:10px;background:#f4f5ea;color:#21392b;font-family:var(--game-font)}
+.reason-dialog::backdrop{background:#12231988}
+.reason-dialog h2{margin:.35em 0}
+.reason-dialog button{display:block;width:100%;margin:8px 0;padding:12px;text-align:left;border:1px solid #899e82;border-radius:6px;background:#fff;color:inherit;font:inherit;cursor:pointer}
+.reason-dialog button:focus-visible{outline:3px solid #548340}

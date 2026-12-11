@@ -20,7 +20,7 @@ export function thinnerPoints(sc,round){
  if(round.nodes?.fuel_removed)return [{id:'thinner:cabinet',pos:cabinetFront(sc,1)}]
  const state=round.thinner??{taken:[],stored:0}
  const cans=task.cans.map((can,i)=>({id:`thinner:${i}`,pos:toWorld(sc.hazard,[can.pos[0],Math.max(.5,can.pos[1]+.15),can.pos[2]])})).filter((_,i)=>!state.taken.includes(i))
- return [...cans,{id:'thinner:cabinet',pos:cabinetFront(sc,1)}]
+ return cans // 보관 전에는 공통 주황색 조작 지점(act:remove)이 캐비닛을 담당한다.
 }
 
 // 캐비닛 문 앞(바닥에서 height 높이) 월드 좌표
