@@ -6,6 +6,7 @@ import {createSandStrip} from './sandStrip.js'
 import {GRATING_ANCHOR} from './gratingLayout.js'
 import {detailStove,createStoveLid,detailElectricHeater} from './stoveDetails.js'
 import {createControlStation} from './controlStation.js'
+import {addMachining} from './machining.js'
 const M={steel:new MeshStandardMaterial({name:'brushed_steel',side:DoubleSide,color:'#a5adb0',metalness:.8,roughness:.38}),paint:new MeshStandardMaterial({name:'machine_enamel',color:'#477a79',metalness:.35,roughness:.48}),blue:new MeshStandardMaterial({name:'motor_blue',color:'#315f8b',metalness:.3,roughness:.5}),dark:new MeshStandardMaterial({name:'cast_iron',color:'#303b40',metalness:.55,roughness:.66}),rubber:new MeshStandardMaterial({name:'rubber',color:'#24282a',roughness:.9}),yellow:new MeshStandardMaterial({name:'safety_yellow',color:'#d7a72d',metalness:.25,roughness:.46}),red:new MeshStandardMaterial({name:'red_enamel',color:'#ae3c30',metalness:.35,roughness:.5}),brass:new MeshStandardMaterial({name:'brass',color:'#ae874b',metalness:.7,roughness:.37}),white:new MeshStandardMaterial({name:'labels',color:'#e7e7db',roughness:.7}),wood:new MeshStandardMaterial({name:'wood',color:'#9a794b',roughness:.9}),glass:new MeshStandardMaterial({name:'polycarbonate',color:'#acbcc3',transparent:true,opacity:.3,roughness:.4,depthWrite:false})}
 Object.assign(M,{grey:new MeshStandardMaterial({name:'enclosure_ral7035',color:'#c6c9c3',metalness:.15,roughness:.55}),green:new MeshStandardMaterial({name:'button_green',color:'#2e8b47',roughness:.45}),amber:new MeshStandardMaterial({name:'pilot_lamp',color:'#e0a133',emissive:'#a8611a',emissiveIntensity:.6,roughness:.3}),led:new MeshStandardMaterial({name:'welder_display',color:'#3a0d0a',emissive:'#ff3a1f',emissiveIntensity:1.4,roughness:.3}),screen:new MeshStandardMaterial({name:'hmi_screen',color:'#0c1720',emissive:'#10283a',emissiveIntensity:.8,roughness:.15}),hmiBar:new MeshStandardMaterial({name:'hmi_header',color:'#2b5f86',emissive:'#2b6a99',emissiveIntensity:.9,roughness:.3}),hmiTile:new MeshStandardMaterial({name:'hmi_tile',color:'#5d6f7c',emissive:'#4a5d6b',emissiveIntensity:.7,roughness:.3}),hmiOk:new MeshStandardMaterial({name:'hmi_run',color:'#2f9a52',emissive:'#2fa85a',emissiveIntensity:.9,roughness:.3})})
 const PX=[0,0,Math.PI/2],PZ=[Math.PI/2,0,0]
@@ -180,7 +181,7 @@ export function buildCaseMachine(kind){
   part('body',b=>{if(kind==='argon'){
    b.add(M.steel,new CylinderGeometry(1,1,2.6,56,1,true).rotateX(Math.PI/2).translate(0,1,-.7));for(const z of [-1.95,.6]){ring(b,M.steel,1.02,.045,[0,1,z]);for(let i=0;i<16;i++){const a=i*Math.PI/8;bolt(b,Math.cos(a)*1.05,1+Math.sin(a)*1.05,z+.03)}}b.cyl(M.blue,.16,1.1,[1.3,.6,-1.6]);valve(b,1.3,1.23,-1.6);hose(b,[[1.3,1.2,-1.6],[1.1,.2,-1],[.7,.2,-.8]])
   }else{
-   vessel(b,0,1.8,-.65,.65,2.4);b.add(M.steel,new CylinderGeometry(.65,.22,.5,48).translate(0,.35,-.65));for(const y of [.65,1.8,2.85]){b.cyl(M.dark,.66,.012,[0,y,-.65])}b.cyl(M.steel,.21,.6,[0,kind==='silo'?1.3:.85,.1],PZ);flange(b,[0,kind==='silo'?1.3:.85,.42],.26);b.cyl(M.dark,.20,.005,[0,kind==='silo'?1.3:.85,.47],PZ);for(const x of [-.8,.8])b.box(M.dark,[.07,3.1,.07],[x,1.55,-.7]);if(kind==='silo'){motor(b,[.6,3,-.65],.13,.3);b.tube(M.steel,[[.5,2.6,-.7],[1.3,2.6,-.7],[1.3,.4,-.7]],.09)}else{b.tube(M.steel,[[0,.5,-.65],[.85,.5,-.65],[.85,.5,-.1]],.08);valve(b,.85,.55,-.1);b.cyl(M.white,.08,.03,[.5,1.5,-.05],PZ);b.box(M.dark,[.005,.055,.005],[.5,1.52,-.025])}}
+   vessel(b,0,1.8,-.65,.65,2.4);b.add(M.steel,new CylinderGeometry(.65,.22,.5,48).translate(0,.35,-.65));for(const y of [.65,1.8,2.85]){b.cyl(M.dark,.66,.012,[0,y,-.65])}b.cyl(M.steel,.21,.6,[0,kind==='silo'?1.3:.85,.1],PZ);flange(b,[0,kind==='silo'?1.3:.85,.42],.26);b.cyl(M.dark,.20,.005,[0,kind==='silo'?1.3:.85,.47],PZ);for(const x of [-.8,.8])b.box(M.dark,[.07,3.1,.07],[x,1.55,-.7]);if(kind==='silo'){motor(b,[.6,3,-.65],.13,.3);b.tube(M.steel,[[.5,2.6,-.7],[1.3,2.6,-.7],[1.3,.4,-.7]],.09)}else{b.tube(M.steel,[[0,.5,-.65],[.85,.5,-.65],[.85,.5,-.1]],.08);valve(b,.85,.55,-.1);b.cyl(M.white,.08,.03,[.5,1.5,-.05],PZ)}}
   })
   part('tool',b=>kind==='silo'?b.cyl(M.steel,.014,.5,[0,0,-.2],PZ):kind==='argon'?b.box(M.dark,[.16,.13,.04],[0,0,0]):b.box(M.steel,[.025,.25,.018],[0,-.08,0]))
   part('lid',b=>{b.cyl(M.steel,.26,.025,[0,0,0],PZ);for(let i=0;i<8;i++){const a=i*Math.PI/4;bolt(b,Math.cos(a)*.21,Math.sin(a)*.21,.02)}},[0,kind==='condensate'?.85:1.3,.48]);parts.lid.visible=kind==='condensate'
@@ -250,7 +251,8 @@ export function buildCaseMachine(kind){
  const isolatorType=({lathe:'rotary',roller:'rotary',silo:'rotary',filling:'rotary',grating:'safety',hoist:'safety',coil:'safety',roof:'safety',condensate:'breaker',welder:'breaker',argon:'breaker',co2bank:'breaker',washer:'plug',solvent:'estop'})[kind]??'estop'
  // 인터록 콘센트의 플러그 케이블은 바닥을 따라 고압세척기 펌프 유닛(차단장치 기준 -0.45, 0.4, 0.8) 뒷면 단자함까지 이어진다
  if(kind!=='stove'){parts.isolator=createControlStation(M,ix,iz,isolatorType,kind==='washer'?[1.4-ix,.42,.23-iz]:null);root.add(parts.isolator)}
- root.userData.parts=parts;return root
+ root.userData.parts=parts
+ return addMachining(root,'case_'+kind)
 }
 
 // Keep the whole tube above the floor, including spline overshoot between knots.

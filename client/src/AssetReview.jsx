@@ -5,6 +5,11 @@ import { OrbitControls, useGLTF } from '@react-three/drei'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { Box3, Vector3 } from 'three'
 import { createModelInstance } from './modelAppearance.js'
+import { buildCaseMachine } from './caseMachines.js'
+import { createGranulatorStation } from './GranulatorStation.jsx'
+import { createStation as createCo2Station } from './Co2CuttingStation.jsx'
+import { build as createPipeline } from './PipelineWorksite.jsx'
+import recipes from './machining.json'
 import { createSafetyGlasses } from './SafetyGlasses.js'
 import WorkshopLighting from './WorkshopLighting.jsx'
 import RealWorker from './RealWorker.jsx'
@@ -13,8 +18,14 @@ import { createTransferStand } from './transferStand.js'
 
 const NAMES = { hand_cart: '평대차', sign_stand: '안전 입간판', press_done: '프레스 가공품', cnc_done: '가공 플랜지 대차', fire_ext: '분말소화기', hydrant: '옥내소화전', worker: '작업자 보안경', assy_done: '포장 완제품', assy_raw: '조립 부품', bollard: '볼라드', cnc: '가공기', cnc_raw: '환봉 원자재', crane_bridge: '천장크레인', crane_runway: '크레인 레일', die_rack: '금형 랙', drums_pallet: '드럼 팔레트', exit_sign: '비상구 유도등', exit_sign_l: '비상구 유도등 왼쪽', forklift: '지게차', guard_fence: '안전펜스', lamp_box: '조명 상자', pallet_jack: '핸드자키', pallet_rack: '팔레트 랙', partition: '철망 칸막이', parts_bins: '부품 상자 대차', press_raw: '철판 원자재', safety_board: '안전 게시판', tool_cabinet: '이동식 공구함', trash_bins: '분리수거함', wall_sign: '벽 표지판', weld_done: '용접 가공품', weld_raw: '용접 원자재', weld_screen: '용접 차광막', workbench: '작업대', chem_shelf: '화학물질 선반', conveyor: '컨베이어', electric_panel: '분전함', floor_opening: '바닥 개구부', forklift_aisle: '지게차 통로', ladder: '사다리', platform_edge: '작업 발판', press: '프레스', stack: '적재물', welding_zone: '용접 구역' }
 const HAZARDS = new Set(['chem_shelf', 'conveyor', 'electric_panel', 'floor_opening', 'forklift_aisle', 'ladder', 'platform_edge', 'press', 'stack', 'welding_zone'])
+const stations = { portable_tool:createGranulatorStation, co2_drum:createCo2Station, pipeline_opening:createPipeline }
+for (const [key,title] of recipes) {
+  NAMES[key] ??= title
+  if (key.startsWith('case_') || stations[key] || ['confined_tank','gas_cylinders'].includes(key)) HAZARDS.add(key)
+}
 const STATES = { electric_panel: { door: false, door_closed: true, lock: true, puddle: false }, press: { power_on: false, power_off: true, lock: true, tag: true }, stack: { stack_bad: false, stack_good: true }, conveyor: { guard: true, guard_removed: false, blocking_box: false }, welding_zone: { flammable: false, fire_blanket: true } }
 NAMES.workstation = '컴퓨터 작업 · 마우스 동작'
+NAMES.sorting_station = '컨베이어 투입구 · 수거함'
 Object.assign(NAMES,{transfer_stand:'운반 받침대',press_operation:'프레스 작업 동작',cnc_operation:'가공기 작업 동작',workbench_operation:'작업대 작업 동작',welding_zone_operation:'용접 작업 동작',maintenance_operation:'프레스 정비 동작',water:'바닥 물웅덩이'})
 function OperationReview({name,detailed,setStats}){
   const {camera,controls}=useThree()
@@ -45,7 +56,11 @@ function Asset({ name, detailed, head, setStats }) {
   const { scene } = useGLTF(url)
   const { camera, controls } = useThree()
   const model = useMemo(() => {
-    const base = name==='transfer_stand'?createTransferStand(.9,.36,detailed):worker ? cloneSkinned(scene) : createModelInstance(scene, url, detailed)
+    const base = name.startsWith('case_') ? buildCaseMachine(name.slice(5))
+      : stations[name] ? stations[name]()
+      : name==='transfer_stand' ? createTransferStand(.9,.36,detailed)
+      : worker ? cloneSkinned(scene) : createModelInstance(scene, url, detailed)
+    if (!detailed) base.getObjectByName('finish_'+name)?.removeFromParent()
     if(name==='water')for(const child of [...base.children])if(child.name!=='puddle')child.removeFromParent()
     if (worker) {
       let bone, eyes

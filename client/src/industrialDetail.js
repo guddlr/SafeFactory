@@ -320,7 +320,7 @@ function addModelFittings(model, name) {
     for (const x of [-0.27, 0.27]) for (const z of [0.55, 0.68]) box(M.steel, [0.12, 0.006, 0.03], [x, 0.099, z])
   }
   if (name === 'exit_sign' || name === 'exit_sign_l') for (const x of [-0.222, 0.222]) screw(x, 0, 0.063)
-  if (name === 'bollard' || name === 'guard_fence') for (const c of name === 'bollard' ? [0] : [-0.95, 0.95]) for (const dx of [-0.06, 0.06]) for (const z of [-0.06, 0.06]) add(M.steel, new CylinderGeometry(0.012, 0.012, 0.008, 6).translate(c + dx, 0.024, z))
+  if (name === 'guard_fence') for (const c of [-0.95, 0.95]) for (const dx of [-0.06, 0.06]) for (const z of [-0.06, 0.06]) add(M.steel, new CylinderGeometry(0.012, 0.012, 0.008, 6).translate(c + dx, 0.024, z))
   if (name === 'drums_pallet') for (let i = 0; i < 22; i++) box(M.dark, [1.18, 0.004, 0.004], [0, 0.313, -0.57 + i * 0.054])
   if (name === 'wall_sign') for (const x of [-0.24, 0.24]) for (const y of [1.52, 2.08]) screw(x, y, 0.014)
   if (name === 'safety_board') {

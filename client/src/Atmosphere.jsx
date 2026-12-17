@@ -134,12 +134,40 @@ export function LightShafts({ glass, opacity = 0.2 }) {
   )
 }
 
-function wearCanvas(w, d, pxPerM = 40) {
+function wearCanvas(w, d, scenario, pxPerM = 48) {
   const c = document.createElement('canvas')
   c.width = Math.round(w * pxPerM); c.height = Math.round(d * pxPerM)
   const g = c.getContext('2d'), rnd = seeded(2024)
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height)
   const X = (x) => (x + w / 2) * pxPerM, Z = (z) => (z + d / 2) * pxPerM
+  // Static contact shadows share the floor layer. Dynamic inventory, people
+  // and the removable guards must never leave a permanent footprint.
+  const footprints = {press:[1.05,1.48],cnc:[1.85,1.38],die_rack:[1.68,.74],
+    pallet_rack:[2.85,1.15],workbench:[1.7,.8],tool_cabinet:[.88,.54],electric_panel:[1,.5]}
+  function shadow(x,z,sx,sz,angle,blur,alpha) {
+    g.save()
+    g.translate(X(x),Z(z))
+    g.rotate(-angle)
+    g.filter = 'blur(' + (blur*pxPerM) + 'px)'
+    g.fillStyle = 'rgba(27,31,33,'+alpha+')'
+    g.fillRect(-sx*pxPerM/2,-sz*pxPerM/2,sx*pxPerM,sz*pxPerM)
+    g.restore()
+  }
+  for(const o of [scenario?.hazard,...(scenario?.props ?? [])]){
+    if(!o?.model || o.path || Math.abs(o.pos[1])>.05) continue
+    const name=o.model.split('/').pop().replace('.glb','')
+    const dims=footprints[name]
+    if(!dims) continue
+    const [x,,z]=o.pos, yaw=(o.yaw||0)*Math.PI/180
+    shadow(x,z,...dims,yaw,.28,.48)
+    if(name==='press'){
+      for(const side of [-.38,.38])
+        shadow(x+side*Math.cos(yaw),z-side*Math.sin(yaw),.37,1.51,yaw,.045,.78)
+    }else shadow(x,z,...dims,yaw,.08,.27)
+  }
+  for(const x of [-11.63,11.63])
+    for(let z=-18;z<=18;z+=6)shadow(x,z,.56,.65,0,.15,.7)
+  for(const z of [-19.88,19.88])shadow(0,z,24,.25,0,.17,.63)
   // 벽 쪽으로 갈수록 청소가 덜 된 회색 띠
   for (const [x0, x1] of [[0, 0.06], [1, 0.94]]) {
     const grad = g.createLinearGradient(x0 * c.width, 0, x1 * c.width, 0)
@@ -183,9 +211,9 @@ function wearCanvas(w, d, pxPerM = 40) {
 
 const FLOOR_SIZE = [24, 40]
 /** 바닥 전체에 곱해지는 사용 흔적 (흰색 = 변화 없음). 구역선·표지 위에도 옅게만 얹힌다 */
-export function FloorWear({ size = FLOOR_SIZE, y = 0.004 }) {
+export function FloorWear({ size = FLOOR_SIZE, y = 0.004, scenario }) {
   const [w, d] = size
-  const map = useMemo(() => wearCanvas(w, d), [w, d])
+  const map = useMemo(() => wearCanvas(w, d, scenario), [w, d, scenario])
   useEffect(() => () => map.dispose(), [map])
   return (
     <mesh rotation-x={-Math.PI / 2} position={[0, y, 0]} renderOrder={1} raycast={() => {}}>

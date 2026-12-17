@@ -1,8 +1,45 @@
-import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, TubeGeometry, Vector3 } from 'three'
+import { BoxGeometry, CanvasTexture, CatmullRomCurve3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Texture, TextureLoader, TorusGeometry, TubeGeometry, Vector3 } from 'three'
 import { filletBox, filletCylinder } from './bevel.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 const cache = new WeakMap()
+
+// Cycles tangent bake and printed enamel share the service hatch's local UVs.
+function accessPanel() {
+  let map = new Texture(), normalMap = null
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas')
+    canvas.width=980; canvas.height=580
+    const c=canvas.getContext('2d')
+    c.scale(980/.588,580/.348)
+    c.translate(.294,.174)
+    c.fillStyle='#687f75'; c.fillRect(-.294,-.174,.588,.348)
+    for(let i=0;i<7;i++){
+      const y=.1-i*.029
+      const shade=c.createLinearGradient(0,y-.015,0,y+.009)
+      shade.addColorStop(0,'#6c8277'); shade.addColorStop(.74,'#53685e'); shade.addColorStop(.8,'#172622'); shade.addColorStop(1,'#344941')
+      c.fillStyle=shade
+      c.beginPath(); c.roundRect(.009,y-.015,.192,.024,.005); c.fill()
+    }
+    c.fillStyle='#25302e'; c.fillRect(-.23,-.124,.17,.054)
+    c.fillStyle='#dce1d8'; c.font='bold .025px Arial'
+    c.fillText('SF  /  CP-01',-.218,-.09)
+    c.fillStyle='#b5bdb4'; c.fillRect(-.21,.053,.13,.052)
+    c.fillStyle='#182422'; c.font='bold .012px Arial'
+    c.fillText('SAFEFACTORY',-.203,.069)
+    c.font='.011px monospace'; c.fillText('C-FRAME PRESS',-.203,.083)
+    c.fillText('MODEL     SF-CP01',-.203,.096)
+    map=new CanvasTexture(canvas); map.colorSpace=SRGBColorSpace; map.anisotropy=4
+    normalMap=new TextureLoader().load('/textures/press-cover-normal.png')
+    normalMap.anisotropy=4
+  }
+  const mesh=new Mesh(new PlaneGeometry(.588,.348), new MeshStandardMaterial({
+    name:'press_enamel_label',map,normalMap,metalness:0,roughness:.49
+  }))
+  mesh.position.set(0,2.18,.4156)
+  mesh.name='press_inspection_lid'
+  return mesh
+}
 
 // Enhance the visual body while retaining every original functional parent node.
 // Geometry is shared by all presses; static small parts are batched by material.
@@ -63,17 +100,33 @@ export function detailedPress(source) {
   box(dark, [0.62, 0.38, 0.008], [0, 2.18, 0.399], 0.012)
   box(green, [0.60, 0.36, 0.014], [0, 2.18, 0.408], 0.014)
   for (const x of [-0.265, 0.265]) for (const y of [2.04, 2.32]) bolt(x, y, 0.425)
-  for (let i = 0; i < 7; i++) box(dark, [0.19, 0.012, 0.006], [0.105, 2.08 + i * 0.029, 0.419], 0.003)
+  body.add(accessPanel())
   // Put a warning badge on the new cover, ahead of the original recessed decal.
   const warning = new MeshStandardMaterial({ name: 'warning_yellow', color: '#f4cf31', roughness: 0.6 })
   add(warning, new BoxGeometry(0.065, 0.065, 0.003), [-0.16, 2.17, 0.421], [0, 0, Math.PI / 4])
   add(dark, new BoxGeometry(0.009, 0.033, 0.003), [-0.16, 2.177, 0.424])
   add(dark, new BoxGeometry(0.009, 0.009, 0.003), [-0.16, 2.151, 0.424])
-  box(metal, [0.14, 0.048, 0.008], [-0.16, 2.28, 0.423], 0.003)
-  for (const x of [-0.21, -0.11]) bolt(x, 2.28, 0.429)
+  for (const x of [-.229,-.061]) cyl(fastener,.004,.004,[x,2.277,.418],[Math.PI/2,0,0],6)
 
   // Motor cooling fins, end cap and sealed cable gland.
-  for (let i = 0; i < 10; i++) cyl(dark, 0.181, 0.009, [-0.19 + i * 0.045, 2.62, -0.5], [0, 0, Math.PI / 2])
+  for (let i = 0; i < 10; i++) add(dark, new CylinderGeometry(.181,.181,.009,24), [-0.19 + i * 0.045, 2.62, -0.5], [0, 0, Math.PI / 2])
+  // Bearing collar, grease fittings, hose ferrules and the motor fan grille.
+  for(const r of [.045,.09,.133])
+    add(metal,new TorusGeometry(r,.004,4,18),[-.233,2.62,-.5],[0,Math.PI/2,0])
+  for(const [r,x] of [[.076,-.680],[.108,-.670]])
+    add(dark,new TorusGeometry(r,.009,5,24),[x,1.82,-.2],[0,Math.PI/2,0])
+  for(const x of [.10,.18,.26])
+    add(dark,new TorusGeometry(.026,.004,5,16),[x,.74,.555])
+  for(const y of [1.13,1.43])for(const x of [-1.226,-.974])
+    cyl(fastener,.007,.005,[x,y,.493],[Math.PI/2,0,0],6)
+  for(const z of [-.54,-.415]){
+    for(const y of [1.38,1.72]){
+      cyl(metal,.027,.08,[.47,y,z],[0,0,Math.PI/2],6)
+      cyl(fastener,.022,.048,[.517,y,z],[0,0,Math.PI/2],10)
+    }
+    const line=[[.536,1.38,z],[.584,1.4,z],[.61,1.54,z],[.583,1.68,z],[.536,1.72,z]]
+    add(rubber,new TubeGeometry(new CatmullRomCurve3(line.map(p=>new Vector3(...p))),14,.014,7,false))
+  }
   cyl(dark, 0.178, 0.028, [0.284, 2.62, -0.5], [0, 0, Math.PI / 2])
   box(darkGreen, [0.16, 0.09, 0.13], [0.02, 2.79, -0.49], 0.012)
   // Bolted gearbox rim and side service cover.
@@ -90,7 +143,7 @@ export function detailedPress(source) {
   }
   for (const points of [
     [[0.12, 2.79, -0.49], [0.33, 2.72, -0.64], [0.37, 2.18, -0.67], [0.37, 1.2, -0.67]],
-    [[-0.53, 1.02, 0.1], [-0.59, 0.91, 0.05], [-0.5, 0.6, -0.1], [-0.48, 0.22, -0.3]],
+    [[-0.53, 1.02, 0.1], [-0.59, 0.91, 0.05], [-0.5, 0.6, -0.1], [-0.47, 0.54, -0.3]],
   ]) add(rubber, new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p))), 20, 0.014, 6, false))
 
   const detail = new Group(); detail.name = 'press_detail'

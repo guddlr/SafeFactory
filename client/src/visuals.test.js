@@ -6,9 +6,15 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { createSafetyGlasses } from './SafetyGlasses.js'
 import { detailedPress } from './pressDetail.js'
+import { blinkAt } from './characterMaterials.js'
+import { lampProfile } from './factoryServices.js'
+import { buildCaseMachine } from './caseMachines.js'
+import { addMachining } from './machining.js'
+import recipes from './machining.json' with { type: 'json' }
 import { detailedIndustrial } from './industrialDetail.js'
 import { refineSurfaces } from './visualMaterials.js'
 import { createModelInstance } from './modelAppearance.js'
+import { driveBelt } from './sortingLine.js'
 import { ACTION_DURATION_MS, createActionMotion } from './actionMotion.js'
 import { applyFix, isFixed } from './exam.js'
 import { createWorkstation, updateWorkstationMouse } from './workstation.js'
@@ -115,7 +121,7 @@ test('all scenario surfaces support real imported GLBs without changing source o
   assert.ok(changed > 10)
 })
 
-test('all 63 props and hazards preserve bounds, state parents and label textures after detailing', async (t) => {
+test('all 64 props and hazards preserve bounds, state parents and label textures after detailing', async (t) => {
   const coverage = []
   for (const dir of ['props', 'hazards']) for (const file of await readdir(new URL(`../public/models/${dir}/`, import.meta.url))) {
     if (!file.endsWith('.glb')) continue
@@ -168,7 +174,7 @@ test('all 63 props and hazards preserve bounds, state parents and label textures
     })
     coverage.push({ model: `${dir}/${file}`, triangles, meshes: meshCount, ...detailed.userData.detailStats })
   }
-  assert.equal(coverage.length, 63)
+  assert.equal(coverage.length, 64)
   const largest = coverage.reduce((a, b) => a.triangles > b.triangles ? a : b)
   t.diagnostic(`${coverage.length} assets checked; largest ${largest.model}: ${largest.triangles} triangles`)
 })
@@ -227,6 +233,33 @@ test('recycling openings, hollow stock and flange bores are real geometry', asyn
   }
 })
 
+test('sorting station exports distinct finishes, floor contact and a clear belt passage', async () => {
+  const station=await asset('props/sorting_station.glb')
+  const bounds=new Box3().setFromObject(station)
+  assert.ok(Math.abs(bounds.min.y)<.001)
+  assert.ok(Math.abs(bounds.max.y-1.30)<.005)
+  const slate=station.getObjectByName('slate_paint').material
+  assert.ok(slate.color.b>slate.color.r*2)
+  assert.ok(station.getObjectByName('brushed_steel').material.metalness>.7)
+  const exit=new Raycaster(new Vector3(-1.34,.805,0),new Vector3(1,0,0),0,.3)
+  assert.equal(exit.intersectObject(station,true).length,0)
+})
+
+test('sorting belt scrolls independently at the scrap speed and restores its shared material', async () => {
+  const source=await asset('hazards/conveyor.glb')
+  const belt=()=>createModelInstance(source,'conveyor.glb').getObjectByName('conveyor_detail_belt_green')
+  const a=belt(), b=belt(), shared=a.material
+  const drive=driveBelt(a)
+  drive.at(1)
+  const offset=a.material.map.offset.x
+  assert.ok(Math.abs(offset*(6+2*Math.PI*.053)/7+.22)<1e-6)
+  assert.equal(a.material.bumpMap.offset.x,offset)
+  assert.equal(a.material.roughnessMap.offset.x,offset)
+  assert.equal(b.material.map.offset.x,0)
+  drive.dispose()
+  assert.equal(a.material,shared)
+})
+
 test('continuous conveyor belt has upper/return runs and an open interior', async () => {
   const model=createModelInstance(await asset('hazards/conveyor.glb'),'conveyor.glb')
   const belt=model.getObjectByName('conveyor_detail_belt_green')
@@ -240,10 +273,81 @@ test('continuous conveyor belt has upper/return runs and an open interior', asyn
   assert.equal(gap.length,0,'hollow loop must not become a solid extrusion')
 })
 
+test('worker eyelids close quickly and reopen with individually phased motion', () => {
+  assert.equal(blinkAt(.07,0),1)
+  assert.equal(blinkAt(.07,.4),0)
+  assert.equal(blinkAt(.19,0),0)
+  for (let t=0;t<12;t+=.01) assert.ok(blinkAt(t,.73)>=0 && blinkAt(t,.73)<=1)
+})
+
+test('factory light circuits retain a warm and cool mix and repeatable power', () => {
+  const profiles = Array.from({length:18},(_,i)=>lampProfile(i))
+  assert.equal(new Set(profiles.map(p=>p.color)).size,2)
+  assert.equal(new Set(profiles.map(p=>p.candela)).size,6)
+  assert.ok(profiles.every((p,i)=>p.candela>0 && p===lampProfile(i+6)))
+})
+
+test('the 64 machining recipes match the equipment library and fit the two local atlases', async () => {
+  const names = new Set()
+  for (const dir of ['props','hazards']) {
+    const files = await readdir(new URL('../public/models/'+dir+'/',import.meta.url))
+    for (const file of files) if(file.endsWith('.glb')) names.add(file.slice(0,-4))
+  }
+  assert.equal(recipes.length,64)
+  assert.deepEqual(new Set(recipes.map(row=>row[0])),names)
+  for (const suffix of ['normal','shading']) {
+    const data = await readFile(new URL('../public/textures/equipment-'+suffix+'.png',import.meta.url))
+    assert.deepEqual([data.readUInt32BE(16),data.readUInt32BE(20)],[1792,1792])
+  }
+  const stations = new Set(['co2_drum','pipeline_opening','portable_tool'])
+  for (const [index,[key,,,,,parent]] of recipes.entries()) {
+    let model
+    if (key.startsWith('case_')) {
+      // The solvent line paints its existing warning stickers onto a canvas.
+      const previous = globalThis.document
+      globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},fillText(){},ellipse(){},fill(){}})})}
+      try { model=buildCaseMachine(key.slice(5)) } finally {
+        if (previous===undefined) delete globalThis.document
+        else globalThis.document=previous
+      }
+    }
+    else if (stations.has(key)) model=addMachining(new Group(),key)
+    else {
+      const dir = index<30 ? 'hazards' : 'props'
+      const url = dir+'/'+key+'.glb'
+      model = createModelInstance(await asset(url),url)
+    }
+    const detail=model.getObjectByName('finish_'+key)
+    assert.ok(detail?.isMesh,key)
+    if (parent) assert.equal(detail.parent.parent.name,parent,key)
+    assert.ok(detail.parent.isLOD && detail.parent.levels.length===2)
+    assert.equal(detail.parent.getObjectForDistance(0),detail)
+    assert.notEqual(detail.parent.getObjectForDistance(100),detail)
+    assert.equal(detail.userData.noCollide,true)
+    const geom=detail.geometry
+    for (const attr of Object.values(geom.attributes)) assert.ok(attr.array.every(Number.isFinite),key)
+    const uv=geom.attributes.uv
+    for (let i=0;i<uv.count;i++) {
+      assert.equal(Math.floor(uv.getX(i)*8)+8*Math.floor(uv.getY(i)*8),index,key)
+    }
+    const again=addMachining(model,key)
+    assert.equal(again.getObjectsByProperty('name','finish_'+key).length,1)
+  }
+})
+
+test('local Cycles hatch normal map has the baked resolution', async () => {
+  const png = await readFile(new URL('../public/textures/press-cover-normal.png',import.meta.url))
+  assert.equal(png.toString('ascii',1,4),'PNG')
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[960,576])
+})
+
 test('detailed press preserves functional nodes and animated LOTO solution', async () => {
   const source = await asset('hazards/press.glb')
   const originalCount = source.getObjectByName('body').children.length
   const detailed = detailedPress(source)
+  const lid = detailed.getObjectByName('press_inspection_lid')
+  assert.equal(lid.geometry.index.count,6)
+  assert.equal(lid.geometry.attributes.uv.count,4)
   assert.equal(detailedPress(source), detailed)
   assert.equal(source.getObjectByName('press_detail'), undefined)
   assert.equal(source.getObjectByName('body').children.length, originalCount)

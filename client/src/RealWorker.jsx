@@ -24,7 +24,7 @@ import { useGLTF } from '@react-three/drei'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { createSafetyGlasses } from './SafetyGlasses.js'
 import { lodGeometries, lodLevel } from './characterLod.js'
-import { cloneCharacterMaterial, upgradeCharacterMaterials, varyCharacter } from './characterMaterials.js'
+import { blinkAt, workerEyes, cloneCharacterMaterial, upgradeCharacterMaterials, varyCharacter } from './characterMaterials.js'
 import { createOperationTools, updateOperator, workcellCycle } from './workcellMotion.js'
 import { createWeldingTools, updateWeldingTools, weldingWorkAt } from './weldingMotion.js'
 import { haulStations, transferBoxPosition, gripCarton, reachHand, TRANSFER_SECONDS, TRANSFER_EVENT } from './carryMotion.js'
@@ -330,7 +330,7 @@ export default function RealWorker({ spec, nodes, frozen = false, standing = fal
   const carton = useMemo(() => workBoxAsset(BOX_MAT, [0.42, BOX_H, 0.32], detailed), [detailed])
 
   // 캐릭터 복제 (뼈대 포함) + 작업자마다 키·셔츠 색 조금씩 다르게
-  const { model, bones, meshes } = useMemo(() => {
+  const { model, bones, meshes, blink } = useMemo(() => {
     // Mixamo 의 Specular/Glossiness 재질이 변환되면서 금속성 값이 들어가 검게 보이는 문제 보정:
     // 사람 피부·옷은 금속이 아니므로 metalness 0, 거칠기는 텍스처 유지
     upgradeCharacterMaterials(scene)
@@ -388,7 +388,7 @@ export default function RealWorker({ spec, nodes, frozen = false, standing = fal
     if (bones.Head) {
       meshes.glasses = createSafetyGlasses(m, bones.Head, meshes.Ch17_Eyelashes)
     }
-    return { model: m, bones, meshes }
+    return { model: m, bones, meshes, blink:workerEyes(meshes,bones.Head) }
   }, [scene, r, spec.foreman, spec.beard])
 
   // 보호구: nodes.helmet === false 이면 안전모 숨김 (보호구 미착용 시나리오)
@@ -558,13 +558,22 @@ export default function RealWorker({ spec, nodes, frozen = false, standing = fal
   // 성능: 화면 밖이거나 멀리 있는 작업자는 자세 계산(IK·애니메이션)을 몇 프레임에 한 번만 한다.
   // 가까이 화면 안의 작업자, 대화 중·사고 장면(frozen)은 매 프레임 그대로.
   const lod = useRef({ acc: 0, n: 0 })
+  // A constant animation track may not write its value again on the next tick.
+  const idleBase = useMemo(() => ({ active:false, chest:new Quaternion(), waist:new Quaternion() }), [bones])
   useFrame(({ clock, camera }, dt) => {
+    const naturalTime=clock.elapsedTime+r*13
+    blink.value = shadowState.current.lod === 0 ? blinkAt(naturalTime,r) : 0
     if (!frozen && !standing && group.current && !group.current.userData.talking) {
       const every = workerUpdateEvery(group.current, camera)
       const l = lod.current
       l.acc += dt
       if (++l.n < every) return
       dt = Math.min(l.acc, 0.1); l.acc = 0; l.n = 0
+    }
+    if (idleBase.active) {
+      bones.Spine2?.quaternion.copy(idleBase.chest)
+      bones.Spine1?.quaternion.copy(idleBase.waist)
+      idleBase.active = false
     }
     if(standing&&group.current){
       dialoguePose.current=null
@@ -589,6 +598,14 @@ export default function RealWorker({ spec, nodes, frozen = false, standing = fal
         const step=Math.sin(p*Math.PI*6)*.22*Math.sin(p*Math.PI)
         bones.LeftUpLeg?.rotateX(step);bones.RightUpLeg?.rotateX(-step)
         bones.LeftLeg?.rotateX(Math.max(0,-step)*1.3);bones.RightLeg?.rotateX(Math.max(0,step)*1.3)
+      }
+      // Base pose was restored above. Move the ribcage and counterbalance at
+      // the waist only after the retreat, leaving feet and work IK untouched.
+      if(p===1 && !spec.carry && !st.current.carrying){
+        const lean=.023*Math.sin(naturalTime*.88)
+        bones.Spine?.rotateZ(lean)
+        bones.Spine1?.rotateZ(-lean*.52)
+        bones.Spine2?.rotateX(.014*Math.sin(naturalTime*1.72))
       }
       if(group.current.userData.talking){
         const local=group.current.parent.worldToLocal(camera.getWorldPosition(new Vector3())).sub(group.current.position)
@@ -874,6 +891,13 @@ export default function RealWorker({ spec, nodes, frozen = false, standing = fal
     }
     g.rotation.y = s.yaw
     mixer.update(dt)
+    if(s.clipId==='idle' && !inspectionTools && !s.carrying && !workstation.current){
+      idleBase.active = true
+      if (bones.Spine2) idleBase.chest.copy(bones.Spine2.quaternion)
+      if (bones.Spine1) idleBase.waist.copy(bones.Spine1.quaternion)
+      bones.Spine2?.rotateX(.012*Math.sin(naturalTime*1.72))
+      bones.Spine1?.rotateZ(.018*Math.sin(naturalTime*.88))
+    }
     if (inspectionTools) {
       inspectionPose.current = captureBonePose(bones)
       updateInspection(inspectionTools, g, bones, step, s.t, scale)

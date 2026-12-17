@@ -106,6 +106,7 @@ export function upgradeCharacterMaterials(scene) {
       if (o.name === 'Ch17_Body') addSkinScatter(m)
       const legs = o.isSkinnedMesh ? legWeights(o.skeleton) : null
       if (legs && (o.name === 'Ch17_Pants' || o.name === 'Ch17_Boots')) addGrime(m, legs, o.name === 'Ch17_Pants' ? 0.42 : 0.3)
+      addWorkerSurface(m,o.name)
       m.customProgramCacheKey = () => o.name // 메시별 셰이더 변형(반사띠·피부·오염)이 섞이지 않게
     }
     m.userData.fixed = true
@@ -141,4 +142,84 @@ export function varyCharacter(meshes, r) {
   // 반짝이는 회색 광택 대신 머리카락다운 은은한 윤기
   if (meshes.Ch17_Hair) { meshes.Ch17_Hair.material.roughness = .78; meshes.Ch17_Hair.material.metalness = 0; meshes.Ch17_Hair.material.envMapIntensity = .25 }
   tint(meshes.Ch17_Pants, pick(PANTS_TONES, 3))
+}
+
+// Surface detail is anchored in the character UVs so that a moving sleeve
+// carries its weave. Fade individual fibres before they reach subpixel size.
+function addWorkerSurface(m, name) {
+  const cloth = ['Ch17_Shirt','Ch17_Vest','Ch17_Pants'].includes(name)
+  const skin = name === 'Ch17_Body'
+  const helmet = name === 'Ch17_Helmet'
+  if (!m.map || !(cloth || skin || helmet || name === 'Ch17_Boots')) return
+  const prev = m.onBeforeCompile
+  m.onBeforeCompile = (shader, renderer) => {
+    prev?.call(m, shader, renderer)
+    const pattern = `
+      vec2 uvDetail = vMapUv * 2048.;
+      float closeDetail = 1.0 - smoothstep(.55, 3., length(fwidth(uvDetail)));
+      float fleck = fract(52.982 * fract(dot(floor(uvDetail),vec2(.06711,.005837)))) - .5;
+      float feature = 0.;
+    ` + (cloth ? `
+      float weave = sin(uvDetail.x * 2.1) * sin(uvDetail.y * 2.1);
+      float crease = sin(uvDetail.y*.23 + 2.2*sin(uvDetail.x*.025) + sin(uvDetail.x*.065));
+      feature = closeDetail*(weave*.08+fleck*.06) + .045*crease*(1.-smoothstep(2.,8.,length(fwidth(uvDetail))));
+      diffuseColor.rgb *= 1.+feature;
+    ` : skin ? `
+      feature = .085*fleck*closeDetail;
+      diffuseColor.rgb *= 1.+feature+vec3(.016,-.012,-.013)*sin(uvDetail.y*.11)*sin(uvDetail.x*.09);
+    ` : helmet ? `
+      float nick = smoothstep(.91,.99,sin(uvDetail.x*.041)*cos(uvDetail.y*.052));
+      feature = -nick*step(.72,sin(uvDetail.y*1.7+uvDetail.x*.31))*closeDetail*.36;
+      diffuseColor.rgb *= 1.+feature;
+    ` : `
+      feature = closeDetail*fleck*.19;
+      diffuseColor.rgb *= 1.+feature;
+    `)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\n'+pattern)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - feature*.65, .18, 1.);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(normal + vec3(dFdx(feature),dFdy(feature),0.)*.33);`)
+  }
+}
+
+// The model has a painted iris but no facial morph targets. Project a wet
+// corneal highlight in head space and close the lash strip with the upper lid.
+export function workerEyes(meshes, head) {
+  const blink = { value: 0 }
+  for (const mesh of [meshes.Ch17_Body,meshes.Ch17_Eyelashes]) {
+    if (!mesh?.isSkinnedMesh || !head) continue
+    const idx=mesh.skeleton.bones.indexOf(head)
+    if (idx<0) continue
+    const lashes=mesh===meshes.Ch17_Eyelashes
+    const toHead=mesh.skeleton.boneInverses[idx].clone().multiply(mesh.bindMatrix)
+    const m=lashes ? (mesh.material=cloneCharacterMaterial(mesh.material)) : mesh.material
+    const previous=m.onBeforeCompile
+    m.customProgramCacheKey=()=>lashes?'lashes-blink':'body-cornea'
+    m.onBeforeCompile=(shader,renderer)=>{
+      previous?.call(m,shader,renderer)
+      shader.uniforms.headBind={value:toHead}
+      shader.uniforms.fromHead={value:toHead.clone().invert()}
+      shader.uniforms.closure=blink
+      shader.vertexShader='uniform mat4 headBind, fromHead; uniform float closure; varying vec3 eyePoint;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>',`#include <begin_vertex>
+        eyePoint=(headBind*vec4(position,1.)).xyz;
+        ${lashes ? 'transformed += (fromHead * vec4(0.,(.095-eyePoint.y)*closure,0.,0.)).xyz;' : ''}`)
+      if (!lashes) shader.fragmentShader='uniform float closure; varying vec3 eyePoint;\n'+shader.fragmentShader.replace(
+        '#include <opaque_fragment>',`
+        vec2 eye = vec2(abs(eyePoint.x)-.032,eyePoint.y-.098);
+        float mask = (1.-smoothstep(.78,1.,length(eye/vec2(.016,.006))))*step(.099,eyePoint.z);
+        float lid = mask*closure*smoothstep(.003-closure*.012,.005-closure*.012,eye.y);
+        float highlight = 1.-smoothstep(.0002,.0011,length(eye-vec2(sign(eyePoint.x)*.002,.002)));
+        outgoingLight += mask*(1.-closure)*(vec3(.003,.005,.007)+vec3(.72)*highlight);
+        outgoingLight = mix(outgoingLight,diffuseColor.rgb*.23+vec3(.17,.078,.042),lid);
+        #include <opaque_fragment>`)
+    }
+  }
+  return blink
+}
+
+export function blinkAt(time, phase) {
+  const t=(time+phase*6.4)%(3.45+phase*1.6)
+  return t<.07 ? t/.07 : Math.max(0,1-(t-.07)/.115)
 }

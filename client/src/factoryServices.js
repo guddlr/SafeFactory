@@ -8,24 +8,29 @@ import { filletBox, filletCylinder } from './bevel.js'
 // 좌표는 factory_01.glb 기준: 기둥 x=±11.63, z=-18…18 (6 m 간격), 중도리 x=±1.2 ±4.2 ±7.2 ±10.2.
 
 const BAYS = [-18, -12, -6, 0, 6, 12, 18]
+// Keep the three lighting circuits consistent in the live scene and Cycles.
+const lampProfiles = [12.5, 10, 11.5, 9.5, 12, 11].map((candela,index) =>
+  Object.freeze({ candela, color: index % 3 !== 1 ? '#e4eeff' : '#fff2db' }))
+export const lampProfile = index => lampProfiles[index % lampProfiles.length]
 const SLOPE = 0.209 // 지붕 경사 (Δy/Δx)
 /** 서까래 하단 높이 (처마 5.41 m → 용마루 쪽으로 상승) */
 export const rafterBottom = (x) => 5.41 + SLOPE * (11.6 - Math.abs(x))
 /** 중도리 하단 높이 */
 export const purlinBottom = (x) => 6.16 + SLOPE * (10.2 - Math.abs(x))
 
+// 금속도는 0(도장·플라스틱) 또는 1(아연도금·알루미늄·황동 등 맨 금속)
 const mat = (name, color, metalness, roughness) => new MeshStandardMaterial({ name, color, metalness, roughness })
 const M = {
-  sprinkler: mat('sprinkler_red_paint', '#a5322a', 0.15, 0.55),
-  galv: mat('galvanized_steel', '#a8adb0', 0.75, 0.42),
-  rod: mat('threaded_rod_steel', '#7d8287', 0.7, 0.5),
+  sprinkler: mat('sprinkler_red_paint', '#a5322a', 0, 0.55),
+  galv: mat('galvanized_steel', '#a8adb0', 1, 0.42),
+  rod: mat('threaded_rod_steel', '#7d8287', 1, 0.5),
   cable: mat('cable_black', '#1d1f21', 0, 0.7),
-  conduit: mat('conduit_grey_paint', '#9ba1a4', 0.2, 0.55),
-  box: mat('junction_box_grey_paint', '#c3c6c2', 0.1, 0.6),
-  plate: mat('base_plate_steel', '#5a5f64', 0.5, 0.6),
-  fan: mat('fan_housing_galvanized_steel', '#959a9d', 0.7, 0.45),
-  blade: mat('fan_blade_aluminum', '#c4c8cb', 0.8, 0.35),
-  head: mat('sprinkler_head_brass', '#b08d4a', 0.85, 0.35),
+  conduit: mat('conduit_grey_paint', '#9ba1a4', 0, 0.55),
+  box: mat('junction_box_grey_paint', '#c3c6c2', 0, 0.6),
+  plate: mat('base_plate_steel', '#5a5f64', 0, 0.6),
+  fan: mat('fan_housing_galvanized_steel', '#959a9d', 1, 0.45),
+  blade: mat('fan_blade_aluminum', '#c4c8cb', 1, 0.35),
+  head: mat('sprinkler_head_brass', '#b08d4a', 1, 0.35),
 }
 
 function builder() {
@@ -64,6 +69,8 @@ function sprinklers(b) {
     // 가지관 (서까래 사이, 3 m 간격) + 아래로 향한 헤드
     for (let z = -16.5; z <= 16.5; z += 3) {
       const s = Math.sign(x), x0 = x, x1 = s * 5
+      b.add(M.rod, alongZ(.062,x,Y,z-.05,z+.05,M.rod,10))
+      b.add(M.rod, alongX(.03,x-.09,x+.09,Y,z,M.rod,8))
       b.add(M.sprinkler, alongX(0.018, Math.min(x0, x1), Math.max(x0, x1), Y, z, M.sprinkler))
       for (const hx of [s * 2.6, s * 3.8, s * 4.95]) {
         b.add(M.sprinkler, alongY(0.012, hx, Y - 0.1, Y, z, 8))
@@ -81,6 +88,8 @@ function duct(b) {
   // 끝 마개 + 서까래 사이 디퓨저(아래로 짧은 원통 + 갓)
   b.add(M.galv, new CylinderGeometry(R, R, 0.02, 28).rotateX(Math.PI / 2).translate(X, Y, 17.5))
   for (const z of [-15, -9, -3, 3, 9, 15]) {
+    b.add(M.rod, new TorusGeometry(.153,.014,5,16).rotateX(Math.PI/2).translate(X,Y-R-.07,z))
+    b.add(M.rod, alongY(.22,X,Y-R-.34,Y-R-.32,z,16))
     b.add(M.galv, alongY(0.14, X, Y - R - 0.25, Y - R + 0.05, z, 16))
     b.add(M.galv, new CylinderGeometry(0.16, 0.28, 0.08, 20).translate(X, Y - R - 0.29, z))
   }
@@ -100,6 +109,13 @@ function cableTray(b) {
   // 케이블 다발 (굵기·위치가 조금씩 다르게)
   const cables = [[-0.15, 0.022], [-0.09, 0.016], [-0.04, 0.026], [0.02, 0.014], [0.07, 0.02], [0.13, 0.018]]
   for (const [dx, r] of cables) b.add(M.cable, alongZ(r, X + dx, Y + 0.012 + r, z0, z1, M.cable, 8))
+  for (let z = -16.5; z < 18; z += 3) {
+    b.add(M.rod, new BoxGeometry(W+.055,.035,.045).translate(X,Y-.018,z))
+    for (const sign of [-1,1]) {
+      b.add(M.rod,alongY(.009,X+sign*.24,Y-.045,purlinBottom(X),z))
+      b.add(M.rod,alongY(.018,X+sign*.24,Y-.05,Y-.034,z))
+    }
+  }
   // 전산볼트 행거 (1.5 m 간격, 한 쌍) + 하부 받침대
   for (let z = z0 + 0.6; z < z1; z += 1.5) {
     for (const s of [-1, 1]) b.add(M.rod, alongY(0.005, X + s * (W / 2 + 0.03), Y - 0.04, purlinBottom(X), z))
@@ -123,6 +139,16 @@ function wallServices(b) {
       }
       // 기둥 베이스 플레이트 + 앵커볼트
       b.add(M.plate, filletBox([0.45, 0.025, 0.5], M.plate).translate(s * 11.63, 0.0125, z))
+      // Splice plate below the haunch, hex heads, and uneven weld beads
+      // along the column foot. All fasteners join the existing batches.
+      b.add(M.plate, new BoxGeometry(.02,.48,.295).translate(s*11.44,5.17,z))
+      for(const dz of [-.095,.095]){
+        for(const y of [5.01,5.17,5.33])
+          b.add(M.rod, new CylinderGeometry(.022,.022,.025,6).rotateZ(Math.PI/2).translate(s*11.42,y,z+dz))
+        b.add(M.plate,new BoxGeometry(.124,.017,.016).rotateZ(s*.95).translate(s*11.413,.078,z+dz))
+      }
+      for(let j=0;j<22;j++) b.add(M.rod,new CylinderGeometry(.013+.0015*Math.sin(j*3),.011,.016,6)
+        .rotateX(1.38).translate(s*11.45,.027,z+(j-10.5)*.013))
       for (const dx of [-0.16, 0.16]) for (const dz of [-0.19, 0.19]) b.add(M.plate, new CylinderGeometry(0.014, 0.014, 0.05, 6).translate(s * 11.63 + dx, 0.03, z + dz))
     })
   }

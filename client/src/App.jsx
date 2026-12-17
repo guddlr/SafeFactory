@@ -27,7 +27,7 @@ import { interactionFor, supplyItems, supplySpot, supplyLayout, ITEMS, josa } fr
 import Stairs from './Stairs.jsx'
 import { climbFor } from './climb.js'
 import { todoList, pendingFixes } from './todoList.js'
-import { CameraStart, Factory, MapObject, Zones } from './Scene3D.jsx'
+import { CameraStart, Factory, MapObject, RackRows, Zones } from './Scene3D.jsx'
 import PodCoach from './PodCoach.jsx'
 import { ActionReason, CoachChat, CoachCheck, CoachReport, CoachTimeline } from './Coach.jsx'
 import { openReportPage } from './reportAgent.js'
@@ -45,8 +45,9 @@ import CUTSCENES from '../../shared/cutscenes.json'
 import PostFX, { AdaptiveDpr } from './PostFX.jsx'
 import { DustMotes } from './Atmosphere.jsx'
 import { warmSurfaceMaps } from './visualMaterials.js'
-import FpsMeter from './FpsMeter.jsx'
+import ShaderWarmup from './ShaderWarmup.jsx'
 import { useQuality } from './quality.js'
+import FpsMeter from './FpsMeter.jsx'
 
 // Suspense 가 풀리면(맵 모델 로딩 끝) 한 번 알림 → 사고 장면 시계 시작
 function Ready({ onReady }) {
@@ -62,7 +63,9 @@ const DEV_CINE = import.meta.env.DEV ? Number(new URLSearchParams(location.searc
 const RECORD = import.meta.env.DEV && new URLSearchParams(location.search).has('record')
 
 import WorkshopLighting from './WorkshopLighting.jsx'
-import { ACESFilmicToneMapping } from 'three'
+import { ACESFilmicToneMapping, AgXToneMapping, CustomToneMapping, NeutralToneMapping } from 'three'
+import { installPhotoTone } from './photoTone.js'
+import { installBoxProjection } from './reflectionProbe.js'
 
 // 상황 10개 (shared/scenarios/s01~s10.json, tools/maps/build_scenarios.py 로 생성)
 // 맵마다 문제 1개 → 해결하면 해설 → 다음 맵 → 10개 끝나면 최종 결과. 규칙: docs/game-design.md
@@ -98,6 +101,16 @@ const CAM_OVERRIDE = (() => {
   const v = new URLSearchParams(location.search).get('cam')?.split(',').map(Number)
   return v?.length === 6 && v.every(Number.isFinite) ? { pos: v.slice(0, 3), target: v.slice(3) } : null
 })()
+
+// 톤 매핑: ACES 는 형광등·창 하이라이트가 노랗고 진하게 뜨고 그림자가 짙어 CG 같다.
+// 플레이 화면은 후처리가 없으므로 Neutral 톤 매핑 + 그레이딩을 셰이더 안에서 계산한다 (photoTone.js).
+// ACES 는 내부에서 노출을 1/0.6 배 올리므로 같은 밝기가 되도록 노출을 따로 맞춘다.
+// 개발용: ?tm=aces|agx|neutral&exposure=1.3 처럼 바꿔 비교할 수 있다
+installPhotoTone()
+installBoxProjection()
+const DEV_PARAMS = import.meta.env.DEV ? new URLSearchParams(location.search) : null
+const PLAY_TONE_MAPPING = { aces: ACESFilmicToneMapping, agx: AgXToneMapping, neutral: NeutralToneMapping }[DEV_PARAMS?.get('tm')] ?? CustomToneMapping
+const PLAY_EXPOSURE = Number(DEV_PARAMS?.get('exposure')) || (PLAY_TONE_MAPPING === ACESFilmicToneMapping ? 1 : 1.3)
 
 // 1인칭 시점 눈높이 (m)
 const EYE_HEIGHT = 1.6
@@ -138,7 +151,7 @@ function NightMode({ on }) {
   useEffect(() => {
     if (!on) return
     const prev = gl.toneMappingExposure
-    gl.toneMappingExposure = 0.3
+    gl.toneMappingExposure = prev * 0.3
     return () => { gl.toneMappingExposure = prev }
   }, [gl, on])
   return null
@@ -223,17 +236,24 @@ function MapScene({ sc, round, setSelected, motionEnabled, detailed, cine, inter
     { key: 'hazard', spec: sc.hazard },
     ...(DEV_REVIEW || sc.hazard.program==='roof' ? [foremanFor(sc)] : sc.props.some(p=>p.foreman)?sc.props:[...sc.props,foremanFor(sc)]).map((p, i) => ({ key: `p${i}`, spec: p })),
   ], [sc])
+  // Only batch inert storage racks. Cutscenes retain individual objects so
+  // their existing per-object exclusion and clearance rules still apply.
+  const racks = useMemo(() => new Set(cine ? [] : objects.map(o=>o.spec).filter(p =>
+    p.model==='props/pallet_rack.glb' && !p.id && !p.attach && !p.path &&
+    !p.operation && !p.stockProcess && !Object.keys(p.nodes ?? {}).length)),[objects,!!cine])
   return (
     <>
       {sc.hazard.program==='roof'?<group>
         <mesh rotation-x={-Math.PI/2} position={[0,-.02,0]} receiveShadow><planeGeometry args={[80,80]}/><meshStandardMaterial color="#9a9a8d" roughness={.95}/></mesh>
         <mesh rotation-x={-Math.PI/2} position={[12,0,0]}><planeGeometry args={[5,70]}/><meshStandardMaterial color="#616866" roughness={.9}/></mesh>
         {[-23,23].map(x=><group key={x} position={[x,0,-15]}><mesh position={[0,2.2,0]}><boxGeometry args={[10,4.4,18]}/><meshStandardMaterial color="#bac1bb" roughness={.85}/></mesh><mesh position={[0,4.45,0]}><boxGeometry args={[10.5,.15,18.5]}/><meshStandardMaterial color="#707f83" metalness={.35} roughness={.7}/></mesh></group>)}
-      </group>:<Factory detailed={detailed} />}
+      </group>:<Factory detailed={detailed} scenario={sc} />}
       <Zones zones={sc.zones} />
+      {racks.size > 0 && <RackRows racks={racks}/>}
       {sc.hazard.conveyorLine && <ConveyorLine key={`conveyor-${sc.id}`} scenario={sc}/>}
       {sc.housekeeping && <Housekeeping key={`housekeeping-${sc.id}`} config={sc.housekeeping} detailed={detailed} cine={cine}/>}
       {objects.map(({ key, spec }) => {
+        if (racks.has(spec)) return null
         // Reserve the stunt corridor in the reconstructed cutscene: nearby
         // racks and carts must not intersect the actor's landing or hide it.
         if (key !== 'hazard' && (cine?.fx === 'tilt-fall' || cine?.fx === 'impact' || cine?.fx === 'gas' || cine?.fx === 'tilt' || cine?.fx === 'tilt-fire' || (cine && sc.hazard.id==='H-ELEC-02'))) {
@@ -371,8 +391,8 @@ export default function App() {
   const [results, setResults] = useState([])
   const motionEnabled = true
   const detailed = true
-  const quality = useQuality(), high = quality === 'high'
-  const directPlay = high && phase === 'play' && !RECORD
+  const directPlay = phase === 'play' && !RECORD
+  const high = useQuality() === 'high' || !!RECORD // 녹화는 항상 고사양
   useEffect(() => {
     if (!(phase === 'home' && titlePanel) && phase !== 'admin') return
     const stopWarm = warmSurfaceMaps()
@@ -617,6 +637,14 @@ export default function App() {
   const [videoReady, setVideoReady] = useState(false)
   const cineVideo = phase === 'cutscene' && !RECORD && DEV_CINE == null && VIDEO_CUTS.has(sc.id) && !(import.meta.env.DEV && window.__cineT != null)
   const cineReady = cineVideo ? videoReady : mapReadyAt != null
+  // 후처리(EffectComposer)는 실제로 3D 를 보여 주는 장면(직접 그리는 사고 장면·관리자)에서만 쓴다.
+  // 안내·녹화 영상·사례 화면은 현장과 같은 경로(화면에 바로)로 그려야 미리 컴파일한 셰이더를 현장에서 그대로 쓴다.
+  const composer = RECORD ? !directPlay : high && ((phase === 'cutscene' && !cineVideo) || phase === 'admin')
+  // 안내 화면·녹화 영상 동안은 3D 를 매 프레임 그리지 않는다 (가려져 있음). 미리 컴파일이 끝나면 한 장만 그린다
+  // 'demand' 로 두면 R3F 가 모델이 붙을 때마다 한 장씩 그리는데, 미리 컴파일이 끝나기 전에 그리면 그 자리에서 수십 초 멈춘다.
+  // 그래서 'never' 로 두고, ShaderWarmup 이 컴파일을 마칠 때마다 한 장만 그린다.
+  const idle3d = !RECORD && (phase === 'intro' || cineVideo)
+  const warming = !RECORD && ['intro', 'cutscene', 'case'].includes(phase)
   // 녹화 모드: 현장이 다 그려지면 잠시 기다렸다가 1.5초~암전까지 한 프레임씩 구워 저장한다
   useEffect(() => {
     if (!RECORD || phase !== 'cutscene' || mapReadyAt == null) return
@@ -766,9 +794,9 @@ export default function App() {
       {phase === 'home' && <TitleScreen onStart={startExam} sound={ambientSound} onSound={() => setAmbientSound(v => !v)}
         panel={titlePanel} onPanel={p => { setAdminMode(p === 'admin'); setTitlePanel(p) }}
         types={ACCIDENT_TYPES} scenarios={SCENARIOS} onCase={pickCase} onAdminCase={openAdminCase} />}
-      {phase !== 'home' && <Canvas style={RECORD ? { position: 'fixed', left: 0, top: 0, width: 1280, height: 720 } : undefined} frameloop={phase==='admin'||cineVideo&&videoReady?'demand':'always'} shadows={high ? 'percentage' : true} dpr={RECORD || directPlay ? 1 : high ? [1, 1.25] : [0.85, 1]} gl={{ antialias: !high, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1, powerPreference: 'high-performance', preserveDrawingBuffer: !!RECORD }} camera={{ position: sc.camera.pos, fov: PLAY_FOV }} >
+      {phase !== 'home' && <Canvas key={high ? 'high' : 'low'} style={RECORD ? { position: 'fixed', left: 0, top: 0, width: 1280, height: 720 } : undefined} frameloop={phase==='admin'?'demand':idle3d?'never':'always'} shadows="percentage" dpr={RECORD ? 1 : !high ? 0.75 : !composer ? 1 : [1, 1.25]} gl={{ antialias: false, toneMapping: PLAY_TONE_MAPPING, toneMappingExposure: PLAY_EXPOSURE, powerPreference: 'high-performance', preserveDrawingBuffer: !!RECORD }} camera={{ position: sc.camera.pos, fov: PLAY_FOV }} >
         <color attach="background" args={[bgColor]} />
-        {high && <fogExp2 attach="fog" args={[sc.hazard.program==='roof' ? '#c4d9e4' : sc.night ? '#1b2124' : '#cfd4d0', sc.hazard.program==='roof' ? 0.006 : sc.night ? 0.02 : 0.013]} />}
+        <fogExp2 attach="fog" args={[sc.hazard.program==='roof' ? '#c4d9e4' : sc.night ? '#1b2124' : '#cfd4d0', sc.hazard.program==='roof' ? 0.006 : sc.night ? 0.02 : 0.013]} />
         {high && phase !== 'admin' && <DustMotes night={!!sc.night} />}
         <NightMode on={!!sc.night} />
         {sc.hazard.program==='roof'?<><hemisphereLight args={['#e5f2ff','#a4a28d',2.1]}/><directionalLight position={[-7,14,9]} intensity={2.4} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={18} shadow-camera-bottom={-18}/></>:detailed ? <WorkshopLighting /> : <>
@@ -791,12 +819,14 @@ export default function App() {
 
         {phase === 'cutscene' ? <CutsceneRig sc={sc} fx={script?.fx} clock={cineClock} /> : <FreeControls target={sc.camera.target} enabled={!(phase==='play'&&(round.reason||chat||showInvestigation||confirmAction||showSettings))} eye={phase==='play'?EYE_HEIGHT:null} floorAt={climbFor(sc,round.nodes)?.floorAt} start={climbFor(sc)?.start} />}
         {/* 1인칭 플레이어 몸 (Ch18): 내가 움직이는 대로 걷기·달리기·점프 */}
-        {phase === 'play' && <Suspense fallback={null}><PlayerBody eye={EYE_HEIGHT} /></Suspense>}
+        {/* 영상·안내 화면 동안에도 숨긴 채 붙여 두어, 플레이어 몸 셰이더를 미리 컴파일한다 (ShaderWarmup) */}
+        {(phase === 'play' || warming) && <Suspense fallback={null}><group visible={phase === 'play'}><PlayerBody eye={EYE_HEIGHT} /></group></Suspense>}
         {phase === 'play' && !showInvestigation && !confirmAction && !showSettings &&
           <Suspense fallback={null}><PodCoach /></Suspense>}
         <FactoryAudio sc={sc} enabled={phase === 'play' && ambientSound} walkingEnabled={!showInvestigation && !confirmAction && !showSettings && !round.pending} stopped={round.stopped} />
-        {high && !directPlay && <PostFX cinematic={phase === 'cutscene'} night={!!sc.night} />}
-        {!RECORD && !directPlay && <AdaptiveDpr max={high ? 1.25 : 1} min={high ? 1 : 0.85} />}
+        {composer && <PostFX cinematic={phase === 'cutscene'} night={!!sc.night} />}
+        <ShaderWarmup active={warming} />
+        {!RECORD && !directPlay && high && <AdaptiveDpr max={1.25} min={1} />}
       </Canvas>}
       {phase==='play'&&!showInvestigation&&!confirmAction&&nearby&&<div className="interaction-prompts">
         {nearby.talk&&<button className="interaction-prompt" onClick={()=>setSelected(nearby.talk)}><kbd>E</kbd><span>대화</span><small>{nearby.talk==='foreman'?'작업반장과 대화':'작업자와 대화'}</small></button>}

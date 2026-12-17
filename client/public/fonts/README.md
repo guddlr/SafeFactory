@@ -1,0 +1,1 @@
+The 3D signs use a local static subset of [Noto Sans KR](https://github.com/google/fonts/tree/main/ofl/notosanskr) at weight 600. The WOFF includes all modern Hangul syllables, Latin text, and the symbols used in the factory UI. FontTools was used to subset the variable font and remove hinting. The font is distributed under the [SIL Open Font License 1.1](OFL.txt).

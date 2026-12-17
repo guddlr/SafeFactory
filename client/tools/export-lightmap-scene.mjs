@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { Color, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { FACTORY_LIGHTMAP, factoryLightmapLayout } from '../src/lightmapUV.js'
-import { createFactoryServices } from '../src/factoryServices.js'
+import { createFactoryServices, lampProfile } from '../src/factoryServices.js'
 
 const out = process.argv[2]
 if (!out) { console.error('usage: node tools/export-lightmap-scene.mjs <workdir>'); process.exit(1) }
@@ -20,7 +20,7 @@ scene.updateMatrixWorld(true)
 // three(Y-up) → Blender(Z-up): (x, y, z) → (x, -z, y)  (회전이므로 면 방향 유지)
 const toB = (v) => [v.x, -v.z, v.y]
 // 장면에서 실제로 보이는 색 (visualMaterials 의 보정 색, sRGB) — 바운스 색을 맞추기 위함
-const ALBEDO = { floor: '#8fa396', walls: '#d3d2c8', roof: '#babdb7', steel: '#5a5f64', window_frame: '#d8d8d4', lamp_shade: '#8f9396', outside_light: '#ffffff' }
+const ALBEDO = { floor: '#788c83', walls: '#d3d2c8', roof: '#babdb7', steel: '#5a5f64', window_frame: '#d8d8d4', lamp_shade: '#8f9396', outside_light: '#ffffff' }
 const OCCLUDERS = ['steel', 'window_frame', 'lamp_shade', 'outside_light']
 
 // 천장·벽 설비(스프링클러·덕트·트레이·전선관·배기팬)도 빛을 가리는 물체로 넣는다 — 천장에 은은한 그늘이 생김
@@ -58,8 +58,11 @@ const lamps = []
 scene.traverse((o) => { if (/^lamp_\d+$/.test(o.name)) lamps.push(toB(o.getWorldPosition(new Vector3()))) })
 const config = {
   // WorkshopLighting 과 같은 값 (three 단위: 태양 = 조도, 천장 등 = cd)
-  sun: { direction: toB(new Vector3(-10, -8, -5).normalize()), strength: 1.55, color: [1.0, 0.9, 0.77] },
-  lamps: { positions: lamps, candela: 11, color: [0.92, 0.95, 1.0] },
+  sun: { direction: toB(new Vector3(-10, -8, -5).normalize()), strength: 1.65, color: new Color('#fff0d9').toArray() },
+  lamps: { positions: lamps, profiles: lamps.map((_,i) => {
+    const {candela,color} = lampProfile(i)
+    return {candela, color:new Color(color).toArray()}
+  }) },
   sky: { color: [0.82, 0.86, 0.9], strength: 1.2 },
   objects,
 }

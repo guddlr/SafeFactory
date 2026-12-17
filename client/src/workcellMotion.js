@@ -34,7 +34,7 @@ export function workcellCycle(kind,time,phase=0,operation=null){
   }
   return{t,stage:t<4?'parts':t<10?'fasten':t<13?'measure':'finished',worker:[-.25,0,.68]}
 }
-const steel=new MeshStandardMaterial({name:'operation_steel',color:'#a8b3b8',metalness:.8,roughness:.3})
+const steel=new MeshStandardMaterial({name:'operation_steel',color:'#a8b3b8',metalness:1,roughness:.3})
 const dark=new MeshStandardMaterial({name:'operation_tool_rubber',color:'#283238',roughness:.7})
 const blue=new MeshStandardMaterial({name:'operation_blue_paint',color:'#315b80',roughness:.5})
 const clear=new MeshStandardMaterial({name:'press_interlock_glass',color:'#a7cbd0',transparent:true,opacity:.18,depthWrite:false,roughness:.2})

@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, TorusGeometry } from 'three'
 import { detailBuilder } from './referenceProps.js'
 import { granulatorAt } from './granulatorMotion.js'
+import { addMachining } from './machining.js'
 
 const material=(name,color,metalness=0,roughness=.55)=>new MeshStandardMaterial({name,color,metalness,roughness})
 // Photo references: Rapid 200-series enclosure, Makita 9558NB tool, abraded rubber cord.
@@ -78,7 +79,7 @@ export function createGranulatorStation() {
   p.box(blue,[.44,.022,.48],[0,0,0]);for(let i=0;i<32;i++)p.box(dark,[.008,.009,.002],[-.208+i*.013,.001,.241]);p.finish();root.add(board)
   const chips=new Group();chips.name='granulate_stream';root.add(chips)
   for(let i=0;i<22;i++){const m=new Mesh(new BoxGeometry(.012,.009,.015),blue);chips.add(m)}
-  root.userData={board,chips};return root
+  root.userData={board,chips};return addMachining(root,'portable_tool')
 }
 export default function GranulatorStation({clock}) {
   const model=useMemo(createGranulatorStation,[])
