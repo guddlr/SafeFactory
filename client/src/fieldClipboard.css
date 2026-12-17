@@ -57,3 +57,5 @@
   .clipboard-sheet h2 {font-size:22px}
   .clipboard-sheet header small,.clipboard-sheet header p {font-size:13px}
 }
+.clipboard-sheet {cursor:pointer}
+.clipboard-sheet :is(details,.clipboard-result) {cursor:auto}

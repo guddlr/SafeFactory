@@ -13,7 +13,9 @@
 .pod-avatar:before{content:'';position:absolute;width:22px;height:17px;border:2px solid;border-radius:6px}
 .pod-avatar:after{content:'';position:absolute;top:8px;width:6px;height:7px;background:currentColor;border-radius:4px}
 .pod-avatar i{width:3px;height:4px;background:currentColor;border-radius:50%}
-.pod-chat .pod-close{border:0;background:transparent;color:#c4df9d;font-size:24px}
+.pod-chat .pod-close{display:grid;place-items:center;width:40px;height:40px;flex:none;padding:0;border:1px solid #70886a;border-radius:50%;background:#284431;color:#e6f6b5;font-size:22px;line-height:1}
+.pod-chat .pod-close:hover:not(:disabled),.pod-chat .pod-close:focus-visible{background:#3d5c3f;border-color:#c4df9d;color:#fff}
+.pod-chat .pod-close:disabled{opacity:.5;cursor:default}
 .pod-cost{align-self:flex-start;margin:8px 0 12px;padding:4px 12px;border-radius:18px;background:#34492c;border:1px solid #71835d;color:#e6f6b5;font-weight:700}
 .pod-history,.pod-exchange{display:flex;flex-direction:column;gap:8px}
 .pod-history{max-height:min(33dvh,300px);overflow:auto;overscroll-behavior:contain}
@@ -37,3 +39,11 @@
 .reason-dialog h2{margin:.35em 0}
 .reason-dialog button{display:block;width:100%;margin:8px 0;padding:12px;text-align:left;border:1px solid #899e82;border-radius:6px;background:#fff;color:inherit;font:inherit;cursor:pointer}
 .reason-dialog button:focus-visible{outline:3px solid #548340}
+.reason-dialog button:disabled{opacity:.55;cursor:default}
+.reason-dialog button.reason-wrong,.reason-dialog button.reason-right{position:relative;padding-left:46px;border-width:3px;padding-top:10px;padding-bottom:10px;opacity:1}
+.reason-dialog button.reason-wrong{border-color:#d0342c;background:#fff1f0;color:#8f1d17}
+.reason-dialog button.reason-right{border-color:#2f9a46;background:#eefaf0;color:#1d5e2b}
+.reason-dialog .reason-mark{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:24px;font-weight:900;line-height:1}
+.reason-dialog .reason-wrong .reason-mark{color:#d0342c}
+.reason-dialog .reason-right .reason-mark{box-sizing:border-box;width:22px;height:22px;border:3.5px solid #2f9a46;border-radius:50%}
+.reason-dialog .reason-wrong-note b{color:#d0342c}

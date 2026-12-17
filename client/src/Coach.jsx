@@ -46,11 +46,18 @@ export function CoachChat({sc,target,tasks,tracker,history,onDelivered,onClose})
     } catch(err){setError(err.message)}
     finally{locked.current=false;setWaiting(false)}
   }
-  return <dialog ref={dialog} className="pod-chat" aria-labelledby="pod-title" onCancel={e=>{e.preventDefault();if(!waiting)onClose()}}>
+  // Q: 대화창 열기와 같은 키로 닫기. 입력창에 글자를 치는 중(ㅂ/q)에는 닫지 않는다.
+  function closeKey(e){
+    if(e.code!=='KeyQ'||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.nativeEvent.isComposing)return
+    if(e.target.closest('input,textarea,select,[contenteditable="true"]'))return
+    e.preventDefault();e.stopPropagation()
+    if(!waiting)onClose()
+  }
+  return <dialog ref={dialog} className="pod-chat" aria-labelledby="pod-title" onKeyDown={closeKey} onCancel={e=>{e.preventDefault();if(!waiting)onClose()}}>
     <section className="pod-conversation"><header>
       <span className="pod-avatar" aria-hidden="true"><i/><i/></span>
-      <div><h2 id="pod-title">안전 도우미 포드</h2><small>{sc.title} · 힌트 대화</small></div>
-      <button type="button" className="pod-close" aria-label="힌트 대화 닫기" title="닫기 · Esc" disabled={waiting} onClick={onClose}>⬡→□</button>
+      <div><h2 id="pod-title">안전 도우미 포드</h2><small>{sc.title} · 힌트 대화 · 닫기 Q / Esc</small></div>
+      <button type="button" className="pod-close" aria-label="힌트 대화 닫기" title="닫기 (Q · Esc)" disabled={waiting} onClick={onClose}>✕</button>
     </header>
     <span className="pod-cost">답변 1건 −1점</span>
     <div className="pod-history" role="log" aria-label="힌트 대화 내용">
@@ -65,7 +72,7 @@ export function CoachChat({sc,target,tasks,tracker,history,onDelivered,onClose})
       <div className="pod-suggestions">{['어디를 먼저 확인할까?', '작업자에게 뭘 물어볼까?', (sc.hazard.name || '현장')+'의 위험한 부분은?'].map(prompt=>
         <button key={prompt} type="button" disabled={waiting} onClick={()=>{setQuestion(prompt);dialog.current.querySelector('input').focus()}}>{prompt}</button>
       )}</div>
-      <div className="pod-compose"><input id="pod-input" aria-label={target+'에 대한 질문'} autoFocus maxLength={500} placeholder={target+'에 대해 궁금한 점을 입력하세요'} value={question} readOnly={waiting} onChange={e=>setQuestion(e.target.value)}
+      <div className="pod-compose"><input id="pod-input" aria-label={target+'에 대한 질문'} maxLength={500} placeholder={target+'에 대해 궁금한 점을 입력하세요'} value={question} readOnly={waiting} onChange={e=>setQuestion(e.target.value)}
         onKeyDown={e=>{
           if(e.key==='Enter'&&!e.nativeEvent.isComposing&&e.nativeEvent.keyCode!==229){
             e.preventDefault()
@@ -76,6 +83,18 @@ export function CoachChat({sc,target,tasks,tracker,history,onDelivered,onClose})
       {error&&<p role="alert">{error}</p>}
     </form>
   </dialog>
+}
+
+const WRONG_FLASH_MS=2000
+
+// 선택지 순서 섞기. changed=true 이면 이전 순서와 다르게 섞는다.
+function shuffle(list, changed=false) {
+  for(let tries=0;tries<10;tries++){
+    const out=[...list]
+    for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}
+    if(!changed||out.length<2||out.some((v,k)=>v!==list[k]))return out
+  }
+  return [...list].reverse()
 }
 
 function localReason(sc, event) {
@@ -92,6 +111,14 @@ export function ActionReason({sc,event,tracker,onPenalty,onDone}) {
   const [error,setError]=useState('')
   const [saving,setSaving]=useState(false)
   const [retry,setRetry]=useState(0)
+  // 오답 표시는 잠깐만(flash) 보여 주고, 지운 뒤 선택지 순서를 섞어 처음부터 다시 고르게 한다.
+  const [order,setOrder]=useState(null)
+  const [flash,setFlash]=useState(null)
+  const flashTimer=useRef(null)
+  useEffect(()=>()=>clearTimeout(flashTimer.current),[])
+  useEffect(()=>{
+    if(quiz&&!order)setOrder(shuffle(quiz.options.map((_,i)=>i)))
+  },[quiz,order])
   useEffect(()=>{
     const el=dialog.current
     el.showModal()
@@ -118,18 +145,23 @@ export function ActionReason({sc,event,tracker,onPenalty,onDone}) {
     if(quiz)onPenalty(quiz.penalty)
   },[quiz,onPenalty])
   async function choose(i){
-    if(locked.current||quiz.correct||quiz.wrongChoices.includes(i))return
+    if(locked.current||quiz.correct||flash!=null)return
     locked.current=true;setSaving(true);setError('')
     try{
       let reply
       if(quiz.local){
         const correct=quiz.options[i]===quiz.right
-        const wrongChoices=correct?quiz.wrongChoices:[...quiz.wrongChoices,i]
+        const wrongChoices=correct||quiz.wrongChoices.includes(i)?quiz.wrongChoices:[...quiz.wrongChoices,i]
         reply={choice:i,correct,feedback:correct?quiz.right:null,wrongChoices,penalty:wrongChoices.length,at:Date.now()/1000}
       }else{
         reply=await post(quiz.path+'/choice',{choice:i})
       }
-      setQuiz({...quiz,...reply})
+      const next={...quiz,...reply}
+      setQuiz(next)
+      if(!next.correct){
+        setFlash(i)
+        flashTimer.current=setTimeout(()=>{setFlash(null);setOrder(o=>shuffle(o,true))},WRONG_FLASH_MS)
+      }
     }catch(e){
       setError(e.message)
       if(quiz.path){
@@ -143,11 +175,17 @@ export function ActionReason({sc,event,tracker,onPenalty,onDone}) {
     <small>{sc.title} · 조치 이유 확인</small><h2 id="reason-title">{event.label}</h2>
     <p>이 조치를 한 이유를 하나 선택하세요. 오답은 1점 감점됩니다.</p>
     {!quiz&&!error&&<p role="status">선택지를 준비하고 있어요…</p>}
-    {quiz?.options.map((text,i)=><button key={i} disabled={saving||quiz.correct||quiz.wrongChoices.includes(i)} onClick={()=>choose(i)}>
-      {quiz.wrongChoices.includes(i)?'✕ ':quiz.choice===i?'✓ ':''}{text}</button>)}
+    {quiz&&order?.map(i=>{
+      const text=quiz.options[i]
+      // 정답은 초록 테두리+O로 남기고, 오답은 잠깐 빨간 테두리+✕만 보여 준다.
+      const mark=quiz.correct&&quiz.choice===i?'right':flash===i?'wrong':''
+      return <button key={i} className={mark?'reason-'+mark:undefined} disabled={saving||quiz.correct||flash!=null} onClick={()=>choose(i)}>
+        {mark&&<span className="reason-mark" aria-label={mark==='right'?'정답':'오답'}>{mark==='right'?'':'✕'}</span>}{text}</button>})}
     {error&&<p role="alert">{error}</p>}
     {!quiz&&error&&<button onClick={()=>{setError('');setRetry(r=>r+1)}}>다시 불러오기</button>}
-    {quiz?.correct===false&&<p role="status">오답입니다. 다른 답을 골라 주세요. 이 문항 누적 −{quiz.penalty}점</p>}
+    {quiz?.correct===false&&<p role="status" className={flash!=null?'reason-wrong-note':undefined}>{flash!=null
+      ?<><b>오답입니다.</b> 다시 선택해주세요.</>
+      :<>다시 선택해주세요.</>} 이 문항 누적 −{quiz.penalty}점</p>}
     {quiz?.correct&&<><p role="status"><b>정답입니다.</b> {quiz.feedback}</p>
       <button onClick={()=>onDone({seq:quiz.seq,label:event.label,question:quiz.question,options:quiz.options,
         choice:quiz.choice,correct:quiz.correct,wrongChoices:quiz.wrongChoices,penalty:quiz.penalty,at:quiz.at})}>계속하기</button></>}
