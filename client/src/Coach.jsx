@@ -84,9 +84,23 @@ function localReason(sc, event) {
   return {question:'이 조치를 한 이유는 무엇인가요?',options,choice:null,wrongChoices:[],penalty:0,local:true,right:options[correct]}
 }
 
+function reshuffle(order) {
+  // 오답 뒤 다시 풀 때는 반드시 이전과 다른 순서가 되도록 섞는다.
+  for(let tries=0;tries<10;tries++){
+    const next=[...order]
+    for(let i=next.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[next[i],next[j]]=[next[j],next[i]]}
+    if(next.some((v,i)=>v!==order[i]))return next
+  }
+  return [...order.slice(1),order[0]]
+}
+const WRONG_RESET_MS=1500
+
 export function ActionReason({sc,event,tracker,onPenalty,onDone}) {
   const dialog=useRef(null)
   const locked=useRef(false)
+  const resetTimer=useRef(null)
+  const [order,setOrder]=useState(null)
+  const [picked,setPicked]=useState(null)
   const request=useRef(null)
   const [quiz,setQuiz]=useState(null)
   const [error,setError]=useState('')
@@ -117,19 +131,29 @@ export function ActionReason({sc,event,tracker,onPenalty,onDone}) {
   useEffect(()=>{
     if(quiz)onPenalty(quiz.penalty)
   },[quiz,onPenalty])
+  useEffect(()=>{
+    if(quiz&&!order)setOrder(quiz.options.map((_,i)=>i))
+  },[quiz,order])
+  useEffect(()=>()=>clearTimeout(resetTimer.current),[])
   async function choose(i){
-    if(locked.current||quiz.correct||quiz.wrongChoices.includes(i))return
+    if(locked.current||quiz.correct||picked!=null)return
     locked.current=true;setSaving(true);setError('')
     try{
       let reply
       if(quiz.local){
         const correct=quiz.options[i]===quiz.right
-        const wrongChoices=correct?quiz.wrongChoices:[...quiz.wrongChoices,i]
+        const wrongChoices=correct||quiz.wrongChoices.includes(i)?quiz.wrongChoices:[...quiz.wrongChoices,i]
         reply={choice:i,correct,feedback:correct?quiz.right:null,wrongChoices,penalty:wrongChoices.length,at:Date.now()/1000}
       }else{
         reply=await post(quiz.path+'/choice',{choice:i})
       }
       setQuiz({...quiz,...reply})
+      if(reply.correct===false){
+        // 오답 표시 → 잠시 뒤 선택 초기화 + 문항 순서 섞기
+        setPicked(i)
+        clearTimeout(resetTimer.current)
+        resetTimer.current=setTimeout(()=>{setPicked(null);setOrder(o=>reshuffle(o??quiz.options.map((_,k)=>k)))},WRONG_RESET_MS)
+      }
     }catch(e){
       setError(e.message)
       if(quiz.path){
@@ -139,18 +163,29 @@ export function ActionReason({sc,event,tracker,onPenalty,onDone}) {
     }
     finally{locked.current=false;setSaving(false)}
   }
+  const doneAnswer=()=>onDone({seq:quiz.seq,label:event.label,question:quiz.question,options:quiz.options,
+    choice:quiz.choice,correct:quiz.correct,wrongChoices:quiz.wrongChoices,penalty:quiz.penalty,at:quiz.at})
   return <dialog ref={dialog} className="reason-dialog" aria-labelledby="reason-title" onCancel={e=>e.preventDefault()}>
-    <small>{sc.title} · 조치 이유 확인</small><h2 id="reason-title">{event.label}</h2>
-    <p>이 조치를 한 이유를 하나 선택하세요. 오답은 1점 감점됩니다.</p>
-    {!quiz&&!error&&<p role="status">선택지를 준비하고 있어요…</p>}
-    {quiz?.options.map((text,i)=><button key={i} disabled={saving||quiz.correct||quiz.wrongChoices.includes(i)} onClick={()=>choose(i)}>
-      {quiz.wrongChoices.includes(i)?'✕ ':quiz.choice===i?'✓ ':''}{text}</button>)}
-    {error&&<p role="alert">{error}</p>}
-    {!quiz&&error&&<button onClick={()=>{setError('');setRetry(r=>r+1)}}>다시 불러오기</button>}
-    {quiz?.correct===false&&<p role="status">오답입니다. 다른 답을 골라 주세요. 이 문항 누적 −{quiz.penalty}점</p>}
-    {quiz?.correct&&<><p role="status"><b>정답입니다.</b> {quiz.feedback}</p>
-      <button onClick={()=>onDone({seq:quiz.seq,label:event.label,question:quiz.question,options:quiz.options,
-        choice:quiz.choice,correct:quiz.correct,wrongChoices:quiz.wrongChoices,penalty:quiz.penalty,at:quiz.at})}>계속하기</button></>}
+    <i className="reason-stripes" aria-hidden="true"/>
+    <header className="reason-head">
+      <small>{sc.title} · 조치 이유 확인</small><h2 id="reason-title">{event.label}</h2>
+      <div className="reason-sub"><p>이 조치를 한 이유를 하나 선택하세요.</p><span className="reason-cost">오답 시 −1점</span></div>
+    </header>
+    {!quiz&&!error&&<p role="status" className="reason-note">선택지를 준비하고 있어요…</p>}
+    {quiz&&<ol className="reason-options">{(order??quiz.options.map((_,i)=>i)).map((i,pos)=>{
+      const text=quiz.options[i], wrong=picked===i, right=!!quiz.correct&&quiz.choice===i
+      return <li key={i}><button type="button" className={right?'is-right':wrong?'is-wrong':''} disabled={saving||quiz.correct||picked!=null} onClick={()=>choose(i)}>
+        <span className="reason-num">{String(pos+1).padStart(2,'0')}</span><span className="reason-text">{text}</span>
+        {right&&<span className="reason-mark ok" aria-label="정답">✓</span>}{wrong&&<span className="reason-mark no" aria-label="오답">✕</span>}
+      </button></li>})}</ol>}
+    {error&&<p role="alert" className="reason-note">{error}</p>}
+    {!quiz&&error&&<button type="button" className="reason-next" onClick={()=>{setError('');setRetry(r=>r+1)}}>다시 불러오기</button>}
+    {quiz?.correct===false&&picked!=null&&<p role="status" className="reason-result no"><span className="reason-mark no" aria-hidden="true">✕</span>오답입니다. 다른 답을 골라 주세요. <small>이 문항 누적 −{quiz.penalty}점</small></p>}
+    {quiz?.correct&&<footer className="reason-foot">
+      <div role="status"><p className="reason-result ok"><span className="reason-mark ok" aria-hidden="true">✓</span>정답입니다</p>
+        {quiz.feedback&&<p className="reason-feedback">{quiz.feedback}</p>}</div>
+      <button type="button" className="reason-next" autoFocus onClick={doneAnswer}>계속하기 →</button>
+    </footer>}
   </dialog>
 }
 
