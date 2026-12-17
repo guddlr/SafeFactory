@@ -1,11 +1,11 @@
-import { CanvasTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three'
 import { getQuality } from './quality.js'
+import { CanvasTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three'
 
 // Poly Haven(CC0) 스캔 PBR 텍스처 (public/textures, CREDITS.md 참고).
 // 스캔 원본의 색(낡은 콘크리트의 갈색 등)은 장면 색 설계를 깨므로 쓰지 않고,
 // 밝기 변화만 '디테일' 회색 맵으로 뽑아 재질 고유색에 곱한다. 노멀·거칠기 맵은 원본 그대로.
 const SETS = {
-  floor: { file: 'floor', detail: 0.2 },
+  floor: { file: 'floor', detail: 0.12 },
   wall: { file: 'wall', detail: 0.42 },
   concrete: { file: 'concrete', detail: 0.7 },
 }
@@ -43,7 +43,7 @@ function detailTexture(url, strength) {
 /** kind 의 스캔 맵 { map, normalMap, roughnessMap } — 브라우저·고품질에서만, 아니면 null */
 export function scannedMaps(kind) {
   const set = SETS[kind]
-  if (!set || typeof document === 'undefined' || getQuality() !== 'high') return null
+  if (!set || typeof document === 'undefined' || getQuality() !== 'high') return null // 저사양은 절차 텍스처만
   if (cache.has(kind)) return cache.get(kind)
   const loader = new TextureLoader()
   const base = `/textures/${set.file}`

@@ -3,9 +3,10 @@ import {useFrame} from '@react-three/fiber'
 import {Group,Mesh,MeshStandardMaterial,Shape,Path,ShapeGeometry,SphereGeometry,DoubleSide} from 'three'
 import {detailBuilder} from './referenceProps.js'
 import {CO2,co2CutAt} from './co2Cutting.js'
+import {addMachining} from './machining.js'
 
 // Visual reference: Huaao MIG-500-I power source, external feeder and MIG torch.
-function createStation(){
+export function createStation(){
  const root=new Group(),b=detailBuilder(root,'co2_station')
  const red=new MeshStandardMaterial({color:'#b63128',metalness:.35,roughness:.42}),dark=new MeshStandardMaterial({color:'#242a2d',roughness:.65})
  const steel=new MeshStandardMaterial({color:'#929da1',metalness:.8,roughness:.35}),brass=new MeshStandardMaterial({color:'#af8248',metalness:.7,roughness:.4})
@@ -28,7 +29,7 @@ function createStation(){
  b.cyl(brass,.025,.13,[-.7,1.05,.82]);b.cyl(steel,.048,.025,[-.63,1.09,.84],[Math.PI/2,0,0])
  b.tube(dark,[[-.64,1.04,.84],[-.5,.55,.7],[-.35,.4,.76]],.009)
  b.box(steel,[.7,.12,.7],[1.3,.06,1])
- b.finish();return root
+ b.finish();return addMachining(root,'co2_drum')
 }
 function drumSurface(plug=false){
  const r=.3,h=.88,shape=new Shape()

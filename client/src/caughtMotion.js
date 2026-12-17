@@ -1,5 +1,6 @@
 import {Quaternion,Vector3} from 'three'
 import {anatomicalPalm} from './anatomicalArm.js'
+import {PALM_GRIP, curlFingers} from './handGrip.js'
 import {lookAtWorkTarget} from './workerPose.js'
 
 // 컨베이어(H-CAUGHT-01) 이물질 제거: 꼬리 풀리 옆 물림점(NIP)에 끼인 조각 하나를 빼려는 한 번의 시도.
@@ -15,6 +16,18 @@ const ease=f=>Math.max(0,Math.min(1,f))**2*(3-2*Math.max(0,Math.min(1,f)))
 export const crouchAt=t=>ease((t-CROUCH[0])/(CROUCH[1]-CROUCH[0]))
 const yank=u=>u<.3?ease(u/.3):1-ease((u-.3)/.7)
 const add=(a,d,k)=>a.map((v,i)=>v+d[i]*k)
+const palmAxis = PALM_GRIP.clone().normalize()
+// Roll the supporting palm toward the rail around the solved wrist-to-grip
+// axis. This preserves the IK contact instead of sliding the wrist sideways.
+function braceRail(bones, amount) {
+ const hand=bones.LeftHand
+ const down=new Vector3(0,-1,0).applyQuaternion(hand.getWorldQuaternion(new Quaternion()).invert())
+ const normal=new Vector3(0,0,1).projectOnPlane(palmAxis).normalize()
+ const angle=Math.atan2(palmAxis.clone().cross(normal).dot(down),normal.dot(down))
+ hand.rotateOnAxis(palmAxis,Math.max(-1.25,Math.min(1.25,angle))*amount)
+ curlFingers(bones,'Left','flat')
+ hand.updateWorldMatrix(true,true)
+}
 export function conveyorAttempt(t){
  // 앉기 전에는 손을 무릎 높이쯤에 두었다가, 앉으면서 물림점 옆으로 내린다
  if(t<3.4)return {hand:mix(REST_STAND,REST,crouchAt(t)),stage:'look',tug:0,grip:0}
@@ -50,7 +63,7 @@ export function caughtHands(id,t){
  const jerk=caught?Math.sin(Math.max(0,t-start)*15)*.008*caught:0
  const right=mix(a.hand,into,caught).map((v,i)=>v+(i===1?jerk:0))
  // 왼손: 벨트 옆 프레임 윗면을 짚고, 끼인 뒤에는 팔을 버텨 밀어낸다
- const left=mix(LEFT_STAND,[1.13+.03*caught,.81,.33],crouchAt(t))
+ const left=mix(LEFT_STAND,[1.13+.03*caught,.814,.29],crouchAt(t))
  return {right,left,caught,stage:caught>0?'caught':a.stage,tug:a.tug,grip:a.grip}
 }
 export function applyCaughtWork(bones,frame,root,id,t){
@@ -93,6 +106,18 @@ export function applyCaughtWork(bones,frame,root,id,t){
  root.updateWorldMatrix(true,true)
  for(const [side,target] of [['Right',state.right],['Left',state.left]])
   anatomicalPalm(bones,side,frame.localToWorld(new Vector3(...target)),root)
+ if(id==='H-CAUGHT-01'){
+  braceRail(bones,crouchAt(t))
+  // Close the fingers progressively as the piece is grasped.
+  const grip=state.grip
+  for(const finger of ['Index','Middle','Ring','Pinky']){
+   for(let i=1;i<=3;i++){
+    const joint=bones['RightHand'+finger+i]
+    if(joint)joint.rotation.x=.15+(joint.rotation.x-.15)*grip
+   }
+  }
+  bones.RightHand.updateWorldMatrix(true,true)
+ }
  // 시선: 컨베이어 작업자는 끼인 조각(물림점)을 계속 본다
  lookAtWorkTarget(bones,frame.localToWorld(new Vector3(...(id==='H-CAUGHT-01'?NIP:state.right))))
  return state

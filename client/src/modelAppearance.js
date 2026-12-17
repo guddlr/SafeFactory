@@ -1,4 +1,5 @@
 import { detailedPress } from './pressDetail.js'
+import { addMachining } from './machining.js'
 import { detailedIndustrial } from './industrialDetail.js'
 import { refineSurfaces } from './visualMaterials.js'
 import { repairSafetyLabels } from './safetyLabels.js'
@@ -30,5 +31,9 @@ export function createModelInstance(source, url, detailed = true) {
     o.getWorldScale(_scale)
     o.castShadow = o.geometry.boundingSphere.radius * Math.max(_scale.x, _scale.y, _scale.z) >= TINY_CASTER
   })
-  return detailed ? refineSurfaces(model) : model
+  if (!detailed) return model
+  refineSurfaces(model)
+  // The case workstations have their own live procedural builders.
+  if (!name.startsWith('case_') && !['co2_drum','pipeline_opening','portable_tool'].includes(name)) addMachining(model,name)
+  return model
 }

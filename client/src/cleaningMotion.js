@@ -5,7 +5,7 @@ import { lookAtWorkTarget } from './workerPose.js'
 const yellow=new MeshStandardMaterial({name:'cleaner_yellow_polymer',color:'#deb62e',roughness:.5})
 const dark=new MeshStandardMaterial({name:'cleaner_moulded_pan',color:'#252c2e',roughness:.72})
 const rubber=new MeshStandardMaterial({name:'cleaner_brush_fibres',color:'#3a4141',roughness:.96})
-const steel=new MeshStandardMaterial({name:'cleaner_handle',color:'#b0b6b9',metalness:.8,roughness:.35})
+const steel=new MeshStandardMaterial({name:'cleaner_handle',color:'#b0b6b9',metalness:1,roughness:.35})
 const smooth=(a,b,t)=>{let f=Math.max(0,Math.min(1,(t-a)/(b-a)));return f*f*(3-2*f)}
 const mix=(a,b,f)=>a+(b-a)*f
 const plans=new WeakMap()

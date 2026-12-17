@@ -140,7 +140,7 @@ function truck(parent) {
   for(const y of [.30,1.30,2.17])b.box(M.dark,[.78,.08,.10],[0,y,.98])
   for(const y of [.18,.55,1.1])b.box(M.dark,[1,.05,.06],[0,y,1.12]);for(let i=0;i<8;i++)b.box(M.dark,[.022,.9,.025],[-.45+i*.1286,.63,1.12])
   for(const x of [-.30,.30]){b.box(M.steel,[.12,.55,.045],[x,.30,1.17]);b.box(M.steel,[.12,.045,.96],[x,.04,1.67]);const tip=new Shape();tip.moveTo(0,0);tip.lineTo(.19,.015);tip.lineTo(.19,.028);tip.lineTo(0,.045);tip.closePath();b.add(M.steel,new ExtrudeGeometry(tip,{depth:.12,bevelEnabled:false}).rotateY(-R).translate(x+.06,.017,2.13));b.box(M.dark,[.08,.045,.08],[x,.61,1.14])}
-  for(const x of [-.566,.566])for(let i=0;i<7;i++)b.box(M.dark,[.005,.013,.32],[x,.62+i*.033,-.77])
+  for(const x of [-.566,.566])for(let i=0;i<7;i++)b.box(M.dark,[.005,.013,.28],[x,.62+i*.033,-.79])
   b.finish()
 }
 

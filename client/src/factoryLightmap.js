@@ -33,7 +33,12 @@ export function applyFactoryLightmap(env) {
   for (const name of Object.keys(FACTORY_LIGHTMAP.meshes)) {
     const mesh = env.getObjectByName(name)
     if (!mesh?.isMesh || Array.isArray(mesh.material) || !ensureUV1(mesh, name)) continue
-    mesh.material = mesh.material.clone() // 같은 재질을 쓰는 다른 모델(uv1 없음)에 번지지 않게
+    const surface = mesh.material
+    mesh.material = surface.clone() // 같은 재질을 쓰는 다른 모델(uv1 없음)에 번지지 않게
+    // Three.js leaves shader callbacks out of clone(). Keep the wall's
+    // base staining when the secondary UV channel and indirect map arrive.
+    mesh.material.onBeforeCompile = surface.onBeforeCompile
+    mesh.material.customProgramCacheKey = surface.customProgramCacheKey
     targets.push([name, mesh.material])
   }
   if (!targets.length) return env

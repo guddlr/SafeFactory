@@ -13,7 +13,7 @@ import { bevelMeshes } from './industrialDetail.js'
 import { applyFactoryLightmap } from './factoryLightmap.js'
 import { useQuality } from './quality.js'
 import { FloorWear, LightShafts } from './Atmosphere.jsx'
-import { createFactoryServices } from './factoryServices.js'
+import { createFactoryServices, lampProfile } from './factoryServices.js'
 import RealWorker, { isCharacter } from './RealWorker.jsx'
 import Co2Workplace from './Co2Workplace.jsx'
 import PipelineWorkplace from './PipelineWorkplace.jsx'
@@ -22,31 +22,73 @@ import CaughtWorkplace from './CaughtWorkplace.jsx'
 import CaseWorkplace from './CaseWorkplace.jsx'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Billboard, Text, useGLTF } from '@react-three/drei'
-import { Box3, Vector3 } from 'three'
+import { configureTextBuilder, preloadFont } from 'troika-three-text'
+import { Box3, Vector3, Color, Object3D, Group, InstancedMesh, Matrix4, Float32BufferAttribute } from 'three'
 
 // 공장 건물 + 맵(설비·자재·위험 물체·바닥 구역선) 3D 표시
 
 const FACTORY_URL = '/models/env/factory_01.glb'
+// Load Korean status badges locally before the first safety action.
+configureTextBuilder({ defaultFontURL: '/fonts/signs.woff' })
+preloadFont({ characters: '✓ 작업중지안전확인' }, () => {})
 useGLTF.preload(FACTORY_URL)
 const DEG = Math.PI / 180
 
+// All diffusers share one geometry. Assign each vertex the nearest fixture's
+// circuit once so distant fixtures keep their tint without extra draw calls.
+function tintDiffusers(bulbs, lamps) {
+  const pos = bulbs.geometry.attributes.position
+  const tints = new Float32Array(pos.count * 3)
+  const point = new Vector3(), color = new Color()
+  for (let i = 0; i < pos.count; i++) {
+    point.fromBufferAttribute(pos,i).applyMatrix4(bulbs.matrixWorld)
+    let nearest = 0, dist = Infinity
+    lamps.forEach((p,j) => {
+      const d = point.distanceToSquared(p)
+      if (d < dist) { nearest = j; dist = d }
+    })
+    const profile = lampProfile(nearest)
+    color.set(profile.color).multiplyScalar(profile.candela/11).toArray(tints, i*3)
+  }
+  bulbs.geometry = bulbs.geometry.clone()
+  bulbs.geometry.setAttribute('bulbTint',new Float32BufferAttribute(tints,3))
+  bulbs.material.emissive.set('#ffffff')
+  bulbs.material.onBeforeCompile = shader => {
+    shader.vertexShader = 'attribute vec3 bulbTint; varying vec3 vBulb;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nvBulb=bulbTint;')
+    shader.fragmentShader = 'varying vec3 vBulb;\n'+shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vBulb;')
+  }
+}
+
 // 컷신 시계(0.1초마다 App 상태 갱신)로 부모가 자주 다시 렌더돼도 공장 건물은 props 가 같으면 건너뛴다
 export const Factory = memo(FactoryImpl)
-function FactoryImpl({ detailed = true }) {
-  const { scene: source } = useGLTF(FACTORY_URL)
+function FactoryImpl({ detailed = true, scenario }) {
   const high = useQuality() === 'high'
+  const { scene: source } = useGLTF(FACTORY_URL)
   const env = useMemo(() => {
     const m = source.clone(true)
     m.traverse((o) => {
       if (o.isMesh) { o.receiveShadow = true; o.castShadow = detailed && ['steel', 'window_frame'].includes(o.name) }
       // 형광등·창은 HDR 로 밝게 → Bloom 이 잡아 빛 번짐이 생긴다 (캐시 재질은 건드리지 않게 복제)
-      if (o.isMesh && high && o.name === 'lamp_bulb' && o.material.emissive) {
+      if (o.isMesh && o.name === 'lamp_bulb' && o.material.emissive) {
         o.material = o.material.clone()
         o.material.emissive.set('#eef4ff'); o.material.emissiveIntensity = 6; o.material.toneMapped = true
       }
-      if (o.isMesh && high && o.name === 'window_glass' && o.material.emissive) {
+      // 고천장등 갓은 알루미늄 반사판 (금속도 0.4 같은 중간값은 실제 재료에 없다)
+      if (o.isMesh && o.name === 'lamp_shade' && o.material.metalness > 0 && o.material.metalness < 1) {
         o.material = o.material.clone()
-        o.material.emissive.set('#fff3e0'); o.material.emissiveIntensity = 1.6
+        o.material.metalness = 1
+      }
+      if (o.isMesh && ['window_glass','outside_light'].includes(o.name)) {
+        const glass = o.name === 'window_glass'
+        o.material = o.material.clone()
+        o.material.color.set(glass ? '#334451' : '#202329')
+        o.material.roughness = glass ? .23 : 1
+        o.material.metalness = 0 // 유리는 비금속 (반사는 거칠기와 프레넬로)
+        // Diffuse daylight through the openings without an exterior backdrop.
+        o.material.emissive.set(glass ? '#e5edf3' : '#fff8ed')
+        o.material.emissiveIntensity = glass ? 1.12 : 1.4
         o.castShadow = false
       }
     })
@@ -55,8 +97,16 @@ function FactoryImpl({ detailed = true }) {
     if (!detailed) return m
     refineSurfaces(m)
     // 고품질: Blender 로 구운 간접광(바운스) 라이트맵
-    return high ? applyFactoryLightmap(m) : m
-  }, [source, detailed, high])
+    return applyFactoryLightmap(m)
+  }, [source, detailed])
+  useEffect(() => () => {
+    const bulbs = env.getObjectByName('lamp_bulb')
+    if (bulbs?.geometry?.attributes.bulbTint) bulbs.geometry.dispose()
+    for (const name of ['lamp_bulb','outside_light','window_glass']) {
+      const mesh = env.getObjectByName(name)
+      if (mesh && mesh.material !== source.getObjectByName(name)?.material) mesh.material?.dispose()
+    }
+  }, [env,source])
   const lamps = useMemo(() => {
     env.updateMatrixWorld(true)
     const out = []
@@ -64,14 +114,16 @@ function FactoryImpl({ detailed = true }) {
       if (o.isMesh) o.receiveShadow = true
       if (/^lamp_\d+$/.test(o.name)) out.push(o.getWorldPosition(new Vector3()))
     })
+    const bulbs = env.getObjectByName('lamp_bulb')
+    if (bulbs?.isMesh && out.length) tintDiffusers(bulbs,out)
     return out
   }, [env])
   return (
     <>
       <primitive object={env} />
-      <NearestLamps lamps={lamps} intensity={detailed ? (high ? 11 : 10) : 7} distance={high ? 13 : 12} decay={detailed ? 2 : 1.8} color={high ? '#eaf1ff' : '#fff6e8'} />
+      <NearestLamps live={high ? LIVE_LAMPS : LOW_LIVE_LAMPS} lamps={lamps} intensity={detailed ? 11 : 7} distance={13} decay={detailed ? 2 : 1.8} color={'#eaf1ff'} />
       {high && detailed && <LightShafts glass={env.getObjectByName('window_glass')} />}
-      {high && detailed && <FloorWear />}
+      {detailed && <FloorWear scenario={scenario} />}
       {detailed && <FactoryServices />}
     </>
   )
@@ -81,10 +133,11 @@ function FactoryImpl({ detailed = true }) {
 // 카메라가 보는 곳에 가까운 몇 개만 실제 광원으로 옮겨 다니게 하고, 나머지는 라이트맵·발광 전구·Bloom 이 맡는다.
 // 광원 개수는 고정 (개수가 바뀌면 셰이더가 다시 컴파일되어 끊김).
 const LIVE_LAMPS = 6
+const LOW_LIVE_LAMPS = 3 // 저사양: 가장 가까운 3개만 (나머지는 라이트맵·발광 전구가 맡는다)
 const _fwd = new Vector3(), _focus = new Vector3()
-function NearestLamps({ lamps, intensity, ...props }) {
+function NearestLamps({ lamps, intensity, live = LIVE_LAMPS, ...props }) {
   const refs = useRef([])
-  const count = Math.min(LIVE_LAMPS, lamps.length)
+  const count = Math.min(live, lamps.length)
   // 매 프레임 배열을 새로 만들지 않도록 미리 잡아 둔 버퍼 (가비지 수집으로 인한 끊김 방지)
   const work = useMemo(() => ({ dist: new Float64Array(lamps.length), order: Array.from(lamps, (_, i) => i) }), [lamps])
   useFrame(({ camera }) => {
@@ -106,7 +159,9 @@ function NearestLamps({ lamps, intensity, ...props }) {
       const p = lamps[order[i]], d = dist[order[i]]
       l.position.copy(p)
       // 순위 경계에 가까울수록 서서히 어두워져서 광원이 바뀔 때 튀지 않는다
-      l.intensity = intensity * Math.min(1, Math.max(0, (cut - d) / 2))
+      const profile = lampProfile(order[i])
+      l.color.set(profile.color)
+      l.intensity = (intensity / 11) * profile.candela * Math.min(1, Math.max(0, (cut - d) / 2))
     }
   })
   return Array.from({ length: count }, (_, i) => (
@@ -124,19 +179,72 @@ function FactoryServices() {
 
 // 바닥 구역선 (노란 테두리 사각형)
 export function Zones({ zones }) {
-  return zones.map((z, i) => {
-    const t = z.kind === 'aisle' ? 0.1 : 0.08
-    const across = [[z.x, z.z - z.d / 2, z.w, t], [z.x, z.z + z.d / 2, z.w, t]]
-    const along = [[z.x - z.w / 2, z.z, t, z.d], [z.x + z.w / 2, z.z, t, z.d]]
-    // 보행 통로(aisle)는 긴 방향 두 줄만 칠함, 설비 구역은 네 변
-    const edges = z.kind === 'aisle' ? (z.d >= z.w ? along : across) : [...across, ...along]
-    return edges.map(([x, zz, w, d], k) => (
-      <mesh key={`${i}-${k}`} position={[x, 0.006, zz]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[w, d]} />
-        <meshStandardMaterial color={z.color} />
-      </mesh>
-    ))
+  const ref = useRef()
+  const strips = useMemo(() => zones.flatMap(z => {
+    const t = z.kind === 'aisle' ? .1 : .08
+    const across = [-1,1].map(s => [z.x,z.z+s*z.d/2,z.w,t,z.color])
+    const along = [-1,1].map(s => [z.x+s*z.w/2,z.z,t,z.d,z.color])
+    return z.kind === 'aisle' ? (z.d >= z.w ? along : across) : [...across,...along]
+  }), [zones])
+  useLayoutEffect(() => {
+    const mesh = ref.current
+    if (!mesh) return
+    const obj = new Object3D()
+    obj.rotation.x = -Math.PI/2
+    strips.forEach(([x,z,w,d,color], i) => {
+      obj.position.set(x,.006,z)
+      obj.scale.set(w,d,1)
+      obj.updateMatrix()
+      mesh.setMatrixAt(i,obj.matrix)
+      mesh.setColorAt(i,new Color(color))
+    })
+    mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
+    mesh.computeBoundingSphere()
+  }, [strips])
+  return strips.length ? <instancedMesh ref={ref} args={[undefined,undefined,strips.length]} receiveShadow userData={{noCollide:true}}>
+    <planeGeometry/><meshStandardMaterial roughness={.86}/>
+  </instancedMesh> : null
+}
+
+export function RackRows({ racks }) {
+  const url = '/models/props/pallet_rack.glb'
+  const {scene} = useGLTF(url)
+  const {group,hardware} = useMemo(() => {
+    const model = createModelInstance(scene,url)
+    model.updateMatrixWorld(true)
+    const cells = new Map(), group = new Group(), hardware = []
+    for (const spec of racks) {
+      const [x,,z] = spec.pos
+      const key = Math.floor(x/10)+'/'+Math.floor(z/10)
+      if (!cells.has(key)) cells.set(key,[])
+      cells.get(key).push(new Matrix4().makeRotationY((spec.yaw ?? 0)*DEG).setPosition(...spec.pos))
+    }
+    // Separate spatial cells keep the far side of the building frustum-cullable.
+    for (const transforms of cells.values()) model.traverseVisible(o => {
+      if (!o.isMesh) return
+      const mesh = new InstancedMesh(o.geometry,o.material,transforms.length)
+      mesh.name = o.name
+      mesh.castShadow = o.castShadow
+      mesh.receiveShadow = true
+      transforms.forEach((t,i)=>mesh.setMatrixAt(i,t.clone().multiply(o.matrixWorld)))
+      mesh.computeBoundingSphere()
+      group.add(mesh)
+      if (o.name.startsWith('reference_pallet_rack_') || o.name === 'finish_pallet_rack') {
+        mesh.userData.noCollide = true
+        mesh.castShadow = false
+        hardware.push(mesh)
+      }
+    })
+    return {group,hardware}
+  }, [scene,racks])
+  useFrame(({camera})=>{
+    for(const m of hardware){
+      const sphere=m.boundingSphere
+      m.visible=camera.position.distanceTo(sphere.center)<sphere.radius+(m.visible?11:10)
+    }
   })
+  useEffect(()=>()=>group.children.forEach(m=>m.dispose()),[group])
+  return <primitive object={group}/>
 }
 
 function useModel(url, nodes, animate = false, detailed = true) {

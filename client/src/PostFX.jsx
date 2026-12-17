@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Bloom, DepthOfField, EffectComposer, N8AO, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { Bloom, ChromaticAberration, DepthOfField, EffectComposer, N8AO, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { BlendFunction, LUT3DEffect, LUTCubeLoader, ToneMappingMode } from 'postprocessing'
 // 주의: <primitive> 에 dispose={null} 을 주면 R3F 가 객체의 dispose 메서드를 null 로 덮어쓴다 → 화면 전환 시 크래시.
 // primitive 는 R3F 가 자동 정리하지 않으므로 아래 useEffect 에서 직접 정리한다.
-import { Vector3 } from 'three'
+import { Vector2, Vector3 } from 'three'
 import { CameraMotionBlurEffect, gradeLUT } from './cinematicEffects.js'
 
 /** 컷신 카메라가 매 프레임 바라보는 점 — CutsceneRig 가 갱신, DOF 가 초점으로 사용 */
@@ -49,8 +49,13 @@ function Grade() {
  *  MotionBlur·DOF : 컷신에서만. 깊이를 읽는 효과는 모두 '첫 패스'에 있어야 한다 (아니면 깊이 텍스처 피드백 루프로 화면이 하얗게 됨)
  *  N8AO       : 모서리·바닥 접촉부 차폐 (실사감의 핵심)
  *  Bloom      : 형광등·창·용접 불꽃 등 HDR 광원 번짐 (threshold 1 → 일반 표면은 영향 없음)
- *  ToneMapping(ACES) → LUT 그레이딩 → Vignette → 미세 필름 노이즈 → SMAA
+ *  ToneMapping(Neutral) : 플레이 화면(App.jsx)과 같은 톤. 밝은 부분만 흰색 쪽으로 눌러 사진에 가깝다
+ *  ChromaticAberration : 화면 가장자리에서만 나타나는 렌즈 색 번짐 (중앙은 0)
+ *  → LUT 그레이딩 → Vignette → 미세 필름 노이즈 → SMAA
  */
+// 렌즈 색수차: 화면 폭 기준 오프셋. 가장자리에서만 보이도록 radialModulation 을 켠다
+const CA_OFFSET = new Vector2(0.0011, 0.0007)
+const CA_OFFSET_CINE = new Vector2(0.0016, 0.001)
 export default function PostFX({ cinematic = false, night = false }) {
   return (
     <EffectComposer key={cinematic ? 'cine' : 'play'} multisampling={0} enableNormalPass={false}>
@@ -58,7 +63,8 @@ export default function PostFX({ cinematic = false, night = false }) {
       {cinematic && <CinematicDOF />}
       <N8AO aoRadius={1.1} distanceFalloff={0.9} intensity={night ? 1.6 : 2.4} aoSamples={8} denoiseSamples={4} halfRes screenSpaceRadius={false} />
       <Bloom luminanceThreshold={1} luminanceSmoothing={0.25} intensity={night ? 0.9 : 0.55} mipmapBlur radius={0.7} />
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+      <ChromaticAberration offset={cinematic ? CA_OFFSET_CINE : CA_OFFSET} radialModulation modulationOffset={0.35} />
       <Grade />
       <Vignette offset={0.32} darkness={cinematic ? 0.55 : 0.38} />
       <Noise opacity={0.035} premultiply blendFunction={BlendFunction.NORMAL} />

@@ -26,7 +26,7 @@ args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if len(args) < 2:
     raise SystemExit("usage: blender -b --python bake_factory_lightmap.py -- <workdir> <outdir> [samples]")
 work, outdir = os.path.abspath(args[0]), os.path.abspath(args[1])
-samples = int(args[2]) if len(args) > 2 else 256
+samples = int(args[2]) if len(args) > 2 else 512
 os.makedirs(outdir, exist_ok=True)
 cfg = json.load(open(os.path.join(work, "factory_lightmap.json"), encoding="utf-8"))
 
@@ -84,8 +84,9 @@ sc.collection.objects.link(sun)
 
 for i, p in enumerate(cfg["lamps"]["positions"]):
     d = bpy.data.lights.new(f"lamp_{i}", "POINT")
-    d.energy = 4 * math.pi * cfg["lamps"]["candela"]
-    d.color = cfg["lamps"]["color"]
+    profile = cfg["lamps"]["profiles"][i]
+    d.energy = 4 * math.pi * profile["candela"]
+    d.color = profile["color"]
     d.shadow_soft_size = 0.15
     o = bpy.data.objects.new(f"lamp_{i}", d)
     o.location = p
@@ -95,6 +96,39 @@ bk = sc.render.bake
 bk.use_pass_direct = False
 bk.use_pass_indirect = True
 bk.use_pass_color = False
+
+
+def denoise(rgb):
+    """OIDN(컴포지터 Denoise 노드)으로 굽기 샘플 노이즈를 지운다. 가장자리를 지키므로 가우시안보다 모서리 그늘이 선명하다."""
+    h, w = rgb.shape[:2]
+    src = bpy.data.images.new("denoise_src", w, h, float_buffer=True)
+    px = np.ones((h, w, 4), dtype=np.float32)
+    px[:, :, :3] = rgb
+    src.pixels[:] = px.ravel()
+    ng = bpy.data.node_groups.new("denoise", "CompositorNodeTree")
+    ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    node_in = ng.nodes.new("CompositorNodeImage")
+    node_in.image = src
+    node = ng.nodes.new("CompositorNodeDenoise")
+    node.inputs["HDR"].default_value = True
+    out = ng.nodes.new("NodeGroupOutput")
+    ng.links.new(node_in.outputs[0], node.inputs["Image"])
+    ng.links.new(node.outputs[0], out.inputs[0])
+    sc.compositing_node_group = ng
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w, h, 100
+    path = os.path.join(outdir, "_denoise.exr")
+    sc.render.filepath = path
+    sc.render.image_settings.file_format = "OPEN_EXR"
+    sc.render.image_settings.color_depth = "32"
+    bpy.ops.render.render(write_still=True)
+    done = bpy.data.images.load(path)
+    result = np.array(done.pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3]
+    bpy.data.images.remove(done)
+    bpy.data.images.remove(src)
+    bpy.data.node_groups.remove(ng)
+    sc.compositing_node_group = None
+    os.remove(path)
+    return result
 
 
 def blur(a, sigma=2.5):
@@ -111,6 +145,7 @@ def blur(a, sigma=2.5):
     return out
 
 
+BLUR_SIGMA = 1.2
 meta = {"version": int(time.time()), "samples": samples, "files": {}}
 for spec in cfg["objects"]:
     if not spec["bake"]:
@@ -128,13 +163,13 @@ for spec in cfg["objects"]:
     t0 = time.time()
     bpy.ops.object.bake(type="DIFFUSE")
     px = np.array(img.pixels[:], dtype=np.float32).reshape(size, size, 4)
-    raw = px[:, :, :3] * math.pi
+    raw = denoise(px[:, :, :3] * math.pi)
     irradiance = raw.copy()
-    # 차트마다 따로 흐리고 여백(padding)까지 가장자리 값을 늘려 이웃 차트와 섞이지 않게 한다
+    # 디노이즈 후 남은 잔노이즈만 약하게 흐린다 (1024px 기준 1.2 texel). 차트마다 따로 흐리고 여백(padding)까지 가장자리 값을 늘려 이웃 차트와 섞이지 않게 한다
     pad = 4
     for r in spec["rects"]:
         x, y, w, h = r["x"], r["y"], r["w"], r["h"]
-        smooth = blur(raw[y:y + h, x:x + w]) if w > 2 and h > 2 else raw[y:y + h, x:x + w]
+        smooth = blur(raw[y:y + h, x:x + w], BLUR_SIGMA) if w > 2 and h > 2 else raw[y:y + h, x:x + w]
         y0, x0 = max(0, y - pad), max(0, x - pad)
         grown = np.pad(smooth, ((y - y0, pad), (x - x0, pad), (0, 0)), mode="edge")
         y1, x1 = min(size, y + h + pad), min(size, x + w + pad)
@@ -147,11 +182,15 @@ for spec in cfg["objects"]:
     img.pixels[:] = px.ravel()
     path = os.path.join(outdir, f"{name}_lightmap.jpg")
     sc.render.image_settings.file_format = "JPEG"
+    sc.render.image_settings.color_depth = "8"
     sc.render.image_settings.quality = 92
     img.save_render(path, scene=sc)
     meta["files"][name] = {"file": f"{name}_lightmap.jpg", "size": size, "intensity": round(1 / scale, 5),
                            "mean": round(float(irradiance.mean()), 4)}
     print(f"BAKED {name} {size}px in {time.time() - t0:.0f}s  mean E={irradiance.mean():.3f}  p99.5={p995:.3f}")
 
+meta["denoise"] = "oidn"
 json.dump(meta, open(os.path.join(outdir, "factory_lightmap.json"), "w", encoding="utf-8"), indent=2)
-print("DONE", outdir)
+print("DONE", outdir, flush=True)
+# Intel 내장 그래픽 드라이버가 Blender 종료 정리 중에 충돌하므로 결과를 모두 쓴 뒤 바로 끝낸다
+os._exit(0)

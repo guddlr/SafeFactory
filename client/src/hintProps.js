@@ -5,8 +5,10 @@ import { surfaceMaps } from './visualMaterials.js'
 // Photo inspection log: docs/hints-implementation.md. Original photographs are
 // reference only, never distributed as textures. No copied product marks.
 const mat=(name,color,metalness=0,roughness=.6)=>new MeshStandardMaterial({name,color,metalness,roughness})
-const materials={steel:mat('hint_brushed_aluminium','#afb8bd',.82,.34),chrome:mat('hint_shackle_chrome','#bbc3c8',.92,.22),black:mat('hint_rubber_overmould','#252a2b',.05,.88),red:mat('hint_lock_polymer','#b72d35',.02,.52),yellow:mat('hint_detector_polymer','#e4b72e',.03,.53),paper:mat('hint_paper','#e8e7db',0,.94)}
+const materials={steel:mat('hint_brushed_aluminium','#afb8bd',1,.34),chrome:mat('hint_shackle_chrome','#bbc3c8',1,.22),black:mat('hint_rubber_overmould','#252a2b',0,.88),red:mat('hint_lock_polymer','#b72d35',0,.52),yellow:mat('hint_detector_polymer','#e4b72e',0,.53),paper:mat('hint_paper','#e8e7db',0,.94)}
 for(const [name,m] of Object.entries(materials)){Object.assign(m,surfaceMaps(['steel','chrome'].includes(name)?'metal':name==='black'?'rubber':name==='paper'?'cardboard':'plastic'));m.bumpScale=name==='paper'?.0001:.0003}
+// 현장에서만 나타나는 소품이라 영상 중 미리 컴파일할 수 있게 재질 목록을 내보낸다 (ShaderWarmup)
+export const hintMaterials=Object.values(materials)
 function mesh(g,m,parent,p=[0,0,0]){const o=new Mesh(g,m);o.position.set(...p);o.castShadow=o.receiveShadow=true;parent.add(o);return o}
 function box(parent,m,size,p,r=.004){return mesh(new RoundedBoxGeometry(...size,3,Math.min(r,Math.min(...size)/3)),m,parent,p)}
 function pipe(parent,m,points,r){return mesh(new TubeGeometry(new CatmullRomCurve3(points.map(p=>new Vector3(...p))),32,r,10,false),m,parent)}

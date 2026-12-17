@@ -1,9 +1,17 @@
 // 사고 장면 효과음 — 소리 파일 없이 Web Audio 로 합성. lead 초 뒤(암전 순간)에 충격음이 난다.
 //  run·shake·impact : 모터 가동음 / fire·tilt-fire : 타오르는 소음 / spark : 전기 지직 / fall·tilt·tilt-fall : 바람 / gas·dark : 낮은 웅웅
+// AudioContext 는 만들 때 오디오 장치를 여느라 Windows 에서 수백 ms~수 초 멈출 수 있어 하나만 만들어 재사용한다
+let shared = null
+function audio() {
+  if (!shared || shared.state === 'closed') shared = new (window.AudioContext || window.webkitAudioContext)()
+  if (shared.state === 'suspended') shared.resume().catch(() => {})
+  return shared
+}
+
 export function playAccident(fx, lead = 3) {
   const L = lead
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)()
+    const ctx = audio()
     const now = ctx.currentTime
     const out = ctx.createGain(); out.gain.value = 0.9; out.connect(ctx.destination)
     const noise = () => {
@@ -38,6 +46,6 @@ export function playAccident(fx, lead = 3) {
     hit.frequency.setValueAtTime(90, now + L); hit.frequency.exponentialRampToValueAtTime(30, now + L + 0.5)
     hg.gain.setValueAtTime(0.0001, now); hg.gain.setValueAtTime(0.5, now + L); hg.gain.exponentialRampToValueAtTime(0.0001, now + L + 0.6)
     hit.connect(hg); hg.connect(out); hit.start(now + L); hit.stop(now + L + 0.7)
-    setTimeout(() => ctx.close(), (L + 1.5) * 1000)
+    setTimeout(() => out.disconnect(), (L + 1.5) * 1000) // 이번 효과음만 끊는다 (컨텍스트는 재사용)
   } catch { /* 소리 없이 진행 */ }
 }

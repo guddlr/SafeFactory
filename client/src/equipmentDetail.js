@@ -1,5 +1,6 @@
 import { BoxGeometry, CanvasTexture, ExtrudeGeometry, Mesh, MeshStandardMaterial, Path, PlaneGeometry, Shape, SRGBColorSpace, Texture, TorusGeometry } from 'three'
 import { detailBuilder } from './referenceProps.js'
+import { unwrapBelt } from './sortingLine.js'
 
 // Visual adaptations of the linked manufacturer/product photographs, not CAD
 // reproductions or certified equipment. See docs/visual-upgrade.md.
@@ -11,6 +12,34 @@ const yellow = new MeshStandardMaterial({ name: 'equipment_yellow_paint', color:
 const white = new MeshStandardMaterial({ name: 'exit_plastic', color: '#e9e8e2', roughness: .36 })
 const led = new MeshStandardMaterial({ name: 'exit_indicator_light', color: '#58cb60', emissive: '#25aa35', emissiveIntensity: .6 })
 const faceMaterials = new Map()
+
+// A single atlas for both plates. Leave the original switches and state nodes intact.
+function conveyorPlates(builder) {
+  if (typeof document === 'undefined') return
+  const canvas = document.createElement('canvas')
+  canvas.width = 768; canvas.height = 320
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#24343b'; ctx.fillRect(0, 0, 768, 320)
+  ctx.strokeStyle = '#c1c6c3'; ctx.lineWidth = 4
+  ctx.strokeRect(9, 9, 750, 190)
+  ctx.fillStyle = '#e2e4df'; ctx.font = 'bold 80px Arial'
+  ctx.fillText('CV  /  3M', 46, 104)
+  ctx.font = 'bold 38px Arial'; ctx.fillText('SORTING   •   3000 × 500 mm', 48, 166)
+  for (let i=0; i<52; i++) ctx.fillRect(462 + 4.6*i, 48, i%3===0 ? 3 : 1.5, 56)
+  ctx.fillStyle = '#d1d6d3'; ctx.fillRect(0, 208, 768, 112)
+  ctx.fillStyle = '#202d32'; ctx.font = 'bold 70px Arial'; ctx.fillText('BELT  CONTROL', 77, 289)
+  const map = new CanvasTexture(canvas)
+  map.colorSpace = SRGBColorSpace; map.anisotropy = 4
+  const material = new MeshStandardMaterial({ name: 'conveyor_plate_label', map, roughness: .54, metalness: .23 })
+  function plate(w, h, x, y, z, top, bottom) {
+    const g = new PlaneGeometry(w, h)
+    const uv = g.attributes.uv
+    for(let i=0; i<uv.count; i++) uv.setY(i, 1 - (uv.getY(i) ? top : bottom)/320)
+    builder.add(material, g.translate(x, y, z))
+  }
+  plate(.216, .057, -1.05, .75, .308, 0, 208)
+  plate(.163, .022, -.79, .44, .476, 209, 320)
+}
 
 function exitFace(left) {
   if (faceMaterials.has(left)) return faceMaterials.get(left)
@@ -119,6 +148,7 @@ export function refineEquipment(model, name) {
       if(cargo.isMesh)cargo.position.y=.85
     }
     const b=detailBuilder(body,'conveyor_detail')
+    conveyorPlates(b)
     const belt=body.children.find(o=>o.isMesh && o.material.name==='belt_green')
     if(belt) {
       // One continuous 6 mm belt loops around both end pulleys.
@@ -128,12 +158,17 @@ export function refineEquipment(model, name) {
       const inside=new Path();inside.moveTo(-1.5,.797)
       inside.absarc(-1.5,.75,.047,Math.PI/2,Math.PI*1.5,false);inside.lineTo(1.5,.703)
       inside.absarc(1.5,.75,.047,-Math.PI/2,Math.PI/2,false);inside.closePath();shape.holes.push(inside)
-      b.add(belt.material,new ExtrudeGeometry(shape,{depth:.5,bevelEnabled:false,curveSegments:12}).translate(0,0,-.25))
+      const loop = new ExtrudeGeometry(shape,{depth:.5,bevelEnabled:false,curveSegments:12}).translate(0,0,-.25)
+      unwrapBelt(loop)
+      b.add(belt.material,loop)
       belt.removeFromParent()
     }
     for(const s of [-1,1]) {
       for(const y of [.725,.775]) b.box(dark,[2.90,.004,.001],[0,y,s*.304])
       for(const x of [-1.3,0,1.3]) {
+        // Pressed wheel hubs and the through axle under each caster fork.
+        b.cyl(steel,.026,.006,[x,.045,s*.297],[Math.PI/2,0,0])
+        b.cyl(dark,.011,.009,[x,.045,s*.303],[Math.PI/2,0,0])
         b.box(dark,[.005,.48,.001],[x,.42,s*.304])
         b.box(steel,[.074,.085,.010],[x,.66,s*.31])
         for(const dx of [-.022,.022]) b.cyl(dark,.005,.004,[x+dx,.68,s*.318],[Math.PI/2,0,0])
@@ -146,6 +181,12 @@ export function refineEquipment(model, name) {
       }
     }
     // Motor cooling ribs, terminal box, fan grille and fixed cable glands.
+    for(const x of [-.78,-.73]){
+      b.add(dark,new TorusGeometry(.021,.003,6,20).translate(x,.51,.474))
+      b.add(steel,new TorusGeometry(.019,.0014,6,20).translate(x,.51,.477))
+    }
+    for(const y of [.405,.635]) b.box(dark,[.294,.002,.002],[-.75,y,.471])
+    for(const x of [-.897,-.603]) b.box(dark,[.002,.23,.002],[x,.52,.471])
     for(let i=0;i<12;i++) {
       const a=i*Math.PI/6
       b.box(steel,[.007,.008,.19],[1.45+Math.cos(a)*.077,.42+Math.sin(a)*.077,.525])
@@ -161,6 +202,8 @@ export function refineEquipment(model, name) {
       b.add(steel,new TorusGeometry(.006,.0018,4,8).translate(1.45+.05*t+s*.06,.42+.33*t,.337))
     }
     b.finish()
+    const loop = body.getObjectByName('conveyor_detail_belt_green')
+    if (loop) loop.geometry.userData.beltUV = true
     for(const name of ['guard','guard_removed']) {
       const parent=model.getObjectByName(name);if(!parent) continue
       const g=detailBuilder(parent,'guard_fasteners')

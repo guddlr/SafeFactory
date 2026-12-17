@@ -81,6 +81,6 @@ export function lightmapLayout(positions, { size = 1024, padding = 4, focus = nu
 export const lightmapUV = (positions, opts) => lightmapLayout(positions, opts).uv
 
 /** 공장 라이트맵: 굽는 메시별 아틀라스 크기 + 건물 안쪽 기준점 (export 스크립트·클라이언트 공통) */
-export const FACTORY_LIGHTMAP = { meshes: { floor: 512, walls: 1024, roof: 512 }, focus: [0, 4, 0] }
+export const FACTORY_LIGHTMAP = { meshes: { floor: 1024, walls: 1024, roof: 1024 }, focus: [0, 4, 0] }
 export const factoryLightmapLayout = (name, positions) =>
   lightmapLayout(positions, { size: FACTORY_LIGHTMAP.meshes[name], focus: FACTORY_LIGHTMAP.focus })

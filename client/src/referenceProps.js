@@ -1,4 +1,4 @@
-import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, Mesh, MeshStandardMaterial, Path, Shape, TubeGeometry, Vector3 } from 'three'
+import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, Mesh, MeshStandardMaterial, Path, PlaneGeometry, Shape, TubeGeometry, Vector3 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { filletBox, filletCylinder } from './bevel.js'
 
@@ -150,7 +150,8 @@ export function refineReferenceProps(model, name) {
     // Mecalux-style upright pitch, beam-end connectors and floor anchoring.
     for(const x of [-1.35,1.35]) for(const z of [-.55,.55]) {
       b.box(steel,[.13,.012,.13],[x,.006,z])
-      for(let y=.16;y<4.35;y+=.10) b.box(rubber,[.012,.033,.002],[x,y,z+Math.sign(z)*.041])
+      for(let y=.16;y<4.35;y+=.10)
+        b.add(rubber,new PlaneGeometry(.012,.033).rotateY(z<0?Math.PI:0).translate(x,y,z+Math.sign(z)*.042))
       for(const y of [1.5,3]) {
         b.box(steel,[.024,.24,.084],[x-Math.sign(x)*.054,y,z])
         b.cyl(steel,.008,.007,[x,y+.075,z+Math.sign(z)*.048],[Math.PI/2,0,0])

@@ -4,11 +4,25 @@ import { readFile } from 'node:fs/promises'
 import { Texture } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { FACTORY_LIGHTMAP, factoryLightmapLayout } from './lightmapUV.js'
+import { applyFactoryLightmap } from './factoryLightmap.js'
+import { refineSurfaces } from './visualMaterials.js'
 
 const bytes = await readFile(new URL('../public/models/env/factory_01.glb', import.meta.url))
 const scene = (await new GLTFLoader().register(() => ({ name: 't', loadTexture: () => Promise.resolve(new Texture()) }))
   .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene
 scene.updateMatrixWorld(true)
+
+test('the local indirect-light material keeps the wall base wear shader', () => {
+  const env = refineSurfaces(scene.clone(true))
+  const wall = env.getObjectByName('walls')
+  const surface = wall.material
+  assert.ok(surface.userData.wear?.[1] > 0)
+  applyFactoryLightmap(env)
+  assert.notEqual(wall.material,surface)
+  assert.equal(wall.material.onBeforeCompile,surface.onBeforeCompile)
+  assert.equal(wall.material.customProgramCacheKey(),surface.customProgramCacheKey())
+  assert.ok(wall.geometry.attributes.uv1)
+})
 
 for (const [name, size] of Object.entries(FACTORY_LIGHTMAP.meshes)) {
   test(`factory ${name} lightmap UVs are in range, non-overlapping and deterministic`, () => {

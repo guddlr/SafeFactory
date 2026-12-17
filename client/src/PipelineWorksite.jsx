@@ -5,8 +5,9 @@ import {Group,MeshStandardMaterial,CylinderGeometry,TorusGeometry} from 'three'
 import {detailBuilder} from './referenceProps.js'
 import {pipelineFallAt} from './pipelineFall.js'
 import {PIPELINE_COLLIDERS} from './pipelineAccess.js'
+import {addMachining} from './machining.js'
 const STILL=()=>0
-function build(){
+export function build(){
  const root=new Group(),b=detailBuilder(root,'pipeline'),steel=new MeshStandardMaterial({color:'#a0a9ab',metalness:.75,roughness:.42}),dark=new MeshStandardMaterial({color:'#384143',metalness:.6,roughness:.6}),paint=new MeshStandardMaterial({color:'#a4afb1',metalness:.65,roughness:.46})
  const gasket=new MeshStandardMaterial({color:'#423e36',roughness:.9}),yellow=new MeshStandardMaterial({color:'#c9a338',metalness:.3,roughness:.55})
  const ring=(m,r,t,x,y,z)=>b.add(m,new TorusGeometry(r,t,6,32).translate(x,y,z))
@@ -67,7 +68,7 @@ function build(){
   access.box(yellow,[.66,.045,.025],[-1.2,y,z+.15])
  }
  access.finish();root.userData.collisionBoxes=PIPELINE_COLLIDERS
- b.finish();return root
+ b.finish();return addMachining(root,'pipeline_opening')
 }
 export default function PipelineWorksite({clock=STILL,nodes={}}){
  const model=useMemo(build,[]),wrench=useRef()
